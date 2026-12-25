@@ -34,6 +34,35 @@ fn preview_of(params: Value, folder: &[FileEntry], batch: &[&str]) -> Vec<Previe
     )
 }
 
+/// Stands in for the window: answers a push of `pane`'s state with OK, or with `refusal`.
+fn answer_state_pushes(app: &tauri::App<tauri::test::MockRuntime>, pane: &'static str, refusal: Option<&'static str>) {
+    use tauri::{Emitter, Listener};
+    let handle = app.handle().clone();
+    app.listen_any("mcp-sync-state", move |event| {
+        let asked: Value = serde_json::from_str(event.payload()).expect("a payload");
+        assert_eq!(asked["pane"], pane);
+        let answer = json!({ "requestId": asked["requestId"], "ok": refusal.is_none(), "error": refusal });
+        handle.emit("mcp-response", answer).expect("the answer goes out");
+    });
+}
+
+/// The files come off the pane's pushed state, so the tool asks for a fresh push first, and a pane
+/// that can't vouch for its rows (#2260) ends the call before anything is previewed or proposed.
+#[tokio::test]
+async fn a_pane_that_cannot_vouch_for_its_rows_ends_the_call() {
+    let app = tauri::test::mock_app();
+    app.manage(crate::ui_state::PaneStateStore::new());
+    answer_state_pushes(&app, "right", Some("The rows kept changing."));
+    let ctx = ToolCtx::for_test(
+        Caller::External { direct: false },
+        tokio_util::sync::CancellationToken::new(),
+    );
+    let error = execute_multi_rename(app.handle(), &ctx, &json!({ "pane": "right" }))
+        .await
+        .expect_err("no preview off rows nobody can vouch for");
+    assert_eq!(error.message, "The rows kept changing.");
+}
+
 // ── Params ────────────────────────────────────────────────────────────────────
 
 /// A bare call is a dry run of the sheet's blank settings, which renames nothing.
@@ -103,7 +132,9 @@ fn a_mask_with_media_fields_compiles_and_a_bad_mask_is_a_typed_spec_error() {
     }
     let request = parse_request(&json!({ "nameMask": "[N" })).expect("valid params");
     let err = compile(&request.spec).err().expect("a bad mask");
-    assert_eq!(err.data.expect("typed")["specError"]["type"], "nameMask");
+    let data = err.data.expect("typed");
+    assert_eq!(data["refusal"], "invalidSpec");
+    assert_eq!(data["specError"]["type"], "nameMask");
 }
 
 /// `maskSyntax` defaults to Cmdr's; `foobar` renders the name mask as a foobar2000 pattern, and a
@@ -175,7 +206,7 @@ fn media_fields_answer_what_a_contents_tool_answers() {
     use crate::tools::policy::Caller;
 
     let refused = media_fields_admitted(Caller::External { direct: false }).expect_err("off direct mode");
-    assert_eq!(refused.data, Some(json!({ "reason": "directModeOff" })));
+    assert_eq!(refused.data, Some(json!({ "refusal": "directModeOff" })));
     assert!(media_fields_admitted(Caller::External { direct: true }).is_ok());
     for origin in [TurnOrigin::Text, TurnOrigin::Wake] {
         assert!(media_fields_admitted(Caller::Agent { origin }).is_ok(), "{origin:?}");
@@ -237,7 +268,15 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
     );
     assert_eq!(Counts::of(&rows).problems, 1, "gone.jpg is Missing");
 
-    let group = rename_group("root", dir(), &rows, &folder, Some("Tag the trip".into())).expect("ready rows");
+    let group = rename_group(
+        "root",
+        dir(),
+        &rows,
+        &folder,
+        Some("Tag the trip".into()),
+        Initiator::AiClient,
+    )
+    .expect("ready rows");
     let conn = migrated_conn();
     let sweep = NewSweep {
         conversation_id: None,
@@ -250,6 +289,11 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
 
     let stored = get_group(&conn, group_id).expect("read").expect("group exists");
     assert_eq!(stored.verb, ProposalVerb::Rename);
+    assert_eq!(
+        stored.proposer,
+        Initiator::AiClient,
+        "the group remembers who proposed it"
+    );
     assert_eq!(stored.status, ProposalStatus::Pending);
     assert_eq!(stored.destination.as_ref().map(|p| p.wire()).as_deref(), Some(DIR));
     assert_eq!(stored.display_name, "Rename two files in lisbon");
@@ -281,7 +325,7 @@ fn a_drive_folders_rows_join_with_the_app_paths_slash() {
         .expect("a canonical drive folder");
     let entries = vec![file("a.jpg")];
     let rows = preview_of(json!({ "nameMask": "[N]_x" }), &entries, &["a.jpg"]);
-    let group = rename_group("root", folder, &rows, &entries, None).expect("a ready row");
+    let group = rename_group("root", folder, &rows, &entries, None, Initiator::Agent).expect("a ready row");
     let GroupIntent::Rename { parent, renames } = group.intent else {
         panic!("a rename group");
     };
@@ -292,7 +336,7 @@ fn a_drive_folders_rows_join_with_the_app_paths_slash() {
     let entries = vec![file("a\\b.jpg")];
     let rows = preview_of(json!({ "nameMask": "[N]_x" }), &entries, &["a\\b.jpg"]);
     assert_eq!(
-        rename_group("root", folder, &rows, &entries, None).expect_err("not one name under a drive"),
+        rename_group("root", folder, &rows, &entries, None, Initiator::Agent).expect_err("not one name under a drive"),
         ProposalRefusal::NameNotJoinable {
             name: "a\\b.jpg".to_owned()
         }
@@ -304,7 +348,7 @@ fn a_batch_with_nothing_ready_is_refused_rather_than_staged_empty() {
     let folder = vec![file("a.jpg")];
     let rows = preview_of(json!({}), &folder, &["a.jpg"]);
     assert_eq!(
-        rename_group("root", dir(), &rows, &folder, None).expect_err("nothing ready"),
+        rename_group("root", dir(), &rows, &folder, None, Initiator::Agent).expect_err("nothing ready"),
         ProposalRefusal::NothingReady
     );
 }
@@ -337,7 +381,8 @@ mod media {
         for name in files {
             std::fs::write(dir.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&dir).wire())
@@ -487,6 +532,37 @@ mod media {
         app_multi_rename().close(&sheet);
     }
 
+    /// An agent working under a grant can put a link to anywhere in its own folder: what's behind one, a file's
+    /// tags or a folder, never reaches a preview, though the listing still shows the file it replaced.
+    #[cfg(unix)] // places a real link
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_link_gives_nothing_to_a_caller_that_doesnt_read_through_links() {
+        let (dir, entries, _listing) = folder("mcp-rename-media-links", &FILES);
+        let photo = dir.join("photo.jpg");
+        std::fs::remove_file(&photo).expect("the photo");
+        std::os::unix::fs::symlink(dir.join("song.mp3"), &photo).expect("a link in its place");
+        for (reads_through_links, read) in [(true, true), (false, false)] {
+            let (calls, refused) = (Calls::default(), RefusedReads::default());
+            let media = read_media(
+                &as_app(&dir),
+                &["photo.jpg".to_string()],
+                &entries,
+                &[],
+                gated(loader(&calls, facts), &refused, reads_through_links),
+                MAX_MEDIA_READS,
+            )
+            .await
+            .expect("read");
+            assert_eq!(!calls.is_empty(), read, "through links: {reads_through_links}");
+            assert_eq!(media.progress().read, media.progress().total, "answered either way");
+        }
+        let link = |to_folder: bool| FileEntry::test_row("link", format!("{DIR}/link"), to_folder, true);
+        assert!(!without_what_links_lead_to(vec![link(true)])[0].is_directory);
+        assert!(
+            without_what_links_lead_to(vec![FileEntry::test_row("d", format!("{DIR}/d"), true, false)])[0].is_directory
+        );
+    }
+
     /// An open sheet already read the folder: the tool takes its values and reads nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_open_sheets_reads_are_reused_rather_than_read_again() {
@@ -540,7 +616,9 @@ mod media {
 
         assert_eq!(
             err.data,
-            Some(json!({ "specError": { "type": "tooManyMediaFiles", "files": 4, "max": 3 } }))
+            Some(
+                json!({ "refusal": "invalidSpec", "specError": { "type": "tooManyMediaFiles", "files": 4, "max": 3 } })
+            )
         );
         assert!(calls.is_empty(), "read nothing");
     }
@@ -590,7 +668,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -628,7 +706,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -654,7 +732,8 @@ mod media {
         for name in files {
             std::fs::write(folder.join(name), b"x").expect("scratch dir is writable");
         }
-        let entries = list_directory_core(&folder, &crate::listing_host::backends::AppListings).expect("the dir lists");
+        let entries =
+            list_directory_core(&folder, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
             .path(&*crate::test_support::native_app_path(&folder).wire())
@@ -686,7 +765,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -719,7 +798,7 @@ mod media {
         std::fs::create_dir(dir.join(".ssh")).unwrap();
         std::fs::write(dir.join(".ssh/song.mp3"), b"x").unwrap();
         cmdr_fs::testing::symlink(dir.join(".ssh/song.mp3"), dir.join("song.mp3")).unwrap();
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let wanted = vec!["song.mp3".to_string()];
         let calls = Calls::default();
         let refused = RefusedReads::default();
@@ -729,7 +808,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -756,7 +835,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -800,7 +879,7 @@ mod media {
             wanted.push(name);
         }
         wanted.push("photo.jpg".to_string());
-        let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
+        let entries = list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).unwrap();
         let calls = Calls::default();
         let refused = RefusedReads::default();
         let serial = Loader {
@@ -813,7 +892,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(serial, &refused),
+            gated(serial, &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -852,19 +931,18 @@ mod media {
         });
         store.set_focused_pane("left".to_string());
         app.manage(store);
+        answer_state_pushes(&app, "left", None);
         let heard = Arc::new(Mutex::new(0_usize));
         app.listen_any("multi-rename-media-progress", {
             let heard = Arc::clone(&heard);
             move |_| *heard.lock_ignore_poison() += 1
         });
-        let ctx = ToolCtx {
-            caller: Caller::Agent {
+        let ctx = ToolCtx::for_test(
+            Caller::Agent {
                 origin: TurnOrigin::Text,
             },
-            cancel: tokio_util::sync::CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-        };
+            tokio_util::sync::CancellationToken::new(),
+        );
 
         execute_multi_rename(
             app.handle(),

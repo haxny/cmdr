@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, =1 {{countText} файл из этого архива не показан в списке: его имя нельзя безопасно отобразить.} one {{countText} файл из этого архива не показан в списке: имена таких файлов нельзя безопасно отобразить.} few {{countText} файла из этого архива не показаны в списке: их имена нельзя безопасно отобразить.} many {{countText} файлов из этого архива не показаны в списке: их имена нельзя безопасно отобразить.} other {{countText} файла из этого архива не показаны в списке: их имена нельзя безопасно отобразить.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Ничего не выделено} one {Выделено: {countText}} few {Выделено: {countText}} many {Выделено: {countText}} other {Выделено: {countText}}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Ни одно имя не содержит «{pattern}»} one {{countText} имя содержит «{pattern}»} few {{countText} имени содержат «{pattern}»} many {{countText} имен содержат «{pattern}»} other {{countText} имени содержат «{pattern}»}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Здесь ничего не подходит под фильтр «{pattern}»} one {{countText} объект подходит под фильтр «{pattern}»} few {{countText} объекта подходят под фильтр «{pattern}»} many {{countText} объектов подходят под фильтр «{pattern}»} other {{countText} объекта подходят под фильтр «{pattern}»}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Фильтр очищен} one {Фильтр очищен, {countText} имя} few {Фильтр очищен, {countText} имени} many {Фильтр очищен, {countText} имен} other {Фильтр очищен, {countText} имени}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Открытие {countText} файла…} few {Открытие {countText} файлов…} many {Открытие {countText} файлов…} other {Открытие {countText} файла…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {Не открылось файлов: {countText} из {totalText}} few {Не открылось файлов: {countText} из {totalText}} many {Не открылось файлов: {countText} из {totalText}} other {Не открылось файлов: {countText} из {totalText}}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Тем временем перемещено, переименовано или удалено:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Не назначено приложение, которое открывает файлы этого типа:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Программы и скрипты можно открывать только по одному:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {По вашим правилам файлы .{extension} открываются в приложении {appName}, но такого приложения на этом Mac нет:} windows {По вашим правилам файлы .{extension} открываются в приложении {appName}, но такого приложения на этом компьютере нет:} other {По вашим правилам файлы .{extension} открываются в приложении {appName}, но такого приложения на этом компьютере нет:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Другие приложения пока не могут это открыть, потому что на вашем Mac этого нет в виде обычного файла:} windows {Другие приложения пока не могут это открыть, потому что на вашем компьютере этого нет в виде обычного файла:} other {Другие приложения пока не могут это открыть, потому что на вашем компьютере этого нет в виде обычного файла:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Другие приложения не могут это открыть по пути к файлу. Путь слишком длинный, или какое-то имя в нем заканчивается точкой или пробелом либо зарезервировано, как CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS не удалось открыть:} windows {Windows не удалось открыть:} other {Не удалось открыть:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Ответ не пришел вовремя, так что это еще может открыться:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr открывает не больше {maxText} файлов за раз. Выделите меньше файлов и попробуйте еще раз.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Открылся только файл под курсором. Чтобы открывать все выделенные файлы, включите это в параметрах.} linuxGnome {Открылся только файл под курсором. Чтобы открывать все выделенные файлы, включите это в параметрах.} linuxKde {Открылся только файл под курсором. Чтобы открывать все выделенные файлы, включите это в окне «Настроить Cmdr».} other {Открылся только файл под курсором. Чтобы открывать все выделенные файлы, включите это в настройках.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Открыть {countText} файл?} few {Открыть {countText} файла?} many {Открыть {countText} файлов?} other {Открыть {countText} файла?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Это довольно много для одного раза, а некоторые приложения открывают отдельное окно для каждого файла.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Открыть все",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Терминал",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -416,6 +484,10 @@
   "fileExplorer.quickFilter.prefix": "Фильтр: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key>: поиск во вложенных папках",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "Результаты поиска больше недоступны",
   "@fileExplorer.searchResults.unavailableTitle": {
@@ -492,6 +564,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке. Закройте то, что их использует, и повторите попытку.} other {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке. Закройте то, что их использует, и повторите попытку.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке.} other {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Сохраненный пароль для {hostName} забыт",
   "@fileExplorer.network.forgotPassword": {
@@ -1147,6 +1223,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Не удалось извлечь файл {fileName} из архива для открытия в {appName}. Архив слишком большой, чтобы Cmdr мог его прочитать, но с самим архивом, возможно, все в порядке: попробуйте открыть его другим приложением.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} не может открыть этот файл: это не обычный файл на вашем Mac. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.} windows {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.} other {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -1223,6 +1303,14 @@
   "@fileExplorer.columns.added": {
     "sourceHash": "6b02e0d"
   },
+  "fileExplorer.columns.tags": "Теги",
+  "@fileExplorer.columns.tags": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.columns.attributes": "Атрибуты",
+  "@fileExplorer.columns.attributes": {
+    "sourceHash": "4b0ed88"
+  },
   "fileExplorer.columns.dateSortMenu": "Выбрать дату для сортировки",
   "@fileExplorer.columns.dateSortMenu": {
     "sourceHash": "bd7d8ef"
@@ -1245,6 +1333,18 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "Стандартное техническое имя Git; сохраняется по правилам имен продуктов и форматов."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Изменить ширину колонки {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
+  "fileExplorer.columns.movedAnnouncement": "Колонка {column} перемещена на место {position} из {count}",
+  "@fileExplorer.columns.movedAnnouncement": {
+    "sourceHash": "a9d7d9f"
+  },
+  "fileExplorer.columns.nameStaysFirst": "Колонка «Имя» всегда идет первой",
+  "@fileExplorer.columns.nameStaysFirst": {
+    "sourceHash": "67a6caa"
+  },
   "fileExplorer.columns.gitTitle": "Состояние Git каждого файла",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"
@@ -1252,6 +1352,14 @@
   "fileExplorer.list.empty": "Пустая папка",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Здесь ничего не подходит под этот фильтр",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Нажмите <key></key>, чтобы снова увидеть все файлы",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {В этой папке один скрытый объект.} one {В этой папке {countText} скрытый объект.} few {В этой папке {countText} скрытых объекта.} many {В этой папке {countText} скрытых объектов.} other {В этой папке {countText} скрытого объекта.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -1320,6 +1428,30 @@
   "fileExplorer.list.rowGitStatus": "{status} в git",
   "@fileExplorer.list.rowGitStatus": {
     "sourceHash": "8c3bdc9"
+  },
+  "fileExplorer.list.rowTags": "теги: {tags}",
+  "@fileExplorer.list.rowTags": {
+    "sourceHash": "6bdb3ce"
+  },
+  "fileExplorer.list.rowAttributes": "атрибуты: {value}",
+  "@fileExplorer.list.rowAttributes": {
+    "sourceHash": "935dcd9"
+  },
+  "fileExplorer.attributes.appendOnly": "Только добавление",
+  "@fileExplorer.attributes.appendOnly": {
+    "sourceHash": "4fa20a9"
+  },
+  "fileExplorer.attributes.noDump": "Без резервного копирования",
+  "@fileExplorer.attributes.noDump": {
+    "sourceHash": "d1fee37"
+  },
+  "fileExplorer.attributes.tooltipPermissions": "Права доступа: {mode}",
+  "@fileExplorer.attributes.tooltipPermissions": {
+    "sourceHash": "ab51bb2"
+  },
+  "fileExplorer.attributes.tooltipFlags": "Флаги: {flags}",
+  "@fileExplorer.attributes.tooltipFlags": {
+    "sourceHash": "022110b"
   },
   "fileExplorer.dirSize.updatingIndexTooltip": "Обновление индекса: размер может измениться.",
   "@fileExplorer.dirSize.updatingIndexTooltip": {
@@ -1522,6 +1654,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Этот список еще обновляется, поэтому выделение не изменилось. Попробуйте еще раз чуть позже.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Список этой папки не успел подготовиться, поэтому выделение не изменилось. Откройте папку заново и повторите попытку.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Выделено",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1606,6 +1746,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Хранится только в облаке, поэтому не проиндексировано",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Изменено после индексации; будет переиндексировано",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1625,6 +1769,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Проиндексировано {doneText} из {totalText} {total, plural, one {изображения} few {изображений} many {изображений} other {изображения}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} фотография хранится только в облаке, поэтому не проиндексирована.} few {{countText} фотографии хранятся только в облаке, поэтому не проиндексированы.} many {{countText} фотографий хранятся только в облаке, поэтому не проиндексированы.} other {{countText} фотографии хранятся только в облаке, поэтому не проиндексированы.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Проиндексировано {doneText} из {totalText} {total, plural, one {изображения} few {изображений} many {изображений} other {изображения}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Состояние поиска изображений на этом диске",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2102,6 +2254,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Прямое подключение выключено",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Отключить {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2338,6 +2494,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Чтобы проиндексировать общую папку {name}, Cmdr нужно прямое подключение, а оно выключено. Подключитесь напрямую через меню общей папки, затем снова включите индексацию.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Диск {name} сейчас не подключен. Подключите его, затем включите индексацию.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"
@@ -2390,9 +2550,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Загрузка {countText} объекта…} few {Загрузка {countText} объектов…} many {Загрузка {countText} объектов…} other {Загрузка {countText} объекта…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Получение {countText} объекта…} few {Получение {countText} объектов…} many {Получение {countText} объектов…} other {Получение {countText} объекта…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2533,6 +2693,242 @@
   "fileExplorer.tags.skipped": "{count, plural, =1 {Один объект остался с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на нем теги. Проверьте, можете ли вы открыть этот объект, или добавьте тег в Finder.} one {{countText} объект остался с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} few {{countText} объекта остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} many {{countText} объектов остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.} other {{countText} объекта остались с прежними тегами: Cmdr не удалось прочитать уже имеющиеся на них теги. Проверьте, можете ли вы открыть эти объекты, или добавьте тег в Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Фильтровать по тегам",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Любой из {countText} тега} few {Любой из {countText} тегов} many {Любой из {countText} тегов} other {Любой из {countText} тега}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Найти тег",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Теги",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Чтение тегов…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Нет подходящих тегов",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "В этой папке пока нет тегов. Нажмите <key></key>, чтобы добавить тег файлу под курсором.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "В этой папке пока нет тегов.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Пробел — выбрать, Esc — закрыть",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter — выбрать совпадение",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Снять выбор",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Нет подходящих имен. Введите <tag>tag:</tag>, чтобы фильтровать по тегам",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "В этой папке нет тегов",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Введите тег, например: {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "В этой папке нет тега «{name}»",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
+  },
+  "fileExplorer.tagEditor.title": "Теги",
+  "@fileExplorer.tagEditor.title": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagEditor.ariaLabel": "Теги: {subtitle}",
+  "@fileExplorer.tagEditor.ariaLabel": {
+    "sourceHash": "7987bfb"
+  },
+  "fileExplorer.tagEditor.selectedCount": "{count, plural, one {Выделено: {countText}} few {Выделено: {countText}} many {Выделено: {countText}} other {Выделено: {countText}}}",
+  "@fileExplorer.tagEditor.selectedCount": {
+    "sourceHash": "07240be"
+  },
+  "fileExplorer.tagEditor.placeholder": "Добавить или найти тег",
+  "@fileExplorer.tagEditor.placeholder": {
+    "sourceHash": "1e9ca34"
+  },
+  "fileExplorer.tagEditor.fieldLabel": "Имя тега",
+  "@fileExplorer.tagEditor.fieldLabel": {
+    "sourceHash": "1ace926"
+  },
+  "fileExplorer.tagEditor.listLabel": "Теги",
+  "@fileExplorer.tagEditor.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagEditor.reading": "Чтение тегов…",
+  "@fileExplorer.tagEditor.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagEditor.stillReading": "Cmdr еще читает теги этих объектов. Изменения подождут, пока Cmdr не прочитает теги всех объектов.",
+  "@fileExplorer.tagEditor.stillReading": {
+    "sourceHash": "d288ead"
+  },
+  "fileExplorer.tagEditor.retry": "Повторить попытку",
+  "@fileExplorer.tagEditor.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "fileExplorer.tagEditor.noTags": "Нет подходящих тегов",
+  "@fileExplorer.tagEditor.noTags": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagEditor.create": "Создать «{name}»",
+  "@fileExplorer.tagEditor.create": {
+    "sourceHash": "8da3d73"
+  },
+  "fileExplorer.tagEditor.newTagColor": "Цвет нового тега",
+  "@fileExplorer.tagEditor.newTagColor": {
+    "sourceHash": "6c567a3"
+  },
+  "fileExplorer.tagEditor.colorNone": "Без цвета",
+  "@fileExplorer.tagEditor.colorNone": {
+    "sourceHash": "e3a821f"
+  },
+  "fileExplorer.tagEditor.onAll": "{count, plural, one {Все {countText}} few {Все {countText}} many {Все {countText}} other {Все {countText}}}",
+  "@fileExplorer.tagEditor.onAll": {
+    "sourceHash": "a917afc"
+  },
+  "fileExplorer.tagEditor.onSome": "{countText} из {totalText}",
+  "@fileExplorer.tagEditor.onSome": {
+    "sourceHash": "727c965"
+  },
+  "fileExplorer.tagEditor.addTo": "{count, plural, =1 {Добавить к одному объекту} one {Добавить к {countText} объекту} few {Добавить к {countText} объектам} many {Добавить к {countText} объектам} other {Добавить к {countText} объекта}}",
+  "@fileExplorer.tagEditor.addTo": {
+    "sourceHash": "d440ac7"
+  },
+  "fileExplorer.tagEditor.removeFrom": "{count, plural, =1 {Удалить у одного объекта} one {Удалить у {countText} объекта} few {Удалить у {countText} объектов} many {Удалить у {countText} объектов} other {Удалить у {countText} объекта}}",
+  "@fileExplorer.tagEditor.removeFrom": {
+    "sourceHash": "cc32d31"
+  },
+  "fileExplorer.tagEditor.pending": "{adds, plural, =0 {{removes, plural, =1 {Удалить один тег} one {Удалить {removesText} тег} few {Удалить {removesText} тега} many {Удалить {removesText} тегов} other {Удалить {removesText} тега}}} =1 {{removes, plural, =0 {Добавить один тег} =1 {Добавить один тег, удалить один} one {Добавить один тег, удалить {removesText}} few {Добавить один тег, удалить {removesText}} many {Добавить один тег, удалить {removesText}} other {Добавить один тег, удалить {removesText}}}} one {{removes, plural, =0 {Добавить {addsText} тег} =1 {Добавить {addsText} тег, удалить один} one {Добавить {addsText} тег, удалить {removesText}} few {Добавить {addsText} тег, удалить {removesText}} many {Добавить {addsText} тег, удалить {removesText}} other {Добавить {addsText} тег, удалить {removesText}}}} few {{removes, plural, =0 {Добавить {addsText} тега} =1 {Добавить {addsText} тега, удалить один} one {Добавить {addsText} тега, удалить {removesText}} few {Добавить {addsText} тега, удалить {removesText}} many {Добавить {addsText} тега, удалить {removesText}} other {Добавить {addsText} тега, удалить {removesText}}}} many {{removes, plural, =0 {Добавить {addsText} тегов} =1 {Добавить {addsText} тегов, удалить один} one {Добавить {addsText} тегов, удалить {removesText}} few {Добавить {addsText} тегов, удалить {removesText}} many {Добавить {addsText} тегов, удалить {removesText}} other {Добавить {addsText} тегов, удалить {removesText}}}} other {{removes, plural, =0 {Добавить {addsText} тега} =1 {Добавить {addsText} тега, удалить один} one {Добавить {addsText} тега, удалить {removesText}} few {Добавить {addsText} тега, удалить {removesText}} many {Добавить {addsText} тега, удалить {removesText}} other {Добавить {addsText} тега, удалить {removesText}}}}}",
+  "@fileExplorer.tagEditor.pending": {
+    "sourceHash": "7883167"
+  },
+  "fileExplorer.tagEditor.hintApply": "Enter — применить, Esc — отменить",
+  "@fileExplorer.tagEditor.hintApply": {
+    "sourceHash": "7b99222"
+  },
+  "fileExplorer.tagEditor.hintPick": "Enter — выбрать совпадение, {createKey} — создать",
+  "@fileExplorer.tagEditor.hintPick": {
+    "sourceHash": "83ec26d"
+  },
+  "fileExplorer.tagEditor.unreadable": "{count, plural, =1 {Cmdr не может прочитать теги одного объекта, поэтому он останется как есть.} one {Cmdr не может прочитать теги {countText} объекта, поэтому они останутся как есть.} few {Cmdr не может прочитать теги {countText} объектов, поэтому они останутся как есть.} many {Cmdr не может прочитать теги {countText} объектов, поэтому они останутся как есть.} other {Cmdr не может прочитать теги {countText} объекта, поэтому они останутся как есть.}}",
+  "@fileExplorer.tagEditor.unreadable": {
+    "sourceHash": "202410c"
+  },
+  "fileExplorer.tagEditor.applied": "{count, plural, =1 {Изменены теги у одного объекта.} one {Изменены теги у {countText} объекта.} few {Изменены теги у {countText} объектов.} many {Изменены теги у {countText} объектов.} other {Изменены теги у {countText} объекта.}}",
+  "@fileExplorer.tagEditor.applied": {
+    "sourceHash": "eb99df6"
+  },
+  "fileExplorer.tagEditor.undo": "Отменить",
+  "@fileExplorer.tagEditor.undo": {
+    "sourceHash": "a8283ad"
+  },
+  "fileExplorer.tagEditor.undone": "Прежние теги возвращены.",
+  "@fileExplorer.tagEditor.undone": {
+    "sourceHash": "c227ac8"
+  },
+  "fileExplorer.tagRename.title": "Переименовать тег",
+  "@fileExplorer.tagRename.title": {
+    "sourceHash": "40ab1c3"
+  },
+  "fileExplorer.tagRename.newNameFor": "Новое имя тега «{name}»",
+  "@fileExplorer.tagRename.newNameFor": {
+    "sourceHash": "25c969c"
+  },
+  "fileExplorer.tagRename.where": "Где",
+  "@fileExplorer.tagRename.where": {
+    "sourceHash": "1daaa38"
+  },
+  "fileExplorer.tagRename.scopeFolder": "Эта папка",
+  "@fileExplorer.tagRename.scopeFolder": {
+    "sourceHash": "ab7db04"
+  },
+  "fileExplorer.tagRename.scopeFolderNote": "Объекты непосредственно в папке {folder}",
+  "@fileExplorer.tagRename.scopeFolderNote": {
+    "sourceHash": "56ac25d"
+  },
+  "fileExplorer.tagRename.scopeInside": "Эта папка и все вложенные папки",
+  "@fileExplorer.tagRename.scopeInside": {
+    "sourceHash": "c83f3a4"
+  },
+  "fileExplorer.tagRename.scopeInsideNote": "Папка {folder} и все папки внутри нее",
+  "@fileExplorer.tagRename.scopeInsideNote": {
+    "sourceHash": "5555df3"
+  },
+  "fileExplorer.tagRename.scopeSpotlight": "Везде на этом диске",
+  "@fileExplorer.tagRename.scopeSpotlight": {
+    "sourceHash": "d81456d"
+  },
+  "fileExplorer.tagRename.scopeSpotlightNote": "Объекты находит Spotlight. Общие папки, другие диски и папки, которые Spotlight не индексирует, сюда не входят.",
+  "@fileExplorer.tagRename.scopeSpotlightNote": {
+    "sourceHash": "7710ab8"
+  },
+  "fileExplorer.tagRename.counting": "Подсчет…",
+  "@fileExplorer.tagRename.counting": {
+    "sourceHash": "f323a66"
+  },
+  "fileExplorer.tagRename.cantCount": "В этой области здесь искать нельзя. Выберите другую.",
+  "@fileExplorer.tagRename.cantCount": {
+    "sourceHash": "25017c7"
+  },
+  "fileExplorer.tagRename.spotlightTimedOut": "Spotlight слишком долго не отвечал, поэтому поиск остановлен. Попробуйте еще раз или выберите другую область.",
+  "@fileExplorer.tagRename.spotlightTimedOut": {
+    "sourceHash": "08a97d0"
+  },
+  "fileExplorer.tagRename.spotlightUnavailable": "Spotlight не удалось выполнить поиск на этом диске. Выберите другую область.",
+  "@fileExplorer.tagRename.spotlightUnavailable": {
+    "sourceHash": "acb5bff"
+  },
+  "fileExplorer.tagRename.couldNotCount": "Не удалось подсчитать объекты здесь: возможно, диск перестал отвечать. Попробуйте еще раз.",
+  "@fileExplorer.tagRename.couldNotCount": {
+    "sourceHash": "d3468d7"
+  },
+  "fileExplorer.tagRename.found": "{count, plural, =0 {Здесь нет объектов с тегом «{name}».} =1 {Тег «{name}» есть у одного объекта.} one {Тег «{name}» есть у {countText} объекта.} few {Тег «{name}» есть у {countText} объектов.} many {Тег «{name}» есть у {countText} объектов.} other {Тег «{name}» есть у {countText} объекта.}}",
+  "@fileExplorer.tagRename.found": {
+    "sourceHash": "154042b"
+  },
+  "fileExplorer.tagRename.mergeWarning": "{count, plural, =0 {Тег «{name}» уже существует, поэтому при переименовании два тега объединятся в один с цветом существующего ({colorName}).} =1 {Тег «{name}» уже существует, и здесь он тоже есть у одного объекта. При переименовании два тега объединятся в один с цветом существующего ({colorName}).} one {Тег «{name}» уже существует, и здесь он тоже есть у {countText} объекта. При переименовании два тега объединятся в один с цветом существующего ({colorName}).} few {Тег «{name}» уже существует, и здесь он тоже есть у {countText} объектов. При переименовании два тега объединятся в один с цветом существующего ({colorName}).} many {Тег «{name}» уже существует, и здесь он тоже есть у {countText} объектов. При переименовании два тега объединятся в один с цветом существующего ({colorName}).} other {Тег «{name}» уже существует, и здесь он тоже есть у {countText} объекта. При переименовании два тега объединятся в один с цветом существующего ({colorName}).}}",
+  "@fileExplorer.tagRename.mergeWarning": {
+    "sourceHash": "cebfb7c"
+  },
+  "fileExplorer.tagRename.outsideNote": "У объектов за пределами этой области тег «{name}» останется, а список тегов в Finder не изменится.",
+  "@fileExplorer.tagRename.outsideNote": {
+    "sourceHash": "0650178"
+  },
+  "fileExplorer.tagRename.cancel": "Отменить",
+  "@fileExplorer.tagRename.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "fileExplorer.tagRename.confirm": "{count, plural, =1 {Переименовать у одного объекта} one {Переименовать у {countText} объекта} few {Переименовать у {countText} объектов} many {Переименовать у {countText} объектов} other {Переименовать у {countText} объекта}}",
+  "@fileExplorer.tagRename.confirm": {
+    "sourceHash": "a92c122"
+  },
+  "fileExplorer.tagRename.confirmUncounted": "Переименовать",
+  "@fileExplorer.tagRename.confirmUncounted": {
+    "sourceHash": "3064d79"
   },
   "fileExplorer.errorPane.reviewLinkSignIn": "Проверить вход",
   "@fileExplorer.errorPane.reviewLinkSignIn": {

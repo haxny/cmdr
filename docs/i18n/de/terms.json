@@ -84,9 +84,9 @@
   },
   "ai-agent": {
     "chosen": "Agent",
-    "forms": "masculine: der Agent; Here’s what the agent did → Das hat der Agent gemacht",
+    "forms": "masculine, weak: der Agent, den/dem/des Agenten (Bitte den Agenten …); Here’s what the agent did → Das hat der Agent gemacht; the built-in agent → der integrierte Agent, as a label Integrierter Agent",
     "confidence": "high",
-    "sources": "Microsoft terminology (agent → Agent); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
+    "sources": "Microsoft terminology (agent → Agent, built-in → integriert); macOS AppKit (Built-in Display → Integrierter Bildschirm); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
   },
   "ai-feature": {
     "chosen": "KI",
@@ -169,7 +169,7 @@
     "chosen": "gibt es bereits",
     "confidence": "high",
     "forms": "existence is the catalog's gibt es idiom (In diesem Ordner gibt es bereits …, Unter „{path}“ gibt es bereits etwas.); Diesen Ordner gibt es noch nicht",
-    "sources": "catalog (conflictExistsFolder, errors.write.destinationExists.message)"
+    "sources": "catalog (conflictExistsFolder, errors.write.destinationExists.message.copy)"
   },
   "android-platform-tools": {
     "accept": ["Platform Tools"],
@@ -291,11 +291,12 @@
     "accept": ["fragen", "frag"],
     "chosen": "Fragen",
     "confidence": "high",
-    "forms": "segmented cell Fragen; prose ask each time → jedes Mal fragen",
+    "forms": "segmented cell Fragen; prose ask each time → jedes Mal fragen; ask someone to do something (ask the agent to suggest it again) → jemanden bitten (Bitte den Agenten, das noch einmal vorzuschlagen.)",
     "sources": "MS terminology (Ask → Fragen); macOS nachfragen is the confirm-prompt sense",
     "exceptions": {
       "sync.guard.actionOutsideMode": "English 'asks for something' means a row requests an action, not the ask-me option; German says verlangt."
-    }
+    },
+    "proseAccept": ["bitte", "bitten"]
   },
   "ask-cmdr": {
     "accept": ["Ask-Cmdr"],
@@ -378,7 +379,7 @@
   "column": {
     "chosen": "Spalte",
     "confidence": "high",
-    "forms": "pl. Spalten; the Name column → die Spalte Name / Namensspalte; sort column → Sortierspalte; column width → Spaltenbreite",
+    "forms": "pl. Spalten; the Name column → die Spalte Name / Namensspalte; sort column → Sortierspalte; column width → Spaltenbreite; Show or hide the X column → Spalte „X“ ein-/ausblenden; the View > Columns submenu → Spalten (Finder FI43)",
     "sources": "macOS Finder (FI43 Spalten, SV1 die Spalte „Name“, Spaltendarstellung), AppKit Browser (Breite dieser Spalte anpassen); catalog"
   },
   "context-window": {
@@ -680,7 +681,8 @@
     "exceptions": {
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Delete removes the shortcut assignment, so entfernen, like the sibling remove actions.",
       "fileExplorer.searchResults.unavailableBody": "Cmdr threw the result set away, it didn't empty a field: verworfen.",
-      "compare.entry.tooMany": "Clearing the file selection takes the catalog's Auswahl aufheben (commands.selectionDeselectAll.label, menu.select.deselectAll); Auswahl löschen would read as deleting the selected files."
+      "compare.entry.tooMany": "Clearing the file selection takes the catalog's Auswahl aufheben (commands.selectionDeselectAll.label, menu.select.deselectAll); Auswahl löschen would read as deleting the selected files.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: abwählen, like commands.operationLogDeselectAll.label. Tags löschen would read as deleting the tags from the files. Tentative (2026-12-24, reference pile absent)."
     },
     "forms": "Clear search → Suche löschen; Clear index → Index löschen; Clear filter → Filter löschen",
     "note": "Shares its verb with delete; the object (Suche, Filter, Index) keeps it from reading as deleting files.",
@@ -1394,7 +1396,7 @@
     "accept": ["Erw."],
     "chosen": "Endung",
     "confidence": "high",
-    "forms": "prose and tooltips → Dateiendung; tight Ext column → Erw.; the rename badge → (Endung)",
+    "forms": "prose and tooltips → Dateiendung; tight Ext column → Erw.; the rename badge → (Endung); the Settings list rows → Endungen für Archive / Endungen für Dokumente und Pakete / Endungen für App-Pakete, and their hint Trenne die Endungen durch Kommas",
     "sources": "standard German; catalog (Das Ändern der Dateiendung ist nicht erlaubt)"
   },
   "extract": {
@@ -1517,7 +1519,8 @@
     "chosen": "filtern",
     "confidence": "high",
     "forms": "noun Filter (Filter löschen, Schnellfilter); the typing-mode name and badge Filtern (Filtern: …), beside Springen",
-    "sources": "macOS live (Filter → Filter 59×, Filtern 4×; Clear Filter → Filter löschen); DC, MC (Filter); catalog (selection.runHint, Größenfilter)"
+    "sources": "macOS live (Filter → Filter 59×, Filtern 4×; Clear Filter → Filter löschen); DC, MC (Filter); catalog (selection.runHint, Größenfilter)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): an item matches a filter → passt zu (fileExplorer.pane.tagFilterMatches, fileExplorer.list.noFilterMatch), like settings.sidebar.matchCount; no X match → Keine passenden X."
   },
   "finder": {
     "chosen": "Finder",
@@ -2252,7 +2255,7 @@
     "sources": "MS terminology (memory → Speicher)"
   },
   "merge": {
-    "accept": ["zusammengeführt"],
+    "accept": ["zusammengeführt", "führt … zusammen", "zusammen"],
     "chosen": "zusammenführen",
     "confidence": "high",
     "sources": "GNOME Nautilus (_Zusammenführen), MS terminology"
@@ -2464,7 +2467,9 @@
       "feedback.dialog.description": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.dialog.invalid": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.sentToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
-      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface"
+      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
+      "settings.behavior.backgroundCloseSheetShown.label": "a one-time note FROM Cmdr is a Hinweis (the notification ruling's own-toast form), like its siblings' Turn this off to see the hint once more",
+      "settings.behavior.backgroundCloseSheetShown.description": "a one-time note FROM Cmdr is a Hinweis (the notification ruling's own-toast form), like its siblings' Turn this off to see the hint once more"
     },
     "sources": "MS terminology (note → Notiz); catalog (errorReporter.dialog.noteLabel)"
   },
@@ -2473,7 +2478,15 @@
     "chosen": "Benachrichtigung",
     "confidence": "high",
     "forms": "Cmdr's own toast → Hinweis; a macOS system notification → macOS-Mitteilung (Apple's word for Notification Center items); the settings category → Benachrichtigungen",
-    "sources": "MS terminology (Benachrichtigung); macOS (Mitteilungen)"
+    "sources": "MS terminology (Benachrichtigung); macOS (Mitteilungen)",
+    "exceptions": {
+      "main.backgroundClose.title": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "main.backgroundClose.body": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "settings.behavior.keepRunningInBackground.description": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "settings.behavior.openAtLogin.description": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "main.backgroundClose.bodyAgents": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich",
+      "settings.agents.enabled.description": "notification area is the place an icon lives (status-area concept), not a notification → Infobereich"
+    }
   },
   "offline": {
     "accept": ["nur online", "online"],
@@ -2530,7 +2543,8 @@
       "errors.write.cancelled.message.trash": "The nominalized verb (Das Kopieren wurde abgebrochen.) is the natural German for the copy operation.",
       "settings.advanced.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
       "settings.navigationAndFileOps.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
-      "settings.network.smbConcurrency.label": "the protocol-level request on the wire: Operationen pro SMB-Verbindung"
+      "settings.network.smbConcurrency.label": "the protocol-level request on the wire: Operationen pro SMB-Verbindung",
+      "errors.write.cancelled.message.compress": "The nominalized verb (Das Komprimieren wurde abgebrochen.) is the natural German for the compress operation."
     },
     "forms": "masculine: diesen Vorgang, er/ihn; queue-row aria Diesen Vorgang anhalten / fortsetzen / abbrechen / auswählen / ausblenden; compounds Vorgangswarteschlange, Vorgangsprotokoll",
     "note": "Anything a user started is a Vorgang, in a tooltip or a Settings description too.",
@@ -2581,7 +2595,12 @@
     "chosen": "Original",
     "confidence": "high",
     "forms": "the originals → die Originale",
-    "sources": "macOS Finder PE117 (…the original could not be deleted): das Original; catalog (errors.write.destinationNotFound.message.copy, errors.write.deviceDisconnected.sided.destination.copy)"
+    "sources": "macOS Finder PE117 (…the original could not be deleted): das Original; catalog (errors.write.destinationNotFound.message.copy, errors.write.deviceDisconnected.sided.destination.copy)",
+    "exceptions": {
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
+    }
   },
   "outdated": {
     "accept": ["nicht mehr aktuell", "aktuell"],
@@ -3495,7 +3514,10 @@
       "errors.mount.cancelled": "stopped before it finished → endete, bevor er abgeschlossen war",
       "settings.fileOperations.showAlreadyGoneToast.description": "to stop these notices means they no longer appear, nothing running is halted → damit diese Hinweise wegbleiben",
       "errors.volume.cancelled": "a stop at the user’s request is the cancel status: auf deinen Wunsch abgebrochen",
-      "settings.mediaIndex.chosenFolders.help": "Removing a folder stops new indexing → wird nichts Neues mehr indiziert"
+      "settings.mediaIndex.chosenFolders.help": "Removing a folder stops new indexing → wird nichts Neues mehr indiziert",
+      "main.backgroundClose.body": "To stop it means quitting the app, named by the menu item „Cmdr beenden“ → Zum Beenden",
+      "settings.behavior.keepRunningInBackground.description": "To stop it means quitting the app, named by the menu item „Cmdr beenden“ → Zum Beenden",
+      "main.backgroundClose.bodyAgents": "To stop it means quitting the app, named by the menu item „Cmdr beenden“ → Zum Beenden"
     },
     "forms": "Stop, and … (rollback tooltip) → Stoppen und …; You stopped this search → Du hast diese Suche gestoppt",
     "sources": "macOS Finder (CP5 Kopieren stoppen, NE111.1 den Vorgang stoppen)"
@@ -3585,7 +3607,7 @@
     "chosen": "Tag",
     "confidence": "high",
     "forms": "Finder tag colors: Rot, Orange, Gelb, Grün, Blau, Lila, Grau; the tag row → Tags, „{color}“ hinzufügen / „{color}“ entfernen",
-    "note": "Purple is Lila as a Finder tag color and Violett in Cmdr's own tint palette.",
+    "note": "Purple is Lila as a Finder tag color and Violett in Cmdr's own tint palette. Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → Nach Tags filtern, always plural, because „nach Tag“ reads as „by day“; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title.",
     "sources": "macOS Finder (TG_COLOR_*, TG5, TG6, N169.37)"
   },
   "tail": {
@@ -3873,7 +3895,10 @@
     "chosen": "Update",
     "confidence": "high",
     "forms": "a new Cmdr version → Update; keeping an index current → Aktualisierung (Schnelle Aktualisierung); macOS's pane → Softwareupdate (one word)",
-    "sources": "macOS (Softwareupdate; Nach Updates suchen)"
+    "sources": "macOS (Softwareupdate; Nach Updates suchen)",
+    "exceptions": {
+      "menu.tray.transfer.archiveEdit": "the same archive edit the queue row names Archiv wird bearbeitet (queue.row.label archive_edit, the archive ruling's editing arm)"
+    }
   },
   "usage": {
     "accept": ["Nutzungsstatistiken", "Verbrauch", "Kosten", "Ausgaben"],
@@ -4339,7 +4364,11 @@
     "chosen": "auflisten",
     "confidence": "high",
     "forms": "Ask Cmdr tool line → <place>{name}</place> wird aufgelistet / <place>{name}</place> aufgelistet; the Settings section Listing → Dateiliste (settings.section.listing)",
-    "sources": "Double Commander de (Listing \"%s\" → »%s« auflisten); GNOME Nautilus de (Auflisten); catalog (askCmdr.tool.listDir.doing Ein Ordner wird aufgelistet)"
+    "sources": "Double Commander de (Listing \"%s\" → »%s« auflisten); GNOME Nautilus de (Auflisten); catalog (askCmdr.tool.listDir.doing Ein Ordner wird aufgelistet)",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.listMemory": "the verb (auflisten, what Cmdr does with the 7z), not the directory listing noun",
+      "fileOperations.unopenableArchive.listMemory": "the verb (auflisten, what Cmdr does with the 7z), not the directory listing noun"
+    }
   },
   "load": {
     "accept": ["geladen", "Laden", "lade", "lädt", "lädst"],
@@ -4451,7 +4480,7 @@
     "chosen": "Zip",
     "confidence": "high",
     "forms": "neuter: das Zip, ein Zip, des Zips; zip archive → Zip-Archiv (macOS Finder); the file itself → Zip-Datei; zip tools → Zip-Programme",
-    "sources": "macOS Finder (Zip-Archiv); catalog (errors.write.archiveEntryNameRefused.title Dieser Name passt nicht in ein Zip)"
+    "sources": "macOS Finder (Zip-Archiv); catalog (errors.write.archiveDuplicateEntryName.title Dieses Zip enthält zwei Objekte mit demselben Namen)"
   },
   "reasoning-effort": {
     "chosen": "Denkaufwand",
@@ -4890,5 +4919,134 @@
     "confidence": "high",
     "forms": "in the cloud → in der Cloud; from the cloud → aus der Cloud; compounds couple with a hyphen (Cloud-Speicher, Cloud-Dienst)",
     "sources": "macOS Finder (in der Cloud, Cloud-Speicher, Cloud-Dienst wählen); Microsoft TBX Cloud; Dolphin Cloud"
+  },
+  "ai-activity": {
+    "chosen": "KI-Aktivität",
+    "confidence": "high",
+    "sources": "MS terminology (activity → Aktivität); KDE plasma-desktop (Aktivitätenübersicht, Datei-Aktivitäten); catalog (AI → KI in every compound)",
+    "forms": "one name on every surface: window title, heading, View menu item, palette command, Ask Cmdr buttons (activity.windowTitle, menu.view.aiActivity, commands.activityShow.label, askCmdr.activity.open, askCmdr.wake.activity); the bare word in prose → die Aktivität"
+  },
+  "status-area": {
+    "chosen": "Menüleiste",
+    "confidence": "high",
+    "sources": "macOS (Menüleiste, ControlCenterSettings); MS terminology (notification area / system tray → Infobereich); KDE plasma-desktop, kwalletd6 (system tray → Systemabschnitt der Kontrollleiste)",
+    "forms": "in the … → in der Menüleiste / im Infobereich / im Systemabschnitt der Kontrollleiste",
+    "windows": {
+      "chosen": "Infobereich",
+      "note": "MS TBX gives Infobereich for both notification area and system tray (Statusbereich is the older listing); main.backgroundClose.*, settings.behavior.keepRunningInBackground.description, settings.behavior.openAtLogin.description."
+    },
+    "other": {
+      "chosen": "Systemabschnitt der Kontrollleiste",
+      "note": "KDE's own phrase (kwalletd6.po, kcm_keyboard.po, plasma-desktop); GNOME ships no tray and Thunar has no entry, so KDE's is the only desktop evidence. Tentative in spirit: a native Linux reviewer may prefer a shorter desktop-neutral word."
+    }
+  },
+  "chip": {
+    "chosen": "Chip",
+    "proseAccept": ["Filter"],
+    "confidence": "high",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Repository-Chip); MS terminology (chip → Chip, hardware sense only)",
+    "forms": "the repo chip → Repository-Chip; the AI activity window's toggle chips in prose → Filter (activity.emptyFiltered.body), since they filter the list and Chip reads as hardware there"
+  },
+  "interrupted": {
+    "chosen": "Unterbrochen",
+    "accept": ["unterbrochen", "Unterbrechung"],
+    "confidence": "high",
+    "sources": "macOS AppKit (Verbindung wurde unterbrochen); catalog (errors.listing.interrupted.title Unterbrochen)"
+  },
+  "private-key": {
+    "chosen": "privater Schlüssel",
+    "accept": ["private Schlüssel", "privaten Schlüssel", "Private Schlüssel"],
+    "avoid": [
+      {
+        "form": "geheimer Schlüssel",
+        "why": "GNOME/Seahorse's word; MS and the catalog (ai.cloudConsent.askCmdr.protectedContents) already say privater Schlüssel"
+      }
+    ],
+    "confidence": "high",
+    "sources": "MS terminology (private key → privater Schlüssel); catalog (ai.cloudConsent.askCmdr.protectedContents)"
+  },
+  "file-flag": {
+    "chosen": "Flags",
+    "accept": ["Flag", "Markierungen", "Markierung"],
+    "confidence": "high",
+    "sources": "Catalog fileOperations.attributes.flags (Flags); Double Commander de „Flags:“; git de „Flags“. Apple and Microsoft German have no label for chflags flags.",
+    "note": "German IT keeps the loanword. In prose naming one flag, quote its label („Geschützt“, „Verborgen“); the plain list form is „die Markierungen „Geschützt“ und „Verborgen““ (transfer.metadataClass.lockedAndHidden)."
+  },
+  "append-only": {
+    "chosen": "Nur anhängen",
+    "confidence": "tentative",
+    "sources": "No Apple, Microsoft, or file-manager label in the pile; Total Commander de uses „Anhängen“ (WCMD.LNG 1309) for appending to a file.",
+    "note": "The Attributes column letter (A) is a fixed English initial, not translated."
+  },
+  "no-dump": {
+    "chosen": "Kein Dump",
+    "confidence": "tentative",
+    "sources": "No Apple, Microsoft, or file-manager label in the pile; chflags/dump(8) term kept as a loanword, like „Flags“.",
+    "note": "The Attributes column letter (N) is a fixed English initial, not translated."
+  },
+  "spreadsheet": {
+    "chosen": "Tabelle",
+    "accept": ["Tabellen"],
+    "avoid": [
+      {
+        "form": "Tabellenkalkulation",
+        "why": "names the app or the discipline (Microsoft: spreadsheet program); Finder uses it as a file kind, but in a sentence about reading rows it reads as the program"
+      }
+    ],
+    "confidence": "high",
+    "sources": "macOS AppKit Document.json: This spreadsheet is no longer available → Diese Tabelle ist nicht mehr verfügbar; Finder KIND_FORMATTER_24_1: Office spreadsheet → Office-Tabelle; Nautilus: Tabellendokument"
+  },
+  "spreadsheet-sheet": {
+    "chosen": "Blatt",
+    "accept": ["Blattnamen", "Blätter", "Tabellenblatt"],
+    "avoid": [
+      {
+        "form": "Tabelle",
+        "why": "Microsoft lists it for a worksheet too, but here Tabelle is the whole file"
+      }
+    ],
+    "confidence": "high",
+    "sources": "Microsoft GERMAN.tbx: sheet → Blatt, Arbeitsblatt",
+    "note": "sheet names → Blattnamen"
+  },
+  "presentation": {
+    "chosen": "Präsentation",
+    "accept": ["Präsentationen"],
+    "confidence": "high",
+    "sources": "macOS AppKit Document.json: Close Presentation → Präsentation schließen; Microsoft GERMAN.tbx; Nautilus"
+  },
+  "cloud-ai-terms": {
+    "chosen": "was Cmdr sendet",
+    "avoid": [
+      {
+        "form": "Bedingungen",
+        "why": "reads as the terms of service (settings.onboarding.termsAcceptedVersion.label)"
+      },
+      {
+        "form": "Nutzungsbedingungen",
+        "why": "the legal terms of service"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "Cmdr's own heading ai.cloudConsent.disclosureTitle: Was Cmdr sendet",
+    "note": "In a title a clause (weil sich geändert hat, was Cmdr sendet); in a body the quoted heading, die Liste „Was Cmdr sendet“, because the list sits right below the notice."
+  },
+  "difference": {
+    "chosen": "Unterschied",
+    "forms": "Unterschiede anzeigen …; Erster Unterschied; the adjective beside a noun → Unterschiedlicher Inhalt, Unterschiedliche Größen",
+    "confidence": "high",
+    "sources": "DC de (Zeilenunterschiede), git de; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativer Datenstrom",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternative Datenströme"]
+  },
+  "ssh-config": {
+    "chosen": "SSH-Konfiguration",
+    "confidence": "high",
+    "forms": "in deiner SSH-Konfiguration; proxy command → Proxy-Befehl (no pile hit; Proxy plus the Befehl ruling)",
+    "sources": "Microsoft terminology: configuration file → Konfigurationsdatei, SSH key → SSH-Schlüssel (same compound)"
   }
 }

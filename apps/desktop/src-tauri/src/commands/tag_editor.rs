@@ -129,7 +129,7 @@ impl StallWatch<TagEditorError> for ReadWatch {
 /// Applies edits in memory; an unknown track refuses the whole batch.
 #[tauri::command]
 #[specta::specta]
-pub async fn edit_tags(session_id: String, edits: Vec<TagEdit>) -> Result<TagEditorView, TagEditorError> {
+pub async fn edit_audio_tags(session_id: String, edits: Vec<TagEdit>) -> Result<TagEditorView, TagEditorError> {
     blocking(move || {
         let started = Instant::now();
         let result = edit(&session_id, edits);

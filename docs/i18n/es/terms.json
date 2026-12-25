@@ -100,9 +100,9 @@
   },
   "ai-agent": {
     "chosen": "agente",
-    "forms": "masculine: el agente",
+    "forms": "masculine: el agente; the built-in agent (Cmdr's own, vs an outside AI app) → el agente integrado, label Agente integrado (activity.filter.askCmdr, activity.source.askCmdr); ask the agent → pide al agente",
     "confidence": "high",
-    "sources": "Microsoft terminology (agent → agente); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
+    "sources": "Microsoft terminology (agent → agente); catalog (queryUi.ai.lead); macOS has no AI-agent sense; built-in → integrado: macOS AppKit (Pantalla integrada), Microsoft TBX, GNOME, and the catalog (tema integrado)"
   },
   "ai-feature": {
     "chosen": "funciones de IA",
@@ -576,7 +576,8 @@
     "confidence": "high",
     "sources": "macOS (Borrar búsquedas recientes)",
     "exceptions": {
-      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description)."
+      "compare.entry.tooMany": "Clearing the file selection: borrar la selección reads as deleting the selected files, so vaciar la selección, as the catalog already says (commands.selectionSelectSameKind.description).",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: Borrar etiquetas (or Quitar) reads as taking the tags off the files, so Desmarcar etiquetas. Tentative: settled from the catalog's desmarcar, the reference pile was absent."
     }
   },
   "click": {
@@ -690,7 +691,7 @@
   },
   "compress": {
     "chosen": "Comprimir",
-    "accept": ["compri", "compresión"],
+    "accept": ["compri", "compresión", "comprím"],
     "forms": "progress Comprimiendo; result Se comprimió / Se comprimieron; Nivel de compresión",
     "confidence": "high",
     "sources": "macOS Finder (Comprimir, Comprimir ${sources}); Total Commander",
@@ -849,7 +850,7 @@
   },
   "continue": {
     "chosen": "continuar",
-    "accept": ["continu", "segu", "sigu"],
+    "accept": ["continu", "segu", "sigu", "continú"],
     "forms": "picks up where it left off → continuará donde lo dejó (❌ seguirá donde); Keep working → Seguir trabajando; this operation carries on → esta operación continuará",
     "confidence": "high",
     "sources": "catalog; macOS Continuar",
@@ -870,7 +871,7 @@
   },
   "cost": {
     "chosen": "coste",
-    "accept": ["costes", "cuest"],
+    "accept": ["costes", "cuest", "costad"],
     "forms": "the verb costar (cuestan dinero, no cuesta nada)",
     "avoid": [
       {
@@ -1053,7 +1054,7 @@
   },
   "direct-connection": {
     "chosen": "conexión directa",
-    "accept": ["directamente"],
+    "accept": ["directamente", "conexiones directas"],
     "forms": "Try connecting directly → Intentar conectar directamente; macOS's connection → la conexión del sistema",
     "confidence": "high",
     "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)",
@@ -1283,11 +1284,12 @@
     "chosen": "extensión",
     "accept": ["extensiones"],
     "confidence": "high",
-    "sources": "standard"
+    "sources": "standard",
+    "forms": "the Settings list rows → Extensiones de archivos comprimidos / Extensiones de documentos y paquetes / Extensiones de paquetes de apps, and their hint Separa las extensiones con comas"
   },
   "extract": {
     "chosen": "extraer",
-    "accept": ["extrae", "extrajo", "extraíd", "extray"],
+    "accept": ["extrae", "extrajo", "extraíd", "extray", "extracción"],
     "avoid": [
       {
         "form": "descomprimir",
@@ -2724,7 +2726,18 @@
     "exceptions": {
       "main.cliCommand.takenByOther": "remove it = delete another program’s file from /usr/local/bin by hand (elimínalo), not a list edit",
       "compare.text.row.removed": "A diff status word: the line is gone from the right file's text, not taken out of a list, so eliminado (as git es and the sibling operationLog.tree.statusRemoved Eliminado); Quitado reads as a list edit.",
-      "compare.text.notice.coarse": "Same diff sense as compare.text.row.removed: a block of deleted lines, un bloque eliminado."
+      "compare.text.notice.coarse": "Same diff sense as compare.text.row.removed: a block of deleted lines, un bloque eliminado.",
+      "askCmdr.tool.trashItems.done": "Removing FILES to the trash, not a list edit: eliminación, as the delete verb (forms: removing files is eliminar).",
+      "askCmdr.tool.trashItems.tried": "Removing FILES to the trash, not a list edit: eliminar (forms: removing files is eliminar).",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list.",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkLeadsBack.message": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkActsOnTarget.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)",
+      "errors.write.linkLeadsBack.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (eliminar)"
     },
     "avoid": [
       {
@@ -3253,7 +3266,10 @@
     "sources": "macOS AppKit FunctionKeyNames (Stop → Detener), Finder (Detener copia)",
     "exceptions": {
       "main.quit.body": "Writes cut short by a quit: se interrumpe donde esté (detener would read as paused).",
-      "search.coverage.walk.interrupted": "The search ended early on its own: terminó antes de tiempo."
+      "search.coverage.walk.interrupted": "The search ended early on its own: terminó antes de tiempo.",
+      "main.backgroundClose.body": "“To stop it” here means quitting the app from its menu bar or tray menu, so it takes the quit ruling’s salir (Para salir, elige Salir de Cmdr), the item it points at.",
+      "settings.behavior.keepRunningInBackground.description": "“To stop it” here means quitting the app from its menu bar or tray menu, so it takes the quit ruling’s salir (Para salir, elige Salir de Cmdr), the item it points at.",
+      "main.backgroundClose.bodyAgents": "“To stop it” means quitting the app via the tray menu’s Quit item: Para salir, elige Salir de Cmdr, byte-identical to the shipped sibling main.backgroundClose.body."
     },
     "decision": "El teléfono Android por ADB"
   },
@@ -4006,7 +4022,7 @@
     "accept": ["zip", "zips"],
     "forms": "lowercase in prose: un zip, en un zip, un archivo zip; the format name in a label may be Zip as macOS writes it (Archivo Zip)",
     "confidence": "high",
-    "sources": "shipped catalog (errors.write.archiveEntryNameRefused.title Este nombre no puede ir en un zip); macOS es (archivo Zip, comprimido Zip; grep over the pile's macOS folder, 2026-10-28)"
+    "sources": "shipped catalog (errors.write.archiveDuplicateEntryName.title Este zip contiene dos elementos con el mismo nombre); macOS es (archivo Zip, comprimido Zip; grep over the pile's macOS folder, 2026-10-28)"
   },
   "reasoning-effort": {
     "chosen": "Esfuerzo de razonamiento",
@@ -4564,5 +4580,105 @@
     "confidence": "high",
     "sources": "macOS AppKit Undo.json `Change Attributes` → `cambiar atributos`; Double Commander es `Change attributes` → `Cambiar atributos`, `Attributes` → `Atributos` (Unix and Windows groups); Microsoft TBX attributes → atributos",
     "note": "Change attributes dialog labels (no concept of their own): permission grid headings are nouns Lectura / Escritura / Ejecución (DC, Nautilus Lectura y escritura), named bare in prose (sin Lectura ni Ejecución); rows Propietario / Grupo / Otros; macOS flags group Marcas (MS TBX flag → marca, tentative); mixed owner or group → varios (masculine like Propietario / Grupo); Windows Archive attribute → Listo para archivar (tentative, see the archive exception); setuid / setgid / sticky / Octal kept as chmod writes them."
+  },
+  "interrupted": {
+    "chosen": "interrumpido",
+    "accept": ["interrump", "interrupción"],
+    "forms": "a status tag on a suggestion that stopped mid-run → Operación interrumpida, byte-identical to the listing error title (same English Interrupted); a cut connection → Conexión interrumpida",
+    "confidence": "high",
+    "sources": "macOS AppKit Common: Connection interrupted → Conexión interrumpida; catalog errors.listing.interrupted.*, errors.write.connectionInterrupted.*"
+  },
+  "private-key": {
+    "chosen": "clave privada",
+    "accept": ["claves privadas"],
+    "confidence": "high",
+    "sources": "Microsoft TBX private key → clave privada (ESP); GNOME Seahorse and gnome-control-center Private key → Clave privada; catalog ai.cloudConsent.askCmdr.protectedContents"
+  },
+  "file-flag": {
+    "chosen": "marcas",
+    "accept": ["marca", "Marcas"],
+    "confidence": "tentative",
+    "sources": "Cmdr catalog fileOperations.attributes.flags = Marcas and transfer.metadataClass.lockedAndHidden (las marcas “Bloqueado” y “Oculto”); Microsoft TBX flag → marca; Double Commander Flags: → Opciones (rejected: reads as settings); git keeps flags in English (rejected)",
+    "note": "Hover line Flags: {flags} → Marcas: {flags}. Flag names follow the Change attributes dialog: Bloqueado, Oculto, Solo añadir, Sin volcado.",
+    "avoid": [
+      {
+        "form": "flags",
+        "why": "English loanword; only git's developer catalog uses it"
+      },
+      {
+        "form": "opciones",
+        "why": "reads as settings"
+      }
+    ]
+  },
+  "append-only": {
+    "chosen": "Solo añadir",
+    "confidence": "tentative",
+    "sources": "No pile hits (macOS, Microsoft, Linux, orthodox) for append-only or uappnd; built from the add ruling (añadir), like solo lectura for read-only",
+    "note": "es-419 forks it to Solo agregar (add → agregar). The column letter is a fixed English A, not localized."
+  },
+  "no-dump": {
+    "chosen": "Sin volcado",
+    "confidence": "tentative",
+    "sources": "No pile hits for nodump or no-dump; dump → volcado is the usual Spanish technical term (volcado de memoria); kept literal like the English chflags name",
+    "note": "The column letter is a fixed English N, not localized. Sin copia de seguridad was considered and dropped: longer, and it would need an es-419 fork (respaldo)."
+  },
+  "spreadsheet": {
+    "chosen": "hoja de cálculo",
+    "accept": ["hojas de cálculo"],
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER_24_1 (Hoja de cálculo de Office); Microsoft terminology spreadsheet → hoja de cálculo; GNOME nautilus.po Spreadsheet → Hoja de cálculo"
+  },
+  "spreadsheet-sheet": {
+    "chosen": "hoja",
+    "accept": ["hojas"],
+    "confidence": "high",
+    "sources": "Microsoft terminology sheet (Excel) → hoja / hoja de cálculo",
+    "avoid": [
+      {
+        "form": "hoja de cálculo",
+        "why": "names the whole file (spreadsheet); Microsoft uses it for both, which blurs the two in one list"
+      }
+    ]
+  },
+  "presentation": {
+    "chosen": "presentación",
+    "accept": ["presentaciones"],
+    "confidence": "high",
+    "sources": "macOS AppKit Document.json (Cerrar presentación); Microsoft terminology; GNOME nautilus.po"
+  },
+  "cloud-ai-terms": {
+    "chosen": "lo que envía Cmdr",
+    "confidence": "tentative",
+    "sources": "Shipped ai.cloudConsent.disclosureTitle (Lo que envía Cmdr)",
+    "avoid": [
+      {
+        "form": "términos",
+        "why": "reads as the terms of service or the license"
+      },
+      {
+        "form": "condiciones",
+        "why": "same legal reading"
+      }
+    ],
+    "note": "As a noun: la lista de lo que envía Cmdr. The consent to it is casual: tu visto bueno, never consentimiento."
+  },
+  "difference": {
+    "chosen": "diferencia",
+    "forms": "Mostrar diferencias…; Primera diferencia",
+    "confidence": "high",
+    "sources": "DC es (Diferencias de línea), git es; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "flujo de datos alternativo",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["flujos de datos alternativos"]
+  },
+  "ssh-config": {
+    "chosen": "configuración de SSH",
+    "confidence": "high",
+    "forms": "en tu configuración de SSH, the same in es-419; proxy command → comando proxy (no pile hit; proxy plus the comando ruling)",
+    "sources": "Microsoft terminology: configuration file → archivo de configuración; catalog (servers.refusal.hostKeyRevoked: ajustes de SSH, the same de)"
   }
 }

@@ -46,6 +46,7 @@ fn journal_op(
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -88,6 +89,7 @@ fn journal_inverse_of(writer: &OperationLogWriter, inverse_op_id: &str, original
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(inverse_op_id),
             kind: OpKind::Delete,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -118,6 +120,7 @@ fn leaf(seq: i64, dir: &str, name: &str, role: RowRole) -> JournalItem {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -386,6 +389,51 @@ fn recent_paging_is_stable() {
     writer.shutdown();
 }
 
+/// The activity view's feed: only the named initiators, newest first, keyset-paged so two pages
+/// cover every op once even when two share a start second.
+#[test]
+fn operations_started_by_filters_initiators_and_pages_by_keyset() {
+    let (store, writer, _dir) = fresh();
+    let ops = [
+        ("op-a", Initiator::Agent, 1),
+        ("op-b", Initiator::User, 2),
+        ("op-c", Initiator::AiClient, 2),
+        ("op-d", Initiator::Agent, 2),
+        ("op-e", Initiator::AgentEdited, 3),
+    ];
+    for (id, initiator, at) in ops {
+        journal_op(
+            &writer,
+            id,
+            OpKind::Copy,
+            initiator,
+            at,
+            at + 1,
+            SearchCoverage::Full,
+            None,
+            vec![],
+        );
+    }
+    let agents = [Initiator::Agent, Initiator::AgentEdited, Initiator::AiClient];
+    let first = operations_started_by(store.conn(), &agents, None, 2).expect("first");
+    let ids: Vec<&str> = first.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-e", "op-d"]);
+    let last = first.last().expect("an op");
+    let rest = operations_started_by(store.conn(), &agents, Some((last.started_at, &last.op_id)), 10).expect("rest");
+    let ids: Vec<&str> = rest.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-c", "op-a"]);
+
+    let before_two = operations_started_by(store.conn(), &agents, Some((2, "")), 10).expect("before 2");
+    let ids: Vec<&str> = before_two.iter().map(|o| o.op_id.as_str()).collect();
+    assert_eq!(ids, ["op-a"]);
+    assert!(
+        operations_started_by(store.conn(), &[], None, 10)
+            .expect("none")
+            .is_empty()
+    );
+    writer.shutdown();
+}
+
 /// Every operation the read API hands out says what reverses it, so a surface
 /// watching a rollback can name the operation to pause or cancel without a
 /// second round trip. The newest inverse wins: an operation reversed, stopped
@@ -640,4 +688,48 @@ fn explain_plan(conn: &Connection, filters: &OperationSearchFilters) -> String {
         .query_map(param_refs.as_slice(), |row| row.get::<_, String>(3))
         .expect("explain rows");
     rows.map(|r| r.expect("detail")).collect::<Vec<_>>().join("\n")
+}
+
+/// A row whose write may never have happened is in no answer: not the detail or its count, not a
+/// search by its name, and not "which operation put this here".
+#[test]
+fn a_row_waiting_for_its_write_is_in_no_answer() {
+    let (store, writer, _dir) = fresh();
+    let named = |seq, name: &str, outcome| JournalItem {
+        outcome,
+        ..leaf(seq, "/work", name, RowRole::RollbackUnit)
+    };
+    journal_op(
+        &writer,
+        "op-tag",
+        OpKind::Tag,
+        Initiator::User,
+        1,
+        2,
+        SearchCoverage::Full,
+        None,
+        vec![
+            named(0, "happened.txt", ItemOutcome::Done),
+            named(1, "in-doubt.txt", ItemOutcome::Pending),
+        ],
+    );
+
+    let detail = get_operation(store.conn(), "op-tag", 10, 0)
+        .expect("read")
+        .expect("the operation");
+    let paths: Vec<_> = detail.items.iter().map(|item| item.source_path.as_str()).collect();
+    assert_eq!((paths, detail.total_items), (vec!["/work/happened.txt"], 1));
+    let found = |text: &str, match_kind| {
+        let filters = OperationSearchFilters {
+            name: Some(NameFilter {
+                text: text.to_string(),
+                match_kind,
+            }),
+            ..OperationSearchFilters::default()
+        };
+        search_operations(store.conn(), &filters, 10, 0).expect("search").len()
+    };
+    assert_eq!(found("happened.txt", NameMatch::Exact), 1);
+    assert_eq!(found("in-doubt.txt", NameMatch::Exact), 0);
+    assert_eq!(found("in-", NameMatch::Prefix), 0);
 }

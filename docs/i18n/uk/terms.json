@@ -94,10 +94,10 @@
   },
   "add": {
     "chosen": "Додати",
-    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас"],
+    "accept": ["додати", "додава", "додан", "додає", "додай", "додал", "додас", "додаю"],
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged RN21 (Add → Додати), N169.13 (Add to Dock → Додати в Dock); MS (Add → Додати); DC (Додати)",
-    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey)."
+    "note": "«додай» covers the polite imperative «Додайте» (settings.mediaIndex.chosenFolders.empty); «додал» covers the plural past «Ми додали» (main.upgradeNudge.*); «додас» covers the future «додасть» (settings.theme.problem.reservedKey); «додаю» covers the user's own voice (suggestedOps.rejectWithReason.serverPlaceholder)."
   },
   "administrator": {
     "chosen": "адміністратор",
@@ -126,7 +126,8 @@
     "chosen": "агент",
     "accept": ["агент"],
     "confidence": "high",
-    "sources": "MS (agent → агент, the acts-on-another's-behalf sense); macOS live HealthKit CDA (agent → агент)"
+    "sources": "MS (agent → агент, the acts-on-another's-behalf sense); macOS live HealthKit CDA (agent → агент)",
+    "forms": "The built-in agent (Cmdr's own assistant, vs an outside AI client) → вбудований агент (macOS Вбудований дисплей, Microsoft вбудований…); masculine, so its past tense is скопіював, створив."
   },
   "ai-client": {
     "chosen": "клієнт ШІ",
@@ -354,9 +355,10 @@
   },
   "ask": {
     "chosen": "Питати",
-    "accept": ["Питати", "питати", "запиту", "запит", "спита"],
+    "accept": ["Питати", "питати", "запиту", "запит", "спита", "попрос"],
     "confidence": "high",
-    "sources": "macOS live Mail MainMenu (Ask → Питати), Podcasts and StartupDisk (Always Ask → Завжди питати), Automator Ask for Finder Items (Ask → Запитувати); Dolphin (Always ask → Завжди питати)"
+    "sources": "macOS live Mail MainMenu (Ask → Питати), Podcasts and StartupDisk (Always Ask → Завжди питати), Automator Ask for Finder Items (Ask → Запитувати); Dolphin (Always ask → Завжди питати)",
+    "note": "Asking someone to do something (Ask the agent to suggest it again) is попросити (Попросіть агента…): a request, not a question; Питати stays the ask-each-time option."
   },
   "ask-cmdr": {
     "chosen": "Ask Cmdr",
@@ -419,7 +421,7 @@
   },
   "back": {
     "chosen": "Назад",
-    "accept": ["назад", "повернутися", "поверта"],
+    "accept": ["назад", "повернутися", "поверта", "поверн"],
     "confidence": "high",
     "sources": "macOS Finder MenuBar 211.title (Back → Назад), SystemSettings (Go Back → Назад); MS (Back → Назад); Nautilus (Назад)"
   },
@@ -648,10 +650,10 @@
   },
   "cancel": {
     "chosen": "Скасувати",
-    "accept": ["скасува", "скасован", "скасуй", "скасув"],
+    "accept": ["скасува", "скасован", "скасуй", "скасув", "скасов"],
     "confidence": "high",
     "sources": "macOS AppKit Common (Cancel → Скасувати), Finder MR16 (Canceled → Скасовано); MS (Cancel → Скасувати); DC",
-    "note": "Undo is Відмінити (Finder MenuBar 158); keep the two apart. «скасуй» covers the prose imperative «Скасуйте»."
+    "note": "Undo is Відмінити (Finder MenuBar 158); keep the two apart. «скасуй» covers the prose imperative «Скасуйте». «скасов» covers Finder's «Скасовано» and the present «скасовує» in a key hint (fileExplorer.tagEditor.hintApply)."
   },
   "case-sensitive": {
     "chosen": "з урахуванням регістру",
@@ -761,7 +763,10 @@
     "chosen": "Очистити",
     "accept": ["очист", "очищ"],
     "confidence": "high",
-    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)"
+    "sources": "macOS AppKit MenuCommands (Clear Menu → Очистити меню), live NotificationCenter (Clear → Очистити); MS (clear → очищати); DC (Clear → Очистити)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter: «Скасувати вибір», like the deselect commands. «Очистити теги» would read as deleting the tags from the files. Tentative (2026-12-24, reference pile absent)."
+    }
   },
   "click": {
     "chosen": "клацнути",
@@ -1649,7 +1654,8 @@
     "chosen": "фільтр",
     "accept": ["фільтр"],
     "confidence": "high",
-    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC"
+    "sources": "macOS live CoreAudio (Filter → Фільтр), Feedback Assistant (Filters → Фільтри), Automator Filter Articles (Filter → Фільтрувати); MS (filter → фільтр); DC",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): an item matches a filter → «відповідає фільтру» (fileExplorer.pane.tagFilterMatches, fileExplorer.list.noFilterMatch), like queryUi.recent.emptyMessage; no X match → «Немає відповідних X»."
   },
   "find-replace": {
     "chosen": "Знайти",
@@ -2961,7 +2967,12 @@
     "chosen": "оригінал",
     "accept": ["оригінал"],
     "confidence": "high",
-    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)"
+    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)",
+    "exceptions": {
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
+    }
   },
   "outdated": {
     "chosen": "застарілий",
@@ -3043,7 +3054,11 @@
     "accept": ["шлях"],
     "forms": "Copy path → Скопіювати шлях (Finder: Скопіювати як шлях)",
     "confidence": "high",
-    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander"
+    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size",
+      "fileOperations.unopenableArchive.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+    }
   },
   "pattern": {
     "chosen": "шаблон",
@@ -3511,7 +3526,11 @@
     ],
     "exceptions": {
       "main.cliCommand.adminPromptUninstall": "removing the installed command is uninstalling; the uninstall ruling says видалити and avoids Вилучити",
-      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list"
+      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list",
+      "operationLog.skipReason.movedCopyStays": "Cmdr couldn't delete a file, so the delete verb, not taking an entry off a list.",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)"
     }
   },
   "rename": {
@@ -4398,7 +4417,10 @@
     "chosen": "Системні параметри",
     "accept": ["Системні параметри", "Системних параметр"],
     "confidence": "high",
-    "sources": "macOS AppKit System Settings… → «Системні параметри…»; Finder System Settings → «Системні параметри»"
+    "sources": "macOS AppKit System Settings… → «Системні параметри…»; Finder System Settings → «Системні параметри»",
+    "exceptions": {
+      "settings.behavior.openAtLogin.needsApproval": "The `other` branch is the Windows/Linux fallback (“your system settings”), a generic phrase, not the macOS app; «параметри системи» avoids naming macOS's Системні параметри on another OS. The macos branch quotes «Системні параметри»."
+    }
   },
   "system-settings-pane": {
     "chosen": "Загальні",
@@ -4431,8 +4453,10 @@
       }
     ],
     "exceptions": {
-      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say."
-    }
+      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say.",
+      "fileExplorer.tagFilter.clear": "The button only unchecks the picked tags, so it's «Скасувати вибір», like the deselect commands; naming the tags would read as taking them off the files. Tentative (2026-12-24, reference pile absent)."
+    },
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → «Фільтрувати за тегами», plural like commands.sortByTags.label «Сортувати за тегами»; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title."
   },
   "tail": {
     "chosen": "стеження",
@@ -4858,7 +4882,7 @@
   },
   "username": {
     "chosen": "імʼя користувача",
-    "accept": ["імʼя користувача", "імені користувача", "іменем користувача"],
+    "accept": ["імʼя користувача", "імені користувача", "іменем користувача", "імена користувачів"],
     "confidence": "high",
     "sources": "macOS live Wi-Fi Username → «Імʼя користувача», Resources Schema user name → «імʼя користувача»",
     "note": "Added «іменем користувача» (b25): the instrumental «Увійти з іменем користувача й паролем» (servers.sheet.signInWithCredentials)."
@@ -5279,5 +5303,82 @@
     "confidence": "high",
     "forms": "in the cloud → у хмарі (в хмарі after a vowel); from the cloud → із хмари; adjective → хмарний (Хмарне сховище)",
     "sources": "macOS Finder (у хмарі, Хмарне сховище, хмарний сервіс); Microsoft TBX хмара; Dolphin Хмара"
+  },
+  "file-flag": {
+    "chosen": "прапорці",
+    "confidence": "tentative",
+    "sources": "Cmdr catalog: fileOperations.attributes.flags «Прапорці» (the Change attributes dialog's section) and git.po «прапорці»; Double Commander uses «Позначки:»; transfer.metadataClass.lockedAndHidden uses «позначки» in prose.",
+    "accept": ["прапор", "позначк"],
+    "note": "The tooltip «Прапорці: {flags}» copies the dialog section's name; «позначки» is an accepted prose synonym."
+  },
+  "append-only": {
+    "chosen": "Лише додавання",
+    "confidence": "tentative",
+    "sources": "No pile hit (macOS, Microsoft, Linux, orthodox); coined after the sibling «Тільки читання» frame, meaning the file can only be appended to.",
+    "accept": ["лише додаван", "тільки додаван"]
+  },
+  "no-dump": {
+    "chosen": "Без резервного копіювання",
+    "confidence": "tentative",
+    "sources": "No pile hit (macOS, Microsoft, Linux, orthodox); describes the effect (backup tools skip the item), using macOS's «резервне копіювання».",
+    "accept": ["резервн"]
+  },
+  "spreadsheet": {
+    "chosen": "електронна таблиця",
+    "accept": ["таблиц"],
+    "proseAccept": ["таблиця"],
+    "confidence": "high",
+    "sources": "Microsoft terminology: spreadsheet → електронна таблиця; GNOME nautilus.po Spreadsheet → Електронна таблиця; macOS Finder KIND_FORMATTER_24_2 → Е‑таблиця",
+    "note": "The full form in the disclosure lists, plain «таблиця» in casual prose beside документи and презентації. Apple's «е‑таблиця» is a file-kind label and reads clipped in a sentence."
+  },
+  "spreadsheet-sheet": {
+    "chosen": "аркуш",
+    "accept": ["аркуш"],
+    "confidence": "high",
+    "sources": "Microsoft terminology: sheet, worksheet → аркуш",
+    "avoid": [
+      {
+        "form": "лист",
+        "why": "a Russian calque in this sense; in Ukrainian it's a letter or a leaf"
+      }
+    ]
+  },
+  "presentation": {
+    "chosen": "презентація",
+    "accept": ["презентац"],
+    "confidence": "high",
+    "sources": "macOS AppKit Close Presentation → Закрити презентацію; Microsoft terminology: presentation → презентація; GNOME nautilus.po → Презентація"
+  },
+  "cloud-ai-terms": {
+    "chosen": "список того, що надсилає Cmdr",
+    "accept": ["що надсилає Cmdr"],
+    "confidence": "tentative",
+    "sources": "Shipped ai.cloudConsent.disclosureTitle (Що надсилає Cmdr)",
+    "avoid": [
+      {
+        "form": "умови",
+        "why": "reads as the terms of service (Microsoft: Terms → Умови)"
+      }
+    ]
+  },
+  "difference": {
+    "chosen": "відмінність",
+    "accept": ["відмінн"],
+    "forms": "«Показати відмінності…»; «Перша відмінність»; the adjective Different → «Різний»",
+    "confidence": "high",
+    "sources": "DC uk (Відмінності в рядку); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "альтернативний потік даних",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["альтернативні потоки даних"]
+  },
+  "ssh-config": {
+    "chosen": "конфігурація SSH",
+    "accept": ["конфігурації SSH"],
+    "confidence": "high",
+    "sources": "Microsoft terminology: configuration file → файл конфігурації; the catalog's профіль конфігурації",
+    "forms": "у вашій конфігурації SSH; one name in it, as a subject → запис «{alias}»; proxy command → проксі-команда"
   }
 }

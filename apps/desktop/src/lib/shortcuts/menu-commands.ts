@@ -23,6 +23,14 @@ export const menuCommands = [
   'view.toggleFullScreen',
   // View > Show menu bar (Windows and Linux, where a page draws the bar; a binding the user adds shows on it)
   'view.toggleMenuBar',
+  // View > Automatic column widths (a check item; registered so a custom binding syncs its accelerator)
+  'view.toggleAutoColumnWidths',
+  'pane.filterByTag',
+  // View > Columns' four checks (registered so a custom binding syncs its accelerator)
+  'view.toggleColumnTags',
+  'view.toggleColumnSize',
+  'view.toggleColumnDate',
+  'view.toggleColumnAttributes',
   // File > Quit / Exit Cmdr (Windows and Linux; macOS quits from AppKit's app menu)
   'app.quit',
   // App-level
@@ -41,6 +49,7 @@ export const menuCommands = [
   'log.operationLog',
   // View > Suggested ops (default ⇧F10 on macOS, none elsewhere; registered so a custom binding syncs its accelerator)
   'suggestedOps.show',
+  'activity.show',
   // View > Ask Cmdr (default F10 on macOS, then ⌥⌘A; registered so a custom binding syncs its accelerator)
   'askCmdr.toggle',
   // Edit menu (custom MenuItems; the focus-routed dispatch exception in
@@ -66,6 +75,7 @@ export const menuCommands = [
   'file.multiRename',
   'file.editTags',
   'file.changeAttributes',
+  'tags.edit',
   'file.synchronizeFolders',
   'file.showInFinder',
   'file.openTerminalHere',
@@ -100,6 +110,7 @@ export const menuCommands = [
   'view.calculateFolderSizes',
   // Search
   'search.open',
+  'search.quickFind',
   // Sort
   'sort.byName',
   'sort.byExtension',

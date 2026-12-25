@@ -10,6 +10,7 @@ use super::{
 };
 use crate::tools::ToolCtx;
 use crate::tools::ask::{AskFacts, changed_while_asking};
+use crate::tools::refusal_tokens;
 
 /// Round-trip budget for `nav_to_path`. Generous because the FE waits for the listing to
 /// complete, and a remote share's can take a while; it also has to outlast the FE's own
@@ -53,9 +54,11 @@ pub(super) fn nav_result(pane: &str, requested: &str, ack: NavAck) -> ToolResult
     }
 }
 
-/// The error for a folder that stalled, with a typed `reason` an agent can branch on.
+/// The error for a folder that stalled, with a typed `refusal` an agent can branch on.
 fn stalled_error(message: String, path: &str) -> ToolError {
-    ToolError::internal(message).with_data(json!({ "reason": "folderStalled", "path": path }))
+    ToolError::refused(refusal_tokens::FOLDER_STALLED, message)
+        .with_internal_code()
+        .fact("path", path)
 }
 
 /// Round-trip budget for `select_volume`. The FE holds its reply for the switch's
@@ -107,7 +110,7 @@ pub(super) fn resolve_volume_selector(
     volume_name: Option<&str>,
 ) -> Result<SelectableVolume, ToolError> {
     let servers = SelectableVolume {
-        id: "network".to_string(),
+        id: cmdr_fs::volume::network_volume_id().into_unswept(),
         name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
         is_favorite: false,
     };
@@ -125,11 +128,14 @@ pub(super) fn resolve_volume_selector(
             .find(|row| row.id == id)
             .cloned()
             .ok_or_else(|| {
-                ToolError::invalid_params(format!(
-                    "Volume id '{id}' not found. Available volumes: {}",
-                    available().join(", ")
-                ))
-                .with_data(json!({ "reason": "volumeNotFound", "availableVolumes": available() }))
+                ToolError::refused(
+                    refusal_tokens::VOLUME_NOT_FOUND,
+                    format!(
+                        "Volume id '{id}' not found. Available volumes: {}",
+                        available().join(", ")
+                    ),
+                )
+                .fact("availableVolumes", available())
             });
     }
 
@@ -143,18 +149,24 @@ pub(super) fn resolve_volume_selector(
         .collect();
     match matches.as_slice() {
         [found] => Ok((*found).clone()),
-        [] => Err(ToolError::invalid_params(format!(
-            "Volume '{name}' not found. Available volumes: {}",
-            available().join(", ")
-        ))
-        .with_data(json!({ "reason": "volumeNotFound", "availableVolumes": available() }))),
+        [] => Err(ToolError::refused(
+            refusal_tokens::VOLUME_NOT_FOUND,
+            format!(
+                "Volume '{name}' not found. Available volumes: {}",
+                available().join(", ")
+            ),
+        )
+        .fact("availableVolumes", available())),
         _ => {
             let matching_ids: Vec<&str> = matches.iter().map(|row| row.id.as_str()).collect();
-            Err(ToolError::invalid_params(format!(
-                "Volume name '{name}' is ambiguous. Use volumeId instead. Matching ids: {}",
-                matching_ids.join(", ")
-            ))
-            .with_data(json!({ "reason": "ambiguousVolumeName", "matchingVolumeIds": matching_ids })))
+            Err(ToolError::refused(
+                refusal_tokens::AMBIGUOUS_VOLUME_NAME,
+                format!(
+                    "Volume name '{name}' is ambiguous. Use volumeId instead. Matching ids: {}",
+                    matching_ids.join(", ")
+                ),
+            )
+            .fact("matchingVolumeIds", matching_ids))
         }
     }
 }
@@ -285,16 +297,16 @@ pub(crate) enum GoToFailure {
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 impl GoToFailure {
     /// Whether the folder's server or drive stopped answering, read off the typed
-    /// `data.reason` that `stalled_error` attaches, ❌ never off the message.
+    /// `data.refusal` that `stalled_error` attaches, ❌ never off the message.
     pub(crate) fn folder_stalled(&self) -> bool {
         let Self::NotOpened(err) = self else {
             return false;
         };
         err.data
             .as_ref()
-            .and_then(|data| data.get("reason"))
+            .and_then(|data| data.get("refusal"))
             .and_then(Value::as_str)
-            == Some("folderStalled")
+            == Some(refusal_tokens::FOLDER_STALLED.as_str())
     }
 
     pub(crate) fn error(&self) -> &ToolError {
@@ -448,7 +460,11 @@ fn parse_open_response(payload: &str, expected_id: &str) -> Option<Result<OpenAc
 fn open_gate_payload(ctx: &ToolCtx) -> Value {
     match &ctx.asked {
         Some(AskFacts::OpenFile { path, .. }) => json!({ "gate": { "expectedPath": path } }),
-        _ if ctx.caller.guarded() => json!({ "gate": { "mayLaunch": false } }),
+        // Under a grant, only the entry that was judged: the cursor can have moved onto one that leads outside.
+        _ if ctx.held().is_some() => {
+            json!({ "gate": { "mayLaunch": false, "onlyPath": ctx.held().and_then(|held| held.items().first()) } })
+        }
+        _ if ctx.caller().guarded() => json!({ "gate": { "mayLaunch": false } }),
         _ => json!({}),
     }
 }
@@ -499,7 +515,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 let rows: Vec<SelectableVolume> = locations
                     .into_iter()
                     .map(|location| SelectableVolume {
-                        id: location.id,
+                        id: location.id.into_unswept(),
                         name: location.name,
                         is_favorite: location.category == crate::volumes::LocationCategory::Favorite,
                     })
@@ -545,7 +561,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             }
             // No `..` reaches here: the dispatch's path door (`tools/agent_path.rs`) answered
             // it as the volume does, so the pane never stands on a path holding one (rows
-            // under it would refuse every delete as a sender bug, `commands/wire_path.rs`).
+            // under it would refuse every delete as a sender bug, `wire_path.rs`).
 
             // Virtual paths (mtp://, smb://) skip the local check; local paths are
             // probed on the blocking pool under a timeout.
@@ -577,43 +593,27 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
             let index_param = params.get("index");
             let filename_param = params.get("filename");
 
-            let to = match (index_param, filename_param) {
-                (Some(_), Some(_)) => {
-                    return Err(ToolError::invalid_params(
-                        "Provide either 'index' or 'filename', not both",
-                    ));
-                }
-                (None, None) => {
-                    return Err(ToolError::invalid_params("Provide either 'index' or 'filename'"));
-                }
-                (Some(idx), None) => {
-                    let index = idx
-                        .as_i64()
-                        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
-                    if index < 0 {
-                        return Err(ToolError::invalid_params("index must be >= 0"));
-                    }
-                    json!(index)
+            match (index_param, filename_param) {
+                (Some(_), Some(_)) => Err(ToolError::invalid_params(
+                    "Provide either 'index' or 'filename', not both",
+                )),
+                (None, None) => Err(ToolError::invalid_params("Provide either 'index' or 'filename'")),
+                (Some(index), None) => {
+                    let done = format!("OK: Moved cursor in {pane} pane to {index}");
+                    move_to_row(app, "mcp-move-cursor", pane, params, done).await
                 }
                 (None, Some(name)) => {
                     let filename = name
                         .as_str()
                         .ok_or_else(|| ToolError::invalid_params("'filename' must be a string"))?;
-                    json!(filename)
+                    if let Some(store) = app.try_state::<PaneStateStore>() {
+                        store.set_focused_pane(pane.to_string());
+                    }
+                    let payload = json!({"pane": pane, "to": filename});
+                    let done = format!("OK: Moved cursor in {pane} pane to {name}");
+                    mcp_round_trip(app, "mcp-move-cursor", payload, done).await
                 }
-            };
-
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
             }
-
-            mcp_round_trip(
-                app,
-                "mcp-move-cursor",
-                json!({"pane": pane, "to": to}),
-                format!("OK: Moved cursor in {pane} pane to {to}"),
-            )
-            .await
         }
         "scroll_to" => {
             let pane = params
@@ -622,25 +622,43 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 .ok_or_else(|| ToolError::invalid_params("Missing 'pane' parameter"))?;
             let index = params
                 .get("index")
-                .and_then(|v| v.as_i64())
                 .ok_or_else(|| ToolError::invalid_params("Missing 'index' parameter"))?;
 
             if !["left", "right"].contains(&pane) {
                 return Err(ToolError::invalid_params("pane must be 'left' or 'right'"));
             }
-            if index < 0 {
-                return Err(ToolError::invalid_params("index must be >= 0"));
-            }
 
-            if let Some(store) = app.try_state::<PaneStateStore>() {
-                store.set_focused_pane(pane.to_string());
-            }
-
-            app.emit("mcp-scroll-to", json!({"pane": pane, "index": index}))?;
-            Ok(json!(format!("OK: Scrolled {pane} pane to index {index}")))
+            let done = format!("OK: Scrolled {pane} pane to index {index}, and moved its cursor there");
+            move_to_row(app, "mcp-scroll-to", pane, params, done).await
         }
         _ => Err(ToolError::invalid_params(format!("Unknown nav command: {name}"))),
     }
+}
+
+/// Puts `pane`'s cursor on the row `params` numbers, which the window checks against the
+/// `rowRevision` beside it. A refused number moves nothing, the focus included, so the focused-pane
+/// store follows the answer.
+async fn move_to_row<R: Runtime>(
+    app: &AppHandle<R>,
+    event: &str,
+    pane: &str,
+    params: &Value,
+    done: String,
+) -> ToolResult {
+    let index = params
+        .get("index")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| ToolError::invalid_params("'index' must be an integer"))?;
+    if index < 0 {
+        return Err(ToolError::invalid_params("index must be >= 0"));
+    }
+    let row_revision = super::row_revision_param(params, "index")?;
+    let payload = json!({"pane": pane, "to": index, "rowRevision": row_revision});
+    let answer = mcp_round_trip(app, event, payload, done).await?;
+    if let Some(store) = app.try_state::<PaneStateStore>() {
+        store.set_focused_pane(pane.to_string());
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]
@@ -652,12 +670,7 @@ mod open_gate_tests {
     use crate::tools::Caller;
 
     fn ctx(caller: Caller, asked: Option<AskFacts>) -> ToolCtx {
-        ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked,
-        }
+        ToolCtx::for_test(caller, CancellationToken::new()).having_asked(asked)
     }
 
     const GUARDED: Caller = Caller::External { direct: false };
@@ -683,6 +696,23 @@ mod open_gate_tests {
         assert_eq!(
             open_gate_payload(&ctx(GUARDED, None)),
             json!({ "gate": { "mayLaunch": false } })
+        );
+    }
+
+    #[test]
+    fn an_agent_under_a_grant_opens_only_the_entry_it_was_judged_by() {
+        use crate::tools::policy::HeldPane;
+        let held = |items: &[&str]| {
+            let items = items.iter().map(ToString::to_string).collect();
+            ctx(GUARDED, None).holding(Some(HeldPane::new("/a".into(), items)))
+        };
+        assert_eq!(
+            open_gate_payload(&held(&["/a/b"])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": "/a/b" } })
+        );
+        assert_eq!(
+            open_gate_payload(&held(&[])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": null } })
         );
     }
 

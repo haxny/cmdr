@@ -24,9 +24,12 @@
     import FileIcon from '../selection/FileIcon.svelte'
     import { openableBadgeFor } from '../pane/opening/openable-badge'
     import TagDots from '../selection/TagDots.svelte'
+    import TagsCell from '../selection/TagsCell.svelte'
+    import { attributesCellText } from './attributes-cell'
+    import { tagsCellParts, tagsCellVisibleText } from './tags-cell'
     import InlineRenameEditor from '../rename/InlineRenameEditor.svelte'
     import RenameOverlay from '../rename/RenameOverlay.svelte'
-    import { shouldMountRenameEditor } from '../rename/rename-mount'
+    import { renameEditorRow } from '../rename/rename-mount'
     import { glyphFor, labelFor } from '../git/status-column'
     import { getImageIndexBadge, getFolderCoverageBadge, rowBadgeFor } from './file-list-utils'
     import { fileRowAttributes, fileRowName, renderedCursorRow, rowSizeText } from './file-row-a11y'
@@ -70,8 +73,16 @@
         pickSizeDisplay,
         isHiddenRowDimmed,
     } from './full-list-utils'
-    import { computeFullListColumnWidths, holdSizeColumnWidth } from './measure-column-widths'
-    import { fitFullListColumns } from './full-list-column-fit'
+    import {
+        computeFullListColumnWidths,
+        computeFullListMinWidths,
+        holdSizeColumnWidth,
+        measureFullListNameWidth,
+        type ColumnWidths,
+    } from './measure-column-widths'
+    import type { ColumnWidthsState } from './full-list-column-widths'
+    import type { ColumnOrder, ToggleableColumn, VisibleColumns } from './full-list-column-model'
+    import { createFullListColumns } from './full-list-columns.svelte'
     import { nameKindOf } from '#lib/utils/file-extension.js'
     import { shownName } from '#lib/path/escape.js'
     import { dateOf, displayedDateColumn } from '../displayed-date'
@@ -119,6 +130,8 @@
         totalCount: number
         /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
         hiddenCount?: number
+        /** The quick filter is on, so an empty list says nothing matches it (`EmptyFolderState`). */
+        isFiltered?: boolean
         /** The pane kind's own words for the `..` row, the empty state, and (Full) the Ext header. */
         listWords?: ListWords
         includeHidden: boolean
@@ -223,6 +236,33 @@
         trailingRow?: TrailingRow
         /** Runs the trailing row (a double-click or double tap on it). */
         onActivateTrailingRow?: () => void
+        /**
+         * The tab's column widths, auto or manual (stored at text scale 1;
+         * `full-list-column-widths.ts`). Absent means auto.
+         */
+        columnWidthsState?: ColumnWidthsState
+        /**
+         * Makes `next` the tab's column widths. Its presence is what makes the
+         * header's borders draggable: a list whose widths aren't the user's to
+         * set (search results) leaves it out and stays auto.
+         */
+        onColumnWidthsStateChange?: (next: ColumnWidthsState) => void
+        /** The tab's toggled-on columns (`full-list-column-model.ts`). Absent means `DEFAULT_VISIBLE`. */
+        visibleColumns?: VisibleColumns
+        /** Makes `next` the tab's visible columns. Absent: a list that isn't a tab's (search results). */
+        onVisibleColumnsChange?: (next: VisibleColumns) => void
+        /** The tab's order for the tracks after Name (`full-list-column-model.ts`). Absent means the default. */
+        columnOrder?: ColumnOrder
+        /**
+         * Makes `next` the tab's column order. Its presence is what lets the headers be dragged
+         * and moved by key: a list that isn't a tab's (search results) leaves it out.
+         */
+        onColumnOrderChange?: (next: ColumnOrder) => void
+        /**
+         * The pane wants its rows' Finder tags (`pane/tags-wanted.ts`, derived once by the pane): visible
+         * rows then read theirs first. Absent (search results, no backend listing) reads none.
+         */
+        wantsTags?: boolean
     }
 
     const {
@@ -231,6 +271,7 @@
         volumeId,
         totalCount,
         hiddenCount = 0,
+        isFiltered = false,
         listWords,
         includeHidden,
         cacheGeneration = 0,
@@ -275,6 +316,13 @@
         onCursorRowLanded,
         trailingRow,
         onActivateTrailingRow,
+        columnWidthsState,
+        onColumnWidthsStateChange,
+        visibleColumns,
+        onVisibleColumnsChange,
+        columnOrder,
+        onColumnOrderChange,
+        wantsTags = false,
     }: Props = $props()
 
     /** Every row the list draws: the entries (`..` included, `totalCount`) and the trailing row. */
@@ -313,6 +361,7 @@
         onSyncStatusRequest: () => onSyncStatusRequest,
         onIndexStatusRequest: () => onIndexStatusRequest,
         onFolderCoverageRequest: () => onFolderCoverageRequest,
+        wantsTags: () => wantsTags,
     })
 
     /**
@@ -345,7 +394,7 @@
     const showExtensionInName = $derived(getShowExtensionInName())
 
     // When on (default), colored Finder-tag dots render at the right edge of the
-    // Name cell. Gates both the render and the `enrich_tags` visible-range pass.
+    // Name cell. Gates the `enrich_tags` visible-range pass (with the Tags column and the tag sort).
     const showTags = $derived(getShowTags())
 
     // Size column rendering: user-picked unit (dynamic / bytes / kB / MB / GB) × binary/SI base.
@@ -379,7 +428,7 @@
     )
 
     // Column widths are declared after the virtual window, which gates parent-row inclusion.
-    let columnWidths = $state({ ext: 60, size: 115, date: 80 })
+    let columnWidths = $state<ColumnWidths>({ ext: 60, tags: 60, size: 115, date: 80, attributes: 80 })
     /** The rows the current `columnWidths` were measured for; see `holdSizeColumnWidth`. */
     let widthsRowsKey = ''
     let skipTransition = $state(false)
@@ -465,7 +514,7 @@
      * a setting, a refresh) or a pane resize re-latches. So a scroll from short
      * extensions to long ones widens the Ext track but can't drop the date mid-scroll.
      */
-    let fitWidths = $state({ ext: 60, size: 115, date: 80 })
+    let fitWidths = $state<ColumnWidths>({ ext: 60, tags: 60, size: 115, date: 80, attributes: 80 })
     /** The measuring key and visible range `fitWidths` was latched under, and whether it froze. */
     let fitLatch = { key: '', first: -1, last: -1, frozen: false }
 
@@ -478,44 +527,88 @@
         })
     })
 
-    /**
-     * Which optional columns fit THIS pane (`full-list-column-fit.ts`): a narrow
-     * pane drops the date, then Ext, so Name never collapses to 0 px. Fed the
-     * widths measured with the `showExtensionInName` SETTING, never the fitted
-     * layout, or a dropped Ext would measure 0 and fit again.
-     */
-    /** Whether the Size column takes a track: off only for a kind whose rows carry no sizes (a share list). */
-    const showSizeColumn = $derived(listWords?.rowsHaveNoSizes !== true)
-    const columnFit = $derived(
-        fitFullListColumns({
-            rowAreaWidth: listClientWidth,
-            iconWidth: iconColWidth,
-            gitWidth: gitColumnVisible ? GIT_COLUMN_WIDTH : 0,
-            widths: fitWidths,
-            scale: getEffectiveScale(),
-            hasDates: listWords?.rowsHaveNoDates !== true,
-            hasSizes: showSizeColumn,
-        }),
-    )
-    const showDateColumn = $derived(columnFit.showDate)
+    /** Whether the rows carry sizes / dates at all: off only for a kind like a share list (`ListWords`). */
+    const hasSizes = $derived(listWords?.rowsHaveNoSizes !== true)
+    const hasDates = $derived(listWords?.rowsHaveNoDates !== true)
+
+    // ==== Columns: which show (toggles, data, fit) and their widths, auto or the tab's manual tracks ====
+    const columns = createFullListColumns({
+        state: () => columnWidthsState,
+        onChange: () => onColumnWidthsStateChange,
+        visible: () => visibleColumns,
+        onVisibleChange: () => onVisibleColumnsChange,
+        order: () => columnOrder,
+        onOrderChange: () => onColumnOrderChange,
+        // The fit runs on the SETTING-driven Ext, never the fitted one, or a dropped Ext would fit again.
+        data: () => ({ hasDates, hasSizes, showExtensionInName, git: gitColumnVisible }),
+        scale: () => getEffectiveScale(),
+        rowAreaWidth: () => listClientWidth,
+        iconWidth: () => iconColWidth,
+        auto: () => ({ ...columnWidths, git: GIT_COLUMN_WIDTH }),
+        fitWidths: () => ({ ...fitWidths, git: GIT_COLUMN_WIDTH }),
+        minWidths: () => minWidths,
+        fitName: () =>
+            measureFullListNameWidth({
+                entries: cachedEntriesBetween(firstVisibleGlobalIndex, lastVisibleGlobalIndex),
+                showExtensionInName: extInName,
+                showTags: nameShowsTags,
+                isRestricted,
+                includeParentRow: isParentRowVisible,
+            }),
+    })
+
+    /** The tracks the row draws (`full-list-columns.svelte.ts`); each cell below renders when its column is here. */
+    const present = $derived(columns.present)
+    /** Name's dots: the Tags column carries them while it shows, else `listing.showTags` decides. */
+    const nameShowsTags = $derived(showTags && !present.has('tags'))
+    /** The two toggles that add a cell to a row's spoken name (named even when a narrow pane fits the track out). */
+    const tagsColumnOn = $derived(columns.visible.has('tags'))
+    const attributesColumnOn = $derived(columns.visible.has('attributes'))
     /**
      * Whether the extension rides in the Name column, so there's no Ext track: the
      * `showExtensionInName` setting, or a pane too narrow for Ext. Everything the
      * Ext track touches (cells, header, rename span, row name) reads this.
      */
-    const extInName = $derived(showExtensionInName || !columnFit.showExt)
+    const extInName = $derived(showExtensionInName || !present.has('ext'))
 
-    const gridTemplate = $derived.by(() => {
-        const px = (width: number) => `${String(width)}px`
-        return [
-            px(iconColWidth),
-            '1fr',
-            ...(gitColumnVisible ? [px(GIT_COLUMN_WIDTH)] : []),
-            ...(extInName ? [] : [px(columnWidths.ext)]),
-            ...(showSizeColumn ? [px(columnWidths.size)] : []),
-            ...(showDateColumn ? [px(columnWidths.date)] : []),
-        ].join(' ')
+    const gridTemplate = $derived(columns.layout.gridTemplate)
+    /**
+     * Each shown track's place after Name, as its cell's inline CSS `order` (the icon, Name,
+     * and the rename slot keep 0, so they lead). The cells keep one DOM order: a row's spoken
+     * name doesn't follow the columns anyway, and reordering DOM would cost every row a keyed
+     * `each`.
+     */
+    const cellOrder = $derived(Object.fromEntries(columns.shownOrder.map((column, i) => [column, i + 1])))
+
+    /** A Git or Ext cell the rename field spans over on its row (`columns.renameCovers`). */
+    function givesWayToRename(column: 'git' | 'ext', globalIndex: number): boolean {
+        return columns.renameCovers.includes(column) && globalIndex === renamingRow
+    }
+    /** Each column's drag floor: its header label plus the caret's room. */
+    const minWidths = $derived.by(() => {
+        // The measurer rebuilds on a settled scale or a pane font change.
+        dependOn(scaleSettleTick, getEffectiveScale())
+        return computeFullListMinWidths({
+            dateColumn,
+            dateFallbackGlyph: dateFallbackNote !== undefined,
+            showExtensionInName: extInName,
+            extHeader: listWords?.extHeader,
+            dateHeader: listWords?.dateHeader,
+        })
     })
+    /** The rows' horizontal scroll offset (manual widths wider than the pane), mirrored by the header. */
+    let scrollLeft = $state(0)
+
+    /** "Automatic column widths": `true` back to auto, `false` manual from the widths on screen. */
+    export function setAutoColumnWidths(auto: boolean): void {
+        columns.setAuto(auto)
+    }
+
+    /** Shows or hides a toggleable column in this tab (View > Columns, the header menu, the palette). */
+    export function setColumnVisible(column: ToggleableColumn, on: boolean): void {
+        columns.setVisible(column, on)
+    }
+
     /**
      * `.listbox-region`'s gutter sits ABOVE the spacer in the scroll content, so the
      * container's `scrollTop` runs `GUTTER_PX` ahead of the spacer's own offset. Every
@@ -597,6 +690,7 @@
         const measured = computeFullListColumnWidths({
             entries: visible,
             parentDirStats: parentStats,
+            showsParentRow: isParentRowVisible,
             formattedDate,
             sizeDisplayMode,
             isSizeUpdating,
@@ -611,6 +705,8 @@
             extHeader: listWords?.extHeader,
             extProse: listWords?.extIsProse,
             dateHeader: listWords?.dateHeader,
+            measureTags: tagsColumnOn,
+            measureAttributes: attributesColumnOn,
         })
         // Which rows are on screen and how they're measured: while this stays put, only in-place
         // data changed (index sizes, the hourglass), and `holdSizeColumnWidth` keeps Size from
@@ -631,6 +727,8 @@
             showExtensionInName,
             listWords?.extIsProse === true,
             spacePause !== undefined,
+            tagsColumnOn,
+            attributesColumnOn,
             scale,
         ].join('|')
         const rowsKey = `${measureKey}|${String(first)}|${String(last)}`
@@ -656,7 +754,7 @@
 
     /** The UI index of a loaded row, or `undefined` when it isn't in the window. */
     export function indexOfEntry(path: string): number | undefined {
-        return cache.indexOfEntry(path)
+        return cache.indexOfEntry(path, cursorIndex)
     }
 
     /** Updates index size fields on cached directory entries AND on the ".." row. */
@@ -692,6 +790,10 @@
     )
     // The listbox, not the scroller around it: focus and `aria-activedescendant` share one element.
     let listboxElement: HTMLDivElement | undefined = $state()
+    /** The row whose name the rename field is editing. */
+    const renamingRow = $derived(
+        renameState?.active === true ? renameEditorRow(renameState.target, visibleFiles, cursorIndex) : undefined,
+    )
     /** The renamed row's empty name slot, which `RenameOverlay` lays the field over. */
     let renameSlot = $state<HTMLElement | null>(null)
 
@@ -716,8 +818,11 @@
     }
 
     function handleScroll(e: Event) {
-        cancelClickToRename()
         const target = e.target as HTMLDivElement
+        scrollLeft = target.scrollLeft
+        // A sideways scroll (manual widths wider than the pane) moves no row in or out.
+        if (target.scrollTop === scrollTop) return
+        cancelClickToRename()
         scrollTop = target.scrollTop
         fetchVisibleRange()
     }
@@ -936,12 +1041,19 @@
         {dateColumn}
         {dateFallbackNote}
         showExtensionInName={extInName}
-        {showDateColumn}
-        {showSizeColumn}
-        {gitColumnVisible}
+        shownColumns={columns.shownOrder}
+        layout={columns.layout}
+        iconWidth={iconColWidth}
+        onColumnMove={columns.reorderable ? columns.moveColumn : undefined}
         {skipTransition}
         {scrollbarWidth}
         {clearsSortLabel}
+        resizeHandles={columns.resizeHandles}
+        resizingColumn={columns.resize.dragging}
+        onResizeStart={columns.resize.start}
+        onResizeFit={columns.resize.fit}
+        contentWidth={columns.layout.contentWidth}
+        scrollLeft={columns.isManual ? scrollLeft : 0}
         extHeader={listWords?.extHeader}
         dateHeader={listWords?.dateHeader}
         {onSortChange}
@@ -957,6 +1069,7 @@
         class="full-list"
         class:is-covered={loadingOverlay !== undefined}
         class:is-scaled={virtualWindow.ratio !== 1}
+        class:has-manual-widths={columns.isManual}
         data-file-list-surface
         bind:this={scrollContainer}
         use:useScrollBoxSize={{
@@ -973,6 +1086,7 @@
             class="listbox-region"
             bind:this={listboxElement}
             role="listbox"
+            style:min-width={columns.layout.contentWidth !== undefined ? `${String(columns.layout.contentWidth)}px` : undefined}
             aria-multiselectable="true"
             aria-label={listLabel ?? tString('fileExplorer.list.fileListAriaLabel')}
             aria-activedescendant={loadingOverlay ? undefined : listFocus.activeDescendant()}
@@ -985,7 +1099,7 @@
         <div class="virtual-spacer" style="height: {virtualWindow.totalSize}px;">
             <!-- Visible window positioned with translateY -->
             <div class="virtual-window" style="transform: translateY({virtualWindow.offset}px);">
-                {#each visibleFiles as { file, globalIndex } (file.path)}
+                {#each visibleFiles as { key, file, globalIndex } (key)}
                     {@const imageIndexBadge = file.isDirectory
                         ? getFolderCoverageBadge(folderCoverageMap[file.path], tString)
                         : getImageIndexBadge(indexStatusMap[file.path])}
@@ -1028,7 +1142,7 @@
                                 details: {
                                     host: extInName ? undefined : file.resticMeta?.hostname,
                                     description: extInName ? undefined : rowDescription(file),
-                                    size: showSizeColumn
+                                    size: hasSizes
                                         ? rowSizeText({
                                               override: sizeOverride.override,
                                               triads: sizeTriads,
@@ -1038,6 +1152,15 @@
                                     // Named even when a narrow pane hides the date column: a screen
                                     // reader hears the same row at any width.
                                     date: { column: dateColumn, text: date.text, label: listWords?.dateHeader },
+                                    // The Tags column's words, or (column off) the Name cell's dots':
+                                    // either way a screen reader hears every tag by name.
+                                    tags:
+                                        tagsColumnOn || nameShowsTags
+                                            ? tagsCellVisibleText(tagsCellParts(file.tags))
+                                            : undefined,
+                                    attributes: attributesColumnOn
+                                        ? attributesCellText(file.permissions, file.listedFlags)
+                                        : undefined,
                                     gitStatus: gitStatus ? labelFor(gitStatus) : undefined,
                                 },
                                 parentRowName: listWords?.parentRowName,
@@ -1049,7 +1172,7 @@
                         class:is-mark-run-start={markRun.isRunStart}
                         class:is-mark-run-end={markRun.isRunEnd}
                         class:is-striped={stripedRows && globalIndex % 2 === 1}
-                        class:no-transition={skipTransition}
+                        class:no-transition={skipTransition || columns.resize.dragging !== null}
                         class:is-restricted={fileIsRestricted}
                         data-filename={file.name}
                         data-drop-target-path={file.isDirectory ? file.path : undefined}
@@ -1086,12 +1209,13 @@
                             {imageIndexBadge}
                             dimmed={rowIsHiddenDimmed}
                         />
-                        {#if renameState?.active && shouldMountRenameEditor(renameState.target, { path: file.path })}
-                            <!-- The field itself is laid over this slot from beside the listbox. -->
+                        {#if globalIndex === renamingRow}
+                            <!-- The field itself is laid over this slot from beside the listbox. It spans
+                                 Name plus the Git and Ext tracks right after it (`renameCovers`), whose
+                                 cells give way; moved elsewhere, they keep drawing theirs. -->
                             <div
                                 class="col-rename"
-                                class:has-git={gitColumnVisible}
-                                class:no-ext-col={extInName}
+                                style:grid-column="2 / span {1 + columns.renameCovers.length}"
                                 use:holdRenameSlot
                             ></div>
                         {:else}
@@ -1114,22 +1238,25 @@
                                     name="archive"
                                     label={ARCHIVED_FILE_LABEL}
                                     tooltip={ARCHIVED_FILE_TOOLTIP}
-                                />{/if}{#if showTags}<TagDots tags={file.tags} />{/if}</span>
-                            {#if gitColumnVisible}
+                                />{/if}{#if nameShowsTags}<TagDots tags={file.tags} />{/if}</span>
+                        {/if}
+                        {#if present.has('git') && !givesWayToRename('git', globalIndex)}
                                 <!-- The glyph draws from `data-glyph` (CSS `content`), not a text node: it's
                                      an icon whose word is in the row's name, and a letter sitting between the
                                      name and Ext cells would break the name's label-in-name match (WCAG 2.5.3). -->
                                 <span
                                     class="col-git"
+                                    style:order={cellOrder.git}
                                     class:has-status={gitStatus !== null}
                                     data-glyph={gitStatus ? glyphFor(gitStatus) : ''}
                                     aria-label={gitStatus ? labelFor(gitStatus) : ''}
                                     use:tooltip={gitStatus ? labelFor(gitStatus) : ''}
                                 ></span>
-                            {/if}
-                            {#if !extInName}
+                        {/if}
+                        {#if !extInName && !givesWayToRename('ext', globalIndex)}
                                 <span
                                     class="col-ext"
+                                    style:order={cellOrder.ext}
                                     class:is-hidden={rowIsHiddenDimmed}
                                     use:useShortenMiddle={{
                                         text: extCellText(file),
@@ -1137,11 +1264,14 @@
                                         tooltip: snapshotTooltip,
                                     }}
                                 ></span>
-                            {/if}
                         {/if}
-                        {#if showSizeColumn}
+                        {#if present.has('tags')}
+                            <span class="col-tags" style:order={cellOrder.tags} data-column="tags"><TagsCell tags={file.tags} /></span>
+                        {/if}
+                        {#if present.has('size')}
                         <span
                             class="col-size"
+                            style:order={cellOrder.size}
                             aria-label={sizeOverride.tooltip ?? sizeOverride.override}
                             use:tooltip={sizeOverride.override !== undefined
                                 ? (sizeOverride.tooltip ?? sizeOverride.override)
@@ -1232,13 +1362,23 @@
                             {/if}
                         </span>
                         {/if}
-                        {#if showDateColumn}
+                        {#if present.has('date')}
                             <!-- Every date the entry carries, built on hover only: a row renders far more often than anyone hovers it. -->
-                            <span class="col-date" use:tooltip={{ html: () => buildDateTooltip(file, formattedDate, dateColumn).html }}>
+                            <span class="col-date" style:order={cellOrder.date} use:tooltip={{ html: () => buildDateTooltip(file, formattedDate, dateColumn).html }}>
                                 {#each date.segments as seg, i (i)}{#if seg.ageClass}<span class={seg.ageClass}
                                             >{seg.text}</span
                                         >{:else}{seg.text}{/if}{/each}
                             </span>
+                        {/if}
+                        {#if present.has('attributes')}
+                            {@const attributes = attributesCellText(file.permissions, file.listedFlags)}
+                            <span
+                                class="col-attributes"
+                                style:order={cellOrder.attributes}
+                                data-column="attributes"
+                                use:tooltip={attributes.tooltip}
+                                >{attributes.text}</span
+                            >
                         {/if}
                     </div>
                 {/each}
@@ -1295,7 +1435,7 @@
     {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
         <!-- Laid over the row area, beside the listbox, never in it (an EMPTY listbox is
              fine): see `EmptyFolderState`. Inside the block scroller it sat right under `..`. -->
-        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} />
+        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} {isFiltered} />
     {/if}
     </div>
 </div>
@@ -1307,6 +1447,19 @@
         flex: 1;
         min-height: 0;
         width: 100%;
+        /* Manual column widths can make the header wider than the pane; it slides with the
+           rows' `scrollLeft` (a `transform`), and this clips it at the pane edge. Safari 15
+           (Catalina) drops `clip`: see the `@supports not` block below. */
+        overflow-x: clip;
+    }
+
+    /* Old WebKit gets `hidden`: the same clipping, but the container becomes a scroll container,
+       which nothing scrolls. A block, not a second declaration: the minifier keeps only the last of
+       two `overflow-x` lines. */
+    @supports not (overflow-x: clip) {
+        .full-list-container {
+            overflow-x: hidden;
+        }
     }
 
     .row-area {
@@ -1575,27 +1728,12 @@
         white-space: nowrap;
     }
 
-    /* During rename, span the name + ext columns for more editing room */
+    /* During rename, the slot spans Name plus the Git and Ext tracks right after it, for more
+       editing room (its inline `grid-column`, from `renameSlotCovers`), and never a column past
+       them, so it can't bleed into Size. */
     .col-rename {
-        grid-column: 2 / span 2;
         min-width: 0;
         height: 100%;
-    }
-
-    /* When the optional Git column is on, the editor also spans it. */
-    .col-rename.has-git {
-        grid-column: 2 / span 3;
-    }
-
-    /* With the Ext column hidden (full name in the Name column), there's no
-       Ext track to borrow, so the editor stays within the Name column and
-       (when present) the Git column to avoid bleeding into the Size column. */
-    .col-rename.no-ext-col {
-        grid-column: 2 / span 1;
-    }
-
-    .col-rename.no-ext-col.has-git {
-        grid-column: 2 / span 2;
     }
 
     .col-git {
@@ -1619,6 +1757,14 @@
         color: var(--color-selection-fg);
     }
 
+    /* The Tags and Attributes tracks: their cells clip to the track like Ext's. */
+    .col-tags,
+    .col-attributes {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+
     .col-ext {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1626,11 +1772,20 @@
         color: var(--color-pane-text-muted);
     }
 
+    /* Manual column widths: tracks summing wider than the pane scroll sideways. Auto widths
+       always fit (the narrow-pane fit drops columns instead), so auto keeps `hidden`. */
+    .full-list.has-manual-widths {
+        overflow-x: auto;
+    }
+
     .col-size {
         display: flex;
         justify-content: flex-end;
         align-items: center;
         gap: var(--spacing-xxs);
+        /* A manual width can be narrower than the size; it truncates, its tooltip says it all. */
+        min-width: 0;
+        overflow: hidden;
         /* Equal-width digits so right-aligned sizes line up into columns even in
            our proportional system font. The measurer mirrors this by sizing the
            column to the widest digit (see `measure-column-widths.ts`). */
@@ -1640,7 +1795,11 @@
     /* Groups the number triads into one flex item so the right-edge alignment is
        predictable when the row also has an icon next to the number. */
     .size-text {
-        display: inline;
+        /* A flex item either way; `block` lets a manual width clip it with an ellipsis. */
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .size-dir {

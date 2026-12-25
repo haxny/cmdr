@@ -28,6 +28,7 @@ use crate::search::{format_local_date, format_size};
 use crate::tools::resources::favorites::FavoriteSummary;
 use crate::tools::resources::volumes::{VolumeKind, VolumeSummary, current_listing, snapshot_volumes_from};
 use crate::tools::{ToolError, ToolResult};
+use crate::volume_listing::LocationInfo;
 
 /// One volume as the agent sees it. The honesty-bearing fields are `index_status`
 /// (`fresh` / `scanning` / `stale` / `off` — only `fresh` is authoritative) and
@@ -246,7 +247,7 @@ fn share_recency() -> Vec<ShareRecency> {
     crate::network::known_shares::saved_shares()
         .into_iter()
         .map(|row| ShareRecency {
-            volume_id: crate::network::known_shares::place_id(&row),
+            volume_id: crate::network::known_shares::place_id(&row).into_unswept(),
             share_name: row.share_name,
             last_connected_at: row.last_connected_at,
         })
@@ -256,10 +257,17 @@ fn share_recency() -> Vec<ShareRecency> {
 /// The live map: one completed listing for the volumes and the favorites, plus
 /// the resolver's facts.
 pub(crate) async fn snapshot_volume_map() -> VolumeMap {
-    let (rows, timed_out) = current_listing().await;
+    snapshot_volume_map_over(|_| true).await
+}
+
+/// [`snapshot_volume_map`] over the listed rows `keep` says yes to, asked before anything asks a volume how it
+/// stands.
+pub(crate) async fn snapshot_volume_map_over(keep: impl Fn(&LocationInfo) -> bool) -> VolumeMap {
+    let (mut rows, timed_out) = current_listing().await;
+    rows.retain(keep);
     let summaries = snapshot_volumes_from(&rows).await;
     let favorites = crate::tools::resources::favorites::of_listing(&rows, timed_out);
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     to_volume_map(&summaries, &favorites, &facts, &share_recency())
 }
 

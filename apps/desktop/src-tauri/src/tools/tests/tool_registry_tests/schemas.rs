@@ -192,6 +192,8 @@ fn test_sort_tool_schema() {
     assert!(by_enum.contains(&json!("modified")));
     assert!(by_enum.contains(&json!("created")));
     assert!(by_enum.contains(&json!("added")));
+    assert!(by_enum.contains(&json!("tags")));
+    assert!(by_enum.contains(&json!("attributes")));
 
     let order_enum = props.get("order").unwrap().get("enum").unwrap().as_array().unwrap();
     assert!(order_enum.contains(&json!("asc")));
@@ -312,9 +314,10 @@ fn test_operations_rollback_schema() {
     let schema = &tool(&tools, "operations_rollback").input_schema;
     let props = schema.get("properties").unwrap();
     assert!(props.get("operationId").is_some());
-    // The dialog is the review: no parameter gets past it, and an old `autoConfirm` is refused.
+    // The person's yes is the review: no parameter gets past it, and an old `autoConfirm` is refused.
     assert_eq!(schema["additionalProperties"], json!(false));
-    assert_eq!(props.as_object().unwrap().len(), 1);
+    assert_eq!(props.as_object().unwrap().len(), 2);
+    assert!(props.get("dryRun").is_some());
 
     let required = schema.get("required").unwrap().as_array().unwrap();
     assert_eq!(required.len(), 1);
@@ -479,11 +482,11 @@ fn test_tag_tool_schema() {
     let tools = every_listed_tool();
     let schema = &tool(&tools, "tag").input_schema;
     let props = schema.get("properties").unwrap();
-    for key in ["pane", "action", "names", "colors"] {
+    for key in ["pane", "action", "names", "colors", "tags", "from", "to", "scope"] {
         assert!(props.get(key).is_some(), "tag schema missing '{key}'");
     }
     let actions = props["action"]["enum"].as_array().unwrap();
-    for action in ["set", "toggle", "clear"] {
+    for action in ["set", "toggle", "clear", "add", "remove", "rename"] {
         assert!(actions.contains(&json!(action)), "missing action '{action}'");
     }
     let colors = props["colors"]["items"]["enum"].as_array().unwrap();

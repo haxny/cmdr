@@ -7,7 +7,7 @@ import type { TagApplyReport, TagEditorView } from '#lib/tauri-commands/index.js
 
 const ipc = vi.hoisted(() => ({
   openTagEditor: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
   sortTagTracks: vi.fn(),
   setTagViewScope: vi.fn(),
   undoTagEdit: vi.fn(),
@@ -120,7 +120,7 @@ describe('createTagEditorState', () => {
     await state.open()
     ipc.openTagEditor.mockImplementationOnce(() => new Promise((resolve) => (answerOpen = resolve)))
     const EDITED_VIEW = { ...VIEW, dirty: true, viewSeq: 3 }
-    ipc.editTags.mockResolvedValueOnce({ ok: true, value: EDITED_VIEW })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: true, value: EDITED_VIEW })
     const reopening = state.open()
     await new Promise((resolve) => setTimeout(resolve, 0))
     await state.edit([])
@@ -137,7 +137,7 @@ describe('createTagEditorState', () => {
     ipc.setTagViewScope.mockImplementationOnce(() => new Promise((resolve) => (answerScope = resolve)))
     // Asked first, built last: the backend ran the edit (seq 2, old scope) before the scope (seq 3, with the edit).
     const scoping = state.setViewScope(['/a.mp3'])
-    ipc.editTags.mockResolvedValueOnce({ ok: true, value: { ...VIEW, dirty: true, scopeCount: null, viewSeq: 2 } })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: true, value: { ...VIEW, dirty: true, scopeCount: null, viewSeq: 2 } })
     await state.edit([])
     const SCOPED = { ...VIEW, dirty: true, scopeCount: 1, viewSeq: 3 }
     answerScope({ ok: true, value: SCOPED })
@@ -149,7 +149,7 @@ describe('createTagEditorState', () => {
     ipc.openTagEditor.mockResolvedValueOnce({ ok: true, value: VIEW })
     const state = createTagEditorState('S')
     await state.open()
-    ipc.editTags.mockImplementation(() => new Promise(() => {}))
+    ipc.editAudioTags.mockImplementation(() => new Promise(() => {}))
     void state.edit([])
     expect(state.busy).toBe(true)
     expect(await state.settled(20)).toBe(false)
@@ -182,11 +182,11 @@ describe('createTagEditorState', () => {
     ipc.openTagEditor.mockResolvedValue({ ok: true, value: VIEW })
     const state = createTagEditorState('S')
     await state.open()
-    ipc.editTags.mockResolvedValueOnce({ ok: true, value: EDITED })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: true, value: EDITED })
     await state.edit([])
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [])
     expect(state.view).toBe(EDITED)
-    ipc.editTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
     await state.edit([])
     expect(state.view).toBe(EDITED)
     expect(state.error).toEqual({ kind: 'unknownTrack' })
@@ -258,7 +258,7 @@ describe('createTagEditorState', () => {
     const UNDONE = { editable: true, tracks: [{}, {}], dirty: false, canRedoEdit: true } as unknown as TagEditorView
     const REDONE = { editable: true, tracks: [{}, {}], dirty: true, canUndoEdit: true } as unknown as TagEditorView
     let finishEdit: (res: unknown) => void = () => {}
-    ipc.editTags.mockReturnValueOnce(new Promise((resolve) => (finishEdit = resolve)))
+    ipc.editAudioTags.mockReturnValueOnce(new Promise((resolve) => (finishEdit = resolve)))
     ipc.undoTagEdit.mockResolvedValueOnce({ ok: true, value: UNDONE })
     ipc.redoTagEdit.mockResolvedValueOnce({ ok: true, value: REDONE })
     const editing = state.edit([])
@@ -305,7 +305,7 @@ describe('createTagEditorState', () => {
     const state = createTagEditorState('S')
     const pattern = { kind: 'format', pattern: '%title%' } as const
     ipc.previewTagsFromNames.mockResolvedValue({ ok: true, value: [] })
-    ipc.editTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
     await state.edit([])
     await state.previewFromNames(pattern)
     expect(state.error).toEqual({ kind: 'unknownTrack' })
@@ -349,7 +349,7 @@ describe('createTagEditorState', () => {
   })
 
   it('a change list that succeeds leaves an edit’s error standing', async () => {
-    ipc.editTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
+    ipc.editAudioTags.mockResolvedValueOnce({ ok: false, error: { kind: 'unknownTrack' } })
     ipc.getTagChanges.mockResolvedValueOnce({ ok: true, value: [] })
     const state = createTagEditorState('S')
     await state.edit([])
@@ -587,7 +587,7 @@ describe('createTagEditorState', () => {
     finish({ ok: true, value: report() })
     await applying
     expect(state.writing).toBe(false)
-    ipc.editTags.mockReturnValue(new Promise(() => {}))
+    ipc.editAudioTags.mockReturnValue(new Promise(() => {}))
     void state.edit([])
     expect(state.editing).toBe(true)
     expect(state.writing).toBe(false)
@@ -662,7 +662,7 @@ describe('createTagEditorState', () => {
 
   it('settled waits for every call now out, busy included', async () => {
     let answer: (res: unknown) => void = () => {}
-    ipc.editTags.mockImplementation(
+    ipc.editAudioTags.mockImplementation(
       () =>
         new Promise((resolve) => {
           answer = resolve
@@ -771,7 +771,7 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
 
   it('waits for the edit still out, checks there is something, then writes as the remembered kind', async () => {
     let landed: (res: unknown) => void = () => {}
-    ipc.editTags.mockReturnValueOnce(new Promise((resolve) => (landed = resolve)))
+    ipc.editAudioTags.mockReturnValueOnce(new Promise((resolve) => (landed = resolve)))
     ipc.applyTags.mockResolvedValue({
       ok: true,
       value: report({
@@ -864,7 +864,7 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
     await state.open()
     let listedNow: (res: unknown) => void = () => {}
     ipc.getTagChanges.mockReturnValueOnce(new Promise((resolve) => (listedNow = resolve)))
-    ipc.editTags.mockResolvedValue({ ok: true, value: EDITED })
+    ipc.editAudioTags.mockResolvedValue({ ok: true, value: EDITED })
     const writing = state.writeNow()
     await vi.waitFor(() => {
       expect(ipc.getTagChanges).toHaveBeenCalled()
@@ -925,7 +925,7 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
   it('an edit that never lands writes nothing and says the window is still busy', async () => {
     vi.useFakeTimers()
     try {
-      ipc.editTags.mockReturnValueOnce(new Promise(() => {}))
+      ipc.editAudioTags.mockReturnValueOnce(new Promise(() => {}))
       const state = createTagEditorState('S')
       void state.edit([])
       const writing = state.writeNow()

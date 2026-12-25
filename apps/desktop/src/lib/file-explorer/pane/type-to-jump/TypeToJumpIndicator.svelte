@@ -1,12 +1,18 @@
 <script lang="ts">
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import Trans from '#lib/intl/Trans.svelte'
+    import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
+    import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
+    import { tagColorVar } from '../../selection/tag-dots-utils'
+    import { filterHintText, type BadgeHint, type BadgeSpan, type FilterBadge } from './filter-badge-model'
+    import type { Snippet } from 'svelte'
 
     /**
-     * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer
-     * in the bottom-right of the pane. Pure presentational: all state lives in
-     * `type-to-jump-state.svelte.ts` and is fed in via props.
+     * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer. Pure
+     * presentational: all state lives in `type-to-jump-state.svelte.ts` and is fed in via
+     * props, and the pane's corner column (`PaneBadges.svelte`) places it.
      *
      * The stale state (italic + reduced opacity) signals that the buffer reset
      * fired but the indicator hasn't hidden yet. The next keystroke will start a
@@ -20,6 +26,13 @@
      * `committed` is the state after the first Esc: the list stays filtered so Space can select in
      * it, the badge goes muted without a caret, and its tooltip says that Esc clears it. The
      * hint reaches screen readers through the pane's live region (`pane-status-announcer`).
+     * A filter passes `badge` (`filter-badge-model.ts`): what to draw of the pattern, which can
+     * name Finder tags, and the one hint after it. `onTogglePopover` makes the text a button that
+     * opens "Filter by tag…"; like the ×, it takes no focus.
+     *
+     * While there's only a name, a hint names quick find's key (`search.quickFind`), which carries
+     * the pattern into a search of this folder and every folder under it. It hides when the
+     * command has no key, since a chip renders nothing then.
      *
      * `caret` marks a badge ⌃S opened, where typing edits the pattern. It's drawn, ❌ not a
      * text field: DOM focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep
@@ -40,28 +53,87 @@
         caret?: boolean
         /** The pattern is kept after the first Esc: no caret, muted, with a hint that Esc clears it. */
         committed?: boolean
+        /** The filter's text and hint; the buffer shows as it is without one. */
+        badge?: FilterBadge
+        /** No quick find hint: a tag is filtering, and a search can't take it along. */
+        hidesQuickFind?: boolean
+        /** Opens or closes "Filter by tag…"; the badge is a button when set. */
+        onTogglePopover?: () => void
+        isPopoverOpen?: boolean
         /** Clears the pattern; shows the × when set. */
         onClear?: () => void
     }
 
-    const { buffer, visible, stale, kind = 'jump', caret = false, committed = false, onClear }: Props = $props()
+    const { buffer, visible, stale, kind = 'jump', caret = false, committed = false, badge, hidesQuickFind = false, onTogglePopover, isPopoverOpen = false, onClear }: Props = $props()
+
+    const spans = $derived<BadgeSpan[]>(badge?.spans ?? [{ text: buffer, isQuiet: false }])
+    const hint = $derived<BadgeHint | null>(badge ? badge.hint : buffer === '' || hidesQuickFind ? null : { kind: 'quickFind' })
 </script>
 
-{#if visible}
-    <div
-        class="type-to-jump-indicator type-small"
-        class:is-stale={stale}
-        class:is-committed={committed}
-        use:tooltip={committed ? tString('fileExplorer.quickFilter.committedHint') : ''}
-    >
-        <span>
-            {kind === 'filter'
-                ? tString('fileExplorer.quickFilter.prefix')
-                : tString('fileExplorer.typeToJump.prefix')}<span class="buffer">{buffer}</span>{#if caret}<span
-                    class="caret"
-                    aria-hidden="true"
-                ></span>{/if}
+{#snippet quickFindKeyChip(children: Snippet)}<ShortcutChip
+        commandId="search.quickFind"
+        clickable={false}
+        size="sm"
+    />{@render children()}{/snippet}
+
+{#snippet typedTag(children: Snippet)}<span class="buffer">{@render children()}</span>{/snippet}
+
+{#snippet hintText(shown: BadgeHint)}
+    {#if shown.kind === 'quickFind'}
+        <!-- Nothing without the command's key: the sentence is about the key. -->
+        {#if commandHasShortcut('search.quickFind')}
+            <span class="hint"><Trans key="fileExplorer.typeToJump.quickFindHint" snippets={{ key: quickFindKeyChip }} /></span>
+        {/if}
+    {:else if shown.kind === 'noNames'}
+        <span class="hint"><Trans key="fileExplorer.tagFilter.hint.noNames" snippets={{ tag: typedTag }} /></span>
+    {:else if shown.kind === 'candidates'}
+        <span class="hint candidates">
+            {#each shown.tags as tag (tag.name)}
+                <span class="candidate"
+                    ><span
+                        class="dot"
+                        class:colorless={tag.color === 0}
+                        style:background={tagColorVar(tag.color)}
+                        aria-hidden="true"
+                    ></span>{tag.name}</span
+                >
+            {/each}
         </span>
+    {:else}
+        <span class="hint">{filterHintText(shown)}</span>
+    {/if}
+{/snippet}
+
+{#snippet content()}
+    <span class="text"
+        >{kind === 'filter' ? tString('fileExplorer.quickFilter.prefix') : tString('fileExplorer.typeToJump.prefix')}<span
+            class="buffer"
+            >{#each spans as span, index (index)}<span class:quiet={span.isQuiet}>{span.text}</span>{/each}</span
+        >{#if caret}<span class="caret" aria-hidden="true"></span>{/if}</span
+    >
+    {#if hint}{@render hintText(hint)}{/if}
+{/snippet}
+
+{#if visible}
+    <div class="type-to-jump-indicator type-small" class:is-stale={stale} class:is-committed={committed} class:is-button={onTogglePopover !== undefined} use:tooltip={committed ? tString('fileExplorer.quickFilter.committedHint') : ''}>
+        {#if onTogglePopover}
+            <button
+                type="button"
+                class="toggle"
+                tabindex="-1"
+                aria-haspopup="dialog"
+                aria-expanded={isPopoverOpen}
+                use:tooltip={{ text: buffer }}
+                onmousedown={(e: MouseEvent) => {
+                    e.preventDefault()
+                }}
+                onclick={onTogglePopover}
+            >
+                {@render content()}
+            </button>
+        {:else}
+            {@render content()}
+        {/if}
         {#if onClear}
             <button
                 type="button"
@@ -81,10 +153,7 @@
 
 <style>
     .type-to-jump-indicator {
-        position: absolute;
-        right: var(--spacing-sm);
-        bottom: var(--spacing-sm);
-        z-index: var(--z-overlay);
+        max-width: 100%;
         pointer-events: none;
         padding: var(--spacing-xxs) var(--spacing-sm);
         background-color: var(--color-bg-secondary);
@@ -117,10 +186,74 @@
         color: var(--color-text-quiet);
     }
 
+    .text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: pre;
+    }
+
     .buffer {
         font-family: var(--font-mono);
         color: var(--color-accent-text);
         transition: color var(--transition-base);
+    }
+
+    /* A tag no file here has (yet), so it filters nothing. */
+    .quiet {
+        color: var(--color-text-quiet);
+    }
+
+    /* In a narrow pane the hint gives way first, all of it: the typed text is what the badge is for. */
+    .hint {
+        flex: 0 9999 auto;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--color-text-tertiary);
+        text-overflow: ellipsis;
+    }
+
+    .candidates {
+        display: flex;
+        gap: var(--spacing-sm);
+    }
+
+    .candidate {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+    }
+
+    .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+
+    .dot.colorless {
+        box-shadow: inset 0 0 0 1.5px var(--color-text-tertiary);
+    }
+
+    /* The text is one button, laid out as if it weren't there. */
+    .toggle {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+        min-width: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: default;
+    }
+
+    .is-button {
+        pointer-events: auto;
+    }
+
+    .is-button:hover {
+        background-color: var(--color-bg-tertiary);
     }
 
     .caret {
@@ -134,6 +267,7 @@
 
     /* The overlay lets clicks through to the list; only the × takes them. */
     .clear {
+        flex: none;
         pointer-events: auto;
         display: flex;
         padding: 0;

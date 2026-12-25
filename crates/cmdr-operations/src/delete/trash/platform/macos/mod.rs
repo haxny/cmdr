@@ -1,31 +1,38 @@
 //! macOS: `NSFileManager.trashItemAtURL`, one Trash per volume, and the fallback
-//! routes for a cloud drive that refuses it (`carbon.rs`, `finder.rs`; the order is
-//! `../../routes.rs`, cmdr-reports#164).
+//! routes for a cloud drive that refuses it (`carbon.rs`, `provider_trash.rs`,
+//! `finder.rs`; the order is `../../routes.rs`, cmdr-reports#164, #166).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 
 use super::super::super::super::mutation_error::MutationError;
 use super::super::super::super::types::TrashRefusalKind;
 use super::super::{FinderFallback, StickyFacts, sticky_rule_refuses};
-use super::routes::{RefusalFacts, TrashRoute, fallback_routes, first_that_lands, trash_folder_refuses_writes};
+use super::routes::{
+    DriveTrash, RefusalFacts, TrashRoute, fallback_routes, first_that_lands, trash_folder_refuses_writes,
+};
 use super::{NoPersonWait, PersonWait};
+use crate::trash_landing::TrashLanding;
+
+/// `trashItemAtURL` reports where each item landed (`reversibility.rs`).
+pub(crate) const REPORTS_WHERE_IT_LANDS: bool = true;
 
 mod carbon;
 mod finder;
+mod provider_trash;
 
 /// [`move_to_trash_with`] without Finder: every caller but a trash batch the person
 /// let ask Finder.
 pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError> {
-    move_to_trash_with(path, FinderFallback::Off, &NoPersonWait)
+    move_to_trash_with(path, FinderFallback::Off, &NoPersonWait).map(|landing| landing.path().map(Path::to_path_buf))
 }
 
 /// Moves `path` to its Trash, through `trashItemAtURL` first and, for a cloud-drive
 /// item it refused, through the fallback routes (`routes::fallback_routes`).
 ///
-/// Returns the item's **in-trash location** (`Some` on macOS, where every route
+/// Returns the item's **in-trash location** (`At` on macOS, where every route
 /// reports it): the journal records it as the trash row's dest so a later restore
-/// knows where the OS put the item (the trash rollback depends on it). `None`
+/// knows where the OS put the item (the trash rollback depends on it). `Unreported`
 /// means "trashed, but no restore location recorded" (the rare case a route
 /// omitted it).
 ///
@@ -41,7 +48,7 @@ pub(crate) fn move_to_trash_with(
     path: &Path,
     finder_fallback: FinderFallback,
     person: &dyn PersonWait,
-) -> Result<Option<PathBuf>, MutationError> {
+) -> Result<TrashLanding, MutationError> {
     use objc2::rc::{Retained, autoreleasepool};
     use objc2_foundation::{NSFileManager, NSString, NSURL};
 
@@ -80,15 +87,19 @@ pub(crate) fn move_to_trash_with(
         Err(refusal) => refusal,
     };
 
-    let in_cloud_drive = in_known_cloud_drive(path);
+    let holding = super::super::super::cloud_trash::platform::cloud_drive_holding(path);
+    let in_cloud_drive = holding.is_some();
     let facts = RefusalFacts {
         first: first_reason,
-        in_cloud_drive,
+        drive: holding.as_ref().map(drive_trash),
+        // The `lstat` from before the refusal: `trashItemAtURL` is atomic, so it still holds.
+        online_only: super::super::super::cloud_trash::metadata_is_online_only(&meta),
         locked: crate::error_classification::is_locked_item(path),
         symlink: meta.file_type().is_symlink(),
     };
     let routes = fallback_routes(facts, finder_fallback);
-    let refusals = match first_that_lands(&routes, |route| attempt(route, path, person)) {
+    let drive_root = holding.as_ref().map(|holding| holding.root.as_path());
+    let refusals = match first_that_lands(&routes, |route| attempt(route, path, drive_root, person)) {
         Ok((in_trash, route)) => {
             // Which route a cloud trash took is what a report needs to tell the
             // fallbacks' health apart; numbers and names only, never the path.
@@ -129,6 +140,7 @@ pub(crate) fn move_to_trash_with(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RouteRefusal {
     Carbon(carbon::CarbonRefusal),
+    ProviderTrash(provider_trash::ProviderTrashRefusal),
     Finder(finder::FinderRefusal),
 }
 
@@ -136,32 +148,50 @@ impl RouteRefusal {
     fn code(self) -> String {
         match self {
             Self::Carbon(refusal) => refusal.code(),
+            Self::ProviderTrash(refusal) => refusal.code(),
             Self::Finder(refusal) => refusal.code(),
         }
     }
 }
 
-/// One fallback route's attempt.
-fn attempt(route: TrashRoute, path: &Path, person: &dyn PersonWait) -> Result<Option<PathBuf>, RouteRefusal> {
+/// One fallback route's attempt. `drive_root` is the root of the cloud drive holding
+/// the item, whose trash the provider-trash route uses.
+fn attempt(
+    route: TrashRoute,
+    path: &Path,
+    drive_root: Option<&Path>,
+    person: &dyn PersonWait,
+) -> Result<Option<PathBuf>, RouteRefusal> {
     match route {
         TrashRoute::CarbonCore => carbon::move_to_trash(path).map_err(RouteRefusal::Carbon),
+        TrashRoute::ProviderTrash => match drive_root {
+            Some(root) => provider_trash::move_to_trash(path, root).map_err(RouteRefusal::ProviderTrash),
+            None => Err(RouteRefusal::ProviderTrash(
+                provider_trash::ProviderTrashRefusal::NoTrashFolder,
+            )),
+        },
         TrashRoute::Finder => finder::move_to_trash(path, person).map_err(RouteRefusal::Finder),
     }
 }
 
 /// The in-trash location a route reported, noted for the tests' cleanup.
-fn landed(in_trash: Option<PathBuf>) -> Option<PathBuf> {
+fn landed(in_trash: Option<PathBuf>) -> TrashLanding {
     #[cfg(any(test, feature = "testing"))]
     if let Some(landed) = &in_trash {
         crate::testing::note_trashed(landed);
     }
-    in_trash
+    TrashLanding::reported(in_trash)
 }
 
-/// Whether `path` sits strictly inside a known cloud drive, symlinks above the leaf
-/// resolved: the online-only routing's own predicate, ❌ never a second one.
-fn in_known_cloud_drive(path: &Path) -> bool {
-    super::super::super::cloud_trash::selection_touches_known_cloud_drive(&[path.to_path_buf()])
+/// Which trash the known cloud drive holding an item keeps. The drive comes from
+/// the online-only routing's own lookup (`cloud_trash::platform::cloud_drive_holding`,
+/// iCloud Drive included), ❌ never a second one.
+fn drive_trash(holding: &super::super::super::cloud_trash::platform::DriveHolding) -> DriveTrash {
+    if holding.provider.keeps_a_synced_trash() {
+        DriveTrash::Synced
+    } else {
+        DriveTrash::MacTrash
+    }
 }
 
 /// Read an `NSError` from `trashItemAtURL` as a [`TrashRefusalKind`].

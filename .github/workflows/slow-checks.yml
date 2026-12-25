@@ -5,6 +5,9 @@ name: Slow checks
 # at one day's commits (`docs/tooling/ci.md` § Slow checks cadence). The repo is
 # public, so the runner minutes cost nothing. Kani and Shuttle run on the landing
 # path instead, as jobs of the Rust lane (`rust-lane.yml`).
+# No job here saves a Rust build cache, on purpose: a night's four came to ~2.5 GB, evicted the landing
+# lanes' entries from the repo's 10 GB, and were mostly evicted themselves before the next night could
+# restore them (`docs/tooling/ci.md` § Build caching). Nobody waits on these jobs.
 # If runs ever stop appearing, check the workflow isn't disabled in GitHub's UI:
 # a manual disable survives file changes; `gh workflow enable "Slow checks"`
 # re-enables.
@@ -35,8 +38,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Same reason as the desktop-rust job: a warm rust-cache restore plus the
-      # nightly udeps build can crowd the runner's ~14 GB free disk. Reclaim the
+      # The nightly udeps build can crowd the runner's ~14 GB free disk. Reclaim the
       # unused preinstalled SDKs up front. Best-effort; `df -h` for diagnosis.
       - name: Free disk space
         run: |
@@ -49,19 +51,8 @@ jobs:
       - name: Install tools with mise
         run: mise install
 
-      # Caches target/ + cargo deps so cargo-udeps's nightly compile is incremental
-      # across runs. rust-cache keys per-job, so this is a SEPARATE cache from the
-      # per-push desktop-rust one (different job, nightly vs stable). GitHub evicts
-      # caches after 7 days unused; the nightly cron keeps THIS one warm run to
-      # run. Caveat: this is a third multi-GB
-      # Rust cache (with desktop-rust + the e2e Docker cache); if the repo total
-      # crosses GitHub's 10 GB ceiling, LRU may evict the least-used (this one)
-      # regardless of the cron. Watch `gh cache list` sizes.
       - name: Keep only the pinned Rust toolchain
         uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
 
       - name: Install Tauri dependencies (Linux)
         uses: ./.github/actions/tauri-linux-deps
@@ -130,10 +121,10 @@ jobs:
   # ===========================================
   # Fuzz (the parsers that read attacker-chosen bytes)
   # ===========================================
-  # The long run: every target in `fuzz/` but `write_sequences` (its own job below) for 20
+  # The long run: every target in `fuzz/` but `write_sequences` (its own job below) for 18
   # minutes on the pinned nightly, over its committed seeds, its unpacked large seeds, and the
   # corpus the previous run grew (cached; a target's corpus past 32 MiB is minimized after its
-  # run, so the cache stays small). 13 targets come to about 260 minutes plus the build. A
+  # run, so the cache stays small). 14 targets come to about 250 minutes plus the build. A
   # finding fails the job and uploads the crashing input; `fuzz/DETAILS.md` has the
   # reproduce-and-fix loop.
   fuzz:
@@ -151,16 +142,8 @@ jobs:
       - name: Install tools with mise
         run: mise install
 
-      # Keyed on the fuzz lockfile; `fuzz/target/` (the instrumented build) and the
-      # cargo registry. Separate from the other Rust caches: different toolchain, flags,
-      # and target dir.
       - name: Keep only the pinned Rust toolchain
         uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache fuzz build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: fuzz
 
       # The grown corpus is what makes each run start where the last one stopped.
       - name: Cache fuzz corpus
@@ -187,7 +170,7 @@ jobs:
       - name: Run the long fuzz
         run: ./scripts/check/check --check desktop-rust-fuzz --ci
         env:
-          CMDR_FUZZ_SECONDS: '1200'
+          CMDR_FUZZ_SECONDS: '1080'
           # Its own job below: building cmdr-operations under ASan and 20 more minutes
           # would push this one past its timeout.
           CMDR_FUZZ_SKIP_TARGETS: write_sequences
@@ -321,36 +304,92 @@ jobs:
   # of its module. About a minute warm; the cold part is Miri building its own sysroot.
   # Nightly here rather than in the macOS lane: the account runs at most five macOS jobs at
   # once, and a second macOS job per land run queues (`docs/tooling/ci.md` § macOS lane).
+  # It runs on David's M1 while a `cmdr-m1` slot is online (`miri-runner`), and on hosted
+  # `macos-26` otherwise: GitHub gave the hosted job no runner on 2026-12-08, 12-16, and 12-18
+  # ("The job was not acquired by Runner of type hosted"), and each such night read red.
+  # Miri interprets the code, so the macOS version under it doesn't matter, unlike the
+  # pre-release gates, which stay on the release builder's image.
+  miri-runner:
+    name: Pick Miri's runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+      self-hosted: ${{ steps.pick.outputs.self-hosted }}
+    steps:
+      # Both triggers here are trusted (a schedule on `main`, or a dispatch by someone with write
+      # access), so the M1's slots may take the job (`docs/tooling/ci.md` § The M1 runner).
+      # Busy is fine: the job queues for a free slot, and its timeout starts once one picks it
+      # up. An offline box would leave the job queued for 24 h, hence the online check, and a
+      # missing token or a failed lookup goes hosted.
+      - name: Pick the M1 while it's online, else hosted
+        id: pick
+        env:
+          # Listing a repo's runners needs Administration: read (`ci.yml`'s `macos-runner` step says why).
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          pick() {
+            echo "runs-on=$1" >>"$GITHUB_OUTPUT"
+            echo "self-hosted=$2" >>"$GITHUB_OUTPUT"
+            echo "::notice::Miri runs on $3. $4"
+          }
+          hosted='"macos-26"'
+          if [[ -z "$GH_TOKEN" ]]; then
+            pick "$hosted" false "GitHub's hosted macos-26" "No RUNNER_STATUS_TOKEN, so the M1's slots can't be seen."
+          elif ! online=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq \
+            '[.runners[] | select(.status == "online" and any(.labels[]; .name == "cmdr-m1"))] | length'); then
+            echo "::warning::Couldn't list the self-hosted runners."
+            pick "$hosted" false "GitHub's hosted macos-26" "The runner lookup failed."
+          elif ((online > 0)); then
+            pick '["self-hosted","cmdr-m1"]' true "David's M1 (cmdr-m1)" "$online of its slots are online."
+          else
+            pick "$hosted" false "GitHub's hosted macos-26" "No M1 slot is online."
+          fi
+
   miri:
     name: Miri
-    runs-on: macos-26
+    needs: miri-runner
+    runs-on: ${{ fromJSON(needs.miri-runner.outputs.runs-on) }}
     timeout-minutes: 45
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The M1 keeps mise's tools, the toolchains, and its own `CARGO_TARGET_DIR` between jobs, so
+      # it skips the Actions caches, as the macOS lane does there (`macos-lane.yml`).
       - name: Install mise
         uses: ./.github/actions/install-mise
+        with:
+          cache: ${{ needs.miri-runner.outputs.self-hosted != 'true' }}
 
       - name: Install tools with mise
         run: mise install
 
+      # Hosted only: it uninstalls every toolchain but the pin, which on the M1 would take the
+      # other slots' toolchains away mid-job.
       - name: Keep only the pinned Rust toolchain
+        if: needs.miri-runner.outputs.self-hosted != 'true'
         uses: ./.github/actions/pinned-rust-toolchain
-
-      # Keyed per job like the others here; it holds `target/miri/`, Miri's own build.
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
 
       - name: Build check tool
         run: go build -o check .
         working-directory: ./scripts/check
 
+      # The M1's four slots share one rustup home, and rustup takes no lock of its own, so the
+      # install waits on `shlock` there, as in `macos-lane.yml`. A no-op once the pin is in.
       - name: Install nightly toolchain with Miri
-        run:
-          rustup toolchain install "$(./scripts/check/check --print-nightly)" --profile minimal --component
-          miri,rust-src
+        env:
+          SELF_HOSTED: ${{ needs.miri-runner.outputs.self-hosted }}
+        run: |
+          nightly="$(./scripts/check/check --print-nightly)"
+          if [[ "$SELF_HOSTED" == true ]]; then
+            lock="$HOME/.rustup/cmdr-install.lock"
+            until shlock -f "$lock" -p $$; do sleep 2; done
+            trap 'rm -f "$lock"' EXIT
+          fi
+          rustup toolchain install "$nightly" --profile minimal --component miri,rust-src
 
       - name: Run Miri
         run: ./scripts/check/check --check desktop-rust-miri --ci
@@ -359,8 +398,9 @@ jobs:
   # Property mutants (each property fails under its recorded mutant)
   # ===========================================
   # Applies every `*.mutants.json` record in a mirror of the tree and runs its catcher, so
-  # a property that can't fail turns this job red. A build per mutant: a fuzz record on the
-  # fuzz nightly, a Kani record on the Kani the check installs.
+  # a property that can't fail turns this job red. A build per mutant: a fuzz record's is
+  # incremental and unoptimized with no sanitizer (seconds), a Kani record's runs on the Kani
+  # the check installs. One line per run, with its time, so a timeout says how far it got.
   # No build cache on purpose: the repo's Rust caches already press GitHub's 10 GB ceiling,
   # and a cold nightly run costs less than evicting a per-push one.
   # `scripts/check/checks/DETAILS.md` § Property mutants.
@@ -396,46 +436,6 @@ jobs:
 
       - name: Run property mutants
         run: ./scripts/check/check --check desktop-rust-property-mutants --ci
-        env:
-          # Its own job below: each of its records rebuilds cmdr-operations under ASan.
-          CMDR_MUTANT_SKIP_PROPERTIES: fuzz:write_sequences
-
-  # The `write_sequences` fuzz target's records (`fuzz/fuzz_targets/write_sequences.mutants.json`):
-  # one per oracle message, at most 12, each a rebuild of cmdr-operations under ASan. No build
-  # cache, for the same reason as above.
-  property-mutants-write-sequences:
-    name: Property mutants (write sequences)
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: ./.github/actions/install-mise
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Install native build dependencies
-        uses: ./.github/actions/tauri-linux-deps
-        timeout-minutes: 20
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Install nightly toolchain (for cargo-fuzz)
-        run: rustup toolchain install "$(./scripts/check/check --print-nightly)" --profile minimal
-
-      - name: Run property mutants
-        run: ./scripts/check/check --check desktop-rust-property-mutants --ci
-        env:
-          CMDR_MUTANT_PROPERTIES: fuzz:write_sequences
 
   # ===========================================
   # Pre-release gates
@@ -464,10 +464,6 @@ jobs:
 
       - name: Keep only the pinned Rust toolchain
         uses: ./.github/actions/pinned-rust-toolchain
-
-      # Its own per-job cache, kept warm by the nightly cron like the others here.
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
 
       - name: Restore the pnpm store
         uses: ./.github/actions/pnpm-store
@@ -571,7 +567,10 @@ jobs:
   # failure email (which is off), this workflow stayed red for four weeks (2026-10-13 to
   # 2026-11-05); the API server's digest now flags a red run too (`docs/tooling/ci.md`). The board's
   # "Auto-add to project" workflow puts the issue on the backlog board. A cancelled run says
-  # nothing (`!cancelled()`); a timed-out job reads as `failure`. Branch dispatches stay out
+  # nothing (`!cancelled()`), but inside a run that wasn't, a `cancelled` job is red: GitHub
+  # reports a job that hit its timeout, or that it never gave a runner, as `cancelled`. Counting
+  # only `failure` once closed the issue on a run whose Miri never ran (run 50264004465) and left
+  # the property-mutants timeouts out of every issue from 2026-12-08 to 12-16. Branch dispatches stay out
   # (`refs/heads/main`), since a branch's red says nothing about `main`. Each new issue is picked up
   # by the slow-checks fixer agent on the M1 (`scripts/slow-checks-fixer/CLAUDE.md`), which writes
   # its notes into the issue body so they cost no email either. The open/comment/close logic is
@@ -583,9 +582,9 @@ jobs:
         dependency-checks,
         fuzz,
         fuzz-write-sequences,
+        miri-runner,
         miri,
         property-mutants,
-        property-mutants-write-sequences,
         pre-release,
         website-docker,
         smb-soak,
@@ -610,7 +609,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          failed=$(jq -r 'to_entries[] | select(.value.result == "failure") | "- `\(.key)`"' <<<"$NEEDS")
+          failed=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- `\(.key)` (\(.value.result))"' <<<"$NEEDS")
           if [[ -n "$failed" ]]; then
             printf 'list<<EOF\nFailing jobs:\n%s\nEOF\n' "$failed" >> "$GITHUB_OUTPUT"
           fi

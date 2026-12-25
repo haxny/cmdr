@@ -11,7 +11,6 @@
 
 use std::sync::Arc;
 
-use cmdr_operation_log::types::Initiator;
 use cmdr_operations::OperationEventSink;
 use cmdr_sync::model::{CompareOptions, PlanAction, SyncMode};
 use cmdr_sync::presets::{
@@ -19,7 +18,7 @@ use cmdr_sync::presets::{
 };
 use cmdr_sync::view::SyncShowFilters;
 
-use crate::operations_host::{TauriEventSink, operations, refuse_not_installed};
+use crate::operations_host::{event_sink, operations, refuse_not_installed};
 use crate::settings::load_sync_settings;
 use crate::sync::app::{app_sync, tauri_emit};
 use crate::sync::error::SyncError;
@@ -34,6 +33,11 @@ use crate::sync::wire::{
 /// Answers its id at once; `SyncWalkProgress` reports each side's totals, and
 /// `sync_wait_ready` hears how the walk ended. `volumeNotFound` / `invalidPath`
 /// when a side can't be resolved, `rootsOverlap` when one root is or holds the other.
+///
+/// `proposal` is the id `propose_sync` made and the dialog carries (`None` for a person's own).
+/// The backend holds what was proposed and who proposed it, so the webview can only point at a
+/// proposal, and the session credits the run itself (`State::credited`): `sync_start` takes no
+/// initiator.
 #[tauri::command]
 #[specta::specta]
 pub async fn sync_open(
@@ -42,9 +46,10 @@ pub async fn sync_open(
     right: SyncLocation,
     mode: SyncMode,
     options: CompareOptions,
+    proposal: Option<String>,
 ) -> Result<SyncOpened, SyncError> {
     let (left, right) = resolve_sides(&left, &right).await?;
-    let session_id = app_sync().open(left, right, mode, options, tauri_emit(app));
+    let session_id = app_sync().open(left, right, mode, options, proposal.as_deref(), tauri_emit(app));
     Ok(SyncOpened { session_id })
 }
 
@@ -162,7 +167,8 @@ pub async fn sync_summary(app: tauri::AppHandle, session_id: String) -> Result<S
 }
 
 /// Runs the reviewed plan as one Sync operation (queue row, progress, pause,
-/// cancel), reporting progress every `progressIntervalMs` (the transfer dialogs'
+/// cancel), credited to who the session says (a person's own dialog, or its proposer, mixed
+/// when the plan changed since), reporting progress every `progressIntervalMs` (the transfer dialogs'
 /// setting). `reviewChanged` (with the new review) when anything it depends on
 /// changed since the last `sync_summary`; `guardRefused` while the guards refuse it.
 /// Copies whose source changed since the comparison are left out, and counted.
@@ -171,21 +177,23 @@ pub async fn sync_summary(app: tauri::AppHandle, session_id: String) -> Result<S
 pub async fn sync_start(
     app: tauri::AppHandle,
     session_id: String,
-    initiator: Initiator,
     progress_interval_ms: u64,
+    accept_hidden_links: bool,
 ) -> Result<SyncStartedAnswer, SyncError> {
     let engine = operations().map_err(|e| SyncError::CouldntStart {
         error: refuse_not_installed(e),
     })?;
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app.clone()));
+    let events: Arc<dyn OperationEventSink> = event_sink().map_err(|e| SyncError::CouldntStart {
+        error: refuse_not_installed(e),
+    })?;
     app_sync()
         .start(
             &session_id,
             load_sync_settings(&app),
             engine,
             events,
-            initiator,
             progress_interval_ms,
+            accept_hidden_links,
         )
         .await
 }

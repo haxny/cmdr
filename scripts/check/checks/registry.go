@@ -82,24 +82,26 @@ var AllChecks = []CheckDefinition{
 		DisplayName: "clippy with the E2E features",
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
-		// Slow: a build directory of its own, cold on a fresh machine, so only
-		// `pnpm check pre-land` (and naming it) pays for it.
+		// Slow, and out of milestone runs: a build directory of its own, and CI's E2E
+		// build already covers it (0 failures in 123 runs up to 2026-12-22).
 		IsSlow:    true,
-		NotInCI:   "CI's E2E lanes build the app with these same features, so a break there is already red in CI; this lane catches it before the push, through `pnpm check pre-land`",
+		NotInCI:   "CI's E2E lanes build the app with these same features, so a break there is red in CI already; this lane is for checking it from a Mac, by name",
 		DependsOn: []string{"desktop-rust-clippy"},
 		Inputs:    inputs(rustCompileInputs, []string{"clippy.toml"}),
 		Run:       RunClippyE2EFeatures,
 	},
 	{
-		ID:          "desktop-rust-rustdoc",
-		CpuWeight:   4,
-		Nickname:    "rustdoc",
-		DisplayName: "rustdoc links",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		DependsOn:   []string{"desktop-rust-rustfmt"},
-		Inputs:      rustCompileInputs,
-		Run:         RunRustdoc,
+		ID: "desktop-rust-rustdoc",
+		// It documents the crates the scope names (`desktop-rust-rustdoc-scope.go`).
+		TakesRustTestScope: true,
+		CpuWeight:          rustdocCores,
+		Nickname:           "rustdoc",
+		DisplayName:        "rustdoc links",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
+		DependsOn:          []string{"desktop-rust-rustfmt"},
+		Inputs:             rustCompileInputs,
+		Run:                RunRustdoc,
 	},
 	{
 		ID:          "desktop-rust-cargo-deny",
@@ -160,19 +162,20 @@ var AllChecks = []CheckDefinition{
 	},
 	// Miri over the modules whose `unsafe` is pure Rust (`miriTargets`), on the pinned
 	// nightly. About a minute warm, deterministic, and macOS-only, so it's slow-lane:
-	// `--include-slow` runs it locally, and its own macOS job in `slow-checks.yml` runs it
-	// nightly. It builds into `target/miri/`, so it holds no lock on the shared
-	// build directory.
+	// `--only-slow` and `pnpm check miri` run it locally, and its own macOS job in
+	// `slow-checks.yml` runs it nightly. It builds into `target/miri/`, so it holds no lock
+	// on the shared build directory.
 	{
-		ID:          "desktop-rust-miri",
-		CpuWeight:   2,
-		Nickname:    "miri",
-		DisplayName: "Miri (undefined behavior in unsafe Rust)",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		IsSlow:      true,
-		Inputs:      rustCompileInputs,
-		Run:         RunMiri,
+		ID:            "desktop-rust-miri",
+		CpuWeight:     2,
+		Nickname:      "miri",
+		DisplayName:   "Miri (undefined behavior in unsafe Rust)",
+		App:           AppDesktop,
+		Tech:          "🦀 Rust",
+		IsSlow:        true,
+		OffBranchRuns: "nightly in slow-checks.yml",
+		Inputs:        rustCompileInputs,
+		Run:           RunMiri,
 	},
 	// The Kani proofs (`#[kani::proof]`), each crate's in one `cargo kani` on
 	// Kani's own pinned nightly. Minutes per run, so slow; in CI a job of the
@@ -206,8 +209,8 @@ var AllChecks = []CheckDefinition{
 		Run:    RunPropertyMutantRecords,
 	},
 	// The half that runs them: each mutant applied in a mirror of the tree, then
-	// its catcher. A build per mutant on the fuzz lane's instrumented nightly, so
-	// minutes per run; slow, CI-only, and its own job in `slow-checks.yml`, like
+	// its catcher. A lean incremental build per mutant, still minutes per
+	// run for all of them; slow, CI-only, and its own job in `slow-checks.yml`, like
 	// the fuzz run. Builds into its mirror, so no lock on the shared `target/`.
 	{
 		ID:          "desktop-rust-property-mutants",
@@ -226,19 +229,22 @@ var AllChecks = []CheckDefinition{
 	// `shuttle` feature, in a private target dir) is what costs, ~2 min warm-ish,
 	// so it's slow: a job of the Rust lane in CI (`rust-lane.yml`), and run when named.
 	{
-		ID:          "desktop-rust-shuttle",
-		CpuWeight:   4,
-		Nickname:    "shuttle",
-		DisplayName: "thread interleavings (Shuttle)",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		IsSlow:      true,
-		Inputs:      rustCompileInputs,
-		Run:         RunShuttle,
+		ID:            "desktop-rust-shuttle",
+		CpuWeight:     4,
+		Nickname:      "shuttle",
+		DisplayName:   "thread interleavings (Shuttle)",
+		App:           AppDesktop,
+		Tech:          "🦀 Rust",
+		IsSlow:        true,
+		OffBranchRuns: "on every Rust land in rust-lane.yml",
+		Inputs:        rustCompileInputs,
+		Run:           RunShuttle,
 	},
 	{
-		ID:        "desktop-rust-module-cycles",
-		CpuWeight: 4,
+		ID: "desktop-rust-module-cycles",
+		// CI goes red on what this catches, and the default lanes miss it.
+		JoinsMilestoneRuns: true,
+		CpuWeight:          4,
 		// cargo-modules loads the workspace the way rust-analyzer does, which runs
 		// build scripts through cargo. Metadata-only commands skip the build-dir
 		// lock; this one can take it, so it declares the resource rather than
@@ -251,8 +257,8 @@ var AllChecks = []CheckDefinition{
 		// CI runs it in the Linux Rust lane's `module-cycles` job (light runs too) and in a
 		// hosted macOS lane (the M1 skips it). The baseline is a macOS module graph, so the check always analyzes for
 		// `aarch64-apple-darwin` (`moduleCyclesTarget`), whatever the host.
-		// ~90 s across the library crates, most of it the app crate, and the
-		// thing it measures moves on the scale of a refactor rather than a commit.
+		// ~45 s when the app crate moved, ~2 min for every crate, 2 s when none did, and
+		// the thing it measures moves on the scale of a refactor rather than a commit.
 		IsSlow:    true,
 		DependsOn: nil,
 		Inputs:    inputs(rustCompileInputs, runnerDataInputs("module-cycles-allowlist.json")),
@@ -437,9 +443,11 @@ var AllChecks = []CheckDefinition{
 		Tech:        "🦀 Rust",
 		DependsOn:   nil,
 		IsFast:      true,
-		// Two TOML parses, no cargo call: the lockfiles are the whole answer.
-		Inputs: inputs([]string{"Cargo.lock", "fuzz/Cargo.lock"}),
-		Run:    RunFuzzLockInStep,
+		// TOML parses, no cargo call in CI: the lockfiles plus our crates' manifests (for
+		// the dependency edges the fuzz lock must record) are the whole answer.
+		Inputs: inputs([]string{"Cargo.lock", "Cargo.toml", "fuzz/Cargo.lock", "fuzz/Cargo.toml",
+			"crates/*/Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"}),
+		Run: RunFuzzLockInStep,
 	},
 	// Every fuzz target type-checks on stable, so an API change that breaks one fails
 	// the land instead of the next day's `desktop-rust-fuzz`. ~15 s cold, ~1 s warm.
@@ -447,7 +455,7 @@ var AllChecks = []CheckDefinition{
 	// `Exclusive`. After clippy, so a crate that doesn't compile reports once, there.
 	{
 		ID:          "desktop-rust-fuzz-targets-compile",
-		CpuWeight:   4,
+		CpuWeight:   fuzzCompileCores,
 		Nickname:    "fuzz-compile",
 		DisplayName: "fuzz targets compile",
 		App:         AppDesktop,
@@ -574,6 +582,16 @@ var AllChecks = []CheckDefinition{
 		IsFast:      true,
 		Inputs:      inputs(rustScanInputs(KindApp, KindTool), runnerDataInputs("os-test-gate-reason-allowlist.json")),
 		Run:         RunOSTestGateReason,
+	},
+	{
+		ID:          "desktop-rust-module-pairs",
+		Nickname:    "module-pairs",
+		DisplayName: "no new two-way module dependencies",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		IsFast:      true,
+		Inputs:      inputs(rustAppTreeInputs, runnerDataInputs("module-pairs-allowlist.json")),
+		Run:         RunRustModulePairs,
 	},
 	{
 		ID:          "tools-module-boundary",
@@ -846,38 +864,41 @@ var AllChecks = []CheckDefinition{
 		Run: RunDesktopI18nDocCitations,
 	},
 	{
-		ID:          "desktop-rust-tests",
-		CpuWeight:   6,
-		Exclusive:   ResourceCargoBuildDir,
-		Nickname:    "rust-tests",
-		DisplayName: "tests",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		DependsOn:   []string{"desktop-rust-clippy"},
-		Inputs:      rustCompileInputs,
-		Run:         RunRustTests,
+		ID:                 "desktop-rust-tests",
+		TakesRustTestScope: true,
+		CpuWeight:          8,
+		Exclusive:          ResourceCargoBuildDir,
+		Nickname:           "rust-tests",
+		DisplayName:        "tests",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
+		DependsOn:          []string{"desktop-rust-clippy"},
+		Inputs:             rustCompileInputs,
+		Run:                RunRustTests,
 	},
 	{
-		ID:              "desktop-rust-integration-tests",
-		CpuWeight:       8,
-		Exclusive:       ResourceCargoBuildDir,
-		Nickname:        "rust-integration-tests",
-		DisplayName:     "integration tests (network fixtures)",
-		App:             AppDesktop,
-		Tech:            "🦀 Rust",
-		NeedsContainers: []StackMode{SmbCore, SftpCore, WebdavCore, S3Core, NfsCore},
-		DependsOn:       []string{"desktop-rust-clippy"},
-		Inputs:          inputs(rustCompileInputs, rustFixtureServerInputs),
-		Run:             RunRustIntegrationTests,
+		ID:                 "desktop-rust-integration-tests",
+		TakesRustTestScope: true,
+		CpuWeight:          8,
+		Exclusive:          ResourceCargoBuildDir,
+		Nickname:           "rust-integration-tests",
+		DisplayName:        "integration tests (network fixtures)",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
+		NeedsContainers:    []StackMode{SmbCore, SftpCore, WebdavCore, S3Core, NfsCore},
+		DependsOn:          []string{"desktop-rust-clippy"},
+		Inputs:             inputs(rustCompileInputs, rustFixtureServerInputs),
+		Run:                RunRustIntegrationTests,
 	},
 	{
-		ID:          "desktop-rust-webdav-nextcloud",
-		CpuWeight:   4,
-		Exclusive:   ResourceCargoBuildDir,
-		Nickname:    "webdav-nextcloud",
-		DisplayName: "WebDAV cells against a real Nextcloud",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
+		ID:                 "desktop-rust-webdav-nextcloud",
+		TakesRustTestScope: true,
+		CpuWeight:          4,
+		Exclusive:          ResourceCargoBuildDir,
+		Nickname:           "webdav-nextcloud",
+		DisplayName:        "WebDAV cells against a real Nextcloud",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
 		// ❗ Slow-lane, and that IS the design: bringing a Nextcloud up costs
 		// a ~1 GB pull plus a self-install before it listens, which no default
 		// `pnpm check` should pay. `--include-slow` and `pnpm check
@@ -889,7 +910,8 @@ var AllChecks = []CheckDefinition{
 		Run:             RunWebdavNextcloudTests,
 	},
 	{
-		ID: "desktop-rust-disk-images",
+		ID:                 "desktop-rust-disk-images",
+		TakesRustTestScope: true,
 		// Light: the `disk-image` nextest group runs one test at a time, over
 		// the build `desktop-rust-tests` already warmed.
 		CpuWeight:   2,
@@ -914,37 +936,38 @@ var AllChecks = []CheckDefinition{
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
 		IsFast:      true,
-		// A source walk of the app crate: no cargo, no Docker, so it can stand in
-		// the fast lane in front of the integration lane it guards.
-		Inputs: inputs(
-			[]string{"apps/desktop/src-tauri/src/**"},
-			rustEmbeddedInputs,
-		),
-		Run: RunFixtureLaneCoverage,
+		// A source walk, narrowed to the app's crate and the write engine's: no cargo, no
+		// Docker, so it can stand in the fast lane in front of the integration lane it guards.
+		Inputs: rustScanInputs(KindApp),
+		Run:    RunFixtureLaneCoverage,
 	},
 	{
-		ID:          "desktop-rust-clippy-linux",
-		CpuWeight:   8,
-		Nickname:    "clippy-linux",
-		DisplayName: "clippy and rustdoc (Linux)",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		IsSlow:      true,
-		NotInCI:     "CI's desktop-rust job already runs the same clippy and rustdoc natively on a Linux runner; this check exists to lint the Linux target from a Mac",
+		ID: "desktop-rust-clippy-linux",
+		// CI goes red on what this catches, and the default lanes miss it.
+		JoinsMilestoneRuns: true,
+		CpuWeight:          8,
+		Nickname:           "clippy-linux",
+		DisplayName:        "clippy and rustdoc (Linux)",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
+		IsSlow:             true,
+		NotInCI:            "CI's desktop-rust job already runs the same clippy and rustdoc natively on a Linux runner; this check exists to lint the Linux target from a Mac",
 		// After the host clippy, whose `--fix` may still be rewriting shared sources.
 		DependsOn: []string{"desktop-rust-clippy"},
 		Inputs:    inputs(rustCompileInputs, []string{"clippy.toml"}),
 		Run:       RunClippyLinux,
 	},
 	{
-		ID:          "desktop-rust-clippy-windows",
-		CpuWeight:   8,
-		Nickname:    "clippy-windows",
-		DisplayName: "clippy (Windows)",
-		App:         AppDesktop,
-		Tech:        "🦀 Rust",
-		IsSlow:      true,
-		NotInCI:     "CI's Windows lane (windows-lane.yml, gating every land that touches Rust) runs desktop-rust-clippy natively on windows-latest; this check exists to lint the Windows target from a Mac before pushing",
+		ID: "desktop-rust-clippy-windows",
+		// CI goes red on what this catches, and the default lanes miss it.
+		JoinsMilestoneRuns: true,
+		CpuWeight:          8,
+		Nickname:           "clippy-windows",
+		DisplayName:        "clippy (Windows)",
+		App:                AppDesktop,
+		Tech:               "🦀 Rust",
+		IsSlow:             true,
+		NotInCI:            "CI's Windows lane (windows-lane.yml, gating every land that touches Rust) runs desktop-rust-clippy natively on windows-latest; this check exists to lint the Windows target from a Mac before pushing",
 		// After the host clippy, whose `--fix` may still be rewriting shared sources, and after
 		// the Linux clippy, whose target volume it shares (cargo's build-directory lock).
 		DependsOn: []string{"desktop-rust-clippy", "desktop-rust-clippy-linux"},
@@ -1272,19 +1295,21 @@ var AllChecks = []CheckDefinition{
 	// The TS 6 backstop for `desktop-svelte-check`'s `--tsgo` run: svelte-check's
 	// experimental write-to-disk mode has open gaps that drop real errors
 	// (sveltejs/language-tools#3142, #3187), so CI keeps the in-memory TS 6 run as
-	// the gate. CIOnly: locally the TS 7 lane is the fast loop; `checks/DETAILS.md`
+	// the gate. CIOnly: locally the TS 7 lane is the fast loop, and this one joins milestone runs; `checks/DETAILS.md`
 	// § "svelte-check runs on TS 7 with a TS 6 backstop".
 	{
-		ID:          "desktop-svelte-check-ts6",
-		CpuWeight:   2,
-		Nickname:    "svelte-check-ts6",
-		DisplayName: "svelte-check (TypeScript 6 backstop)",
-		App:         AppDesktop,
-		Tech:        "🎨 Svelte",
-		CIOnly:      true,
-		DependsOn:   []string{"desktop-svelte-kit-sync"},
-		Inputs:      svelteInputs,
-		Run:         RunSvelteCheckTS6,
+		ID: "desktop-svelte-check-ts6",
+		// CI's gate, so a milestone run answers with it too.
+		JoinsMilestoneRuns: true,
+		CpuWeight:          2,
+		Nickname:           "svelte-check-ts6",
+		DisplayName:        "svelte-check (TypeScript 6 backstop)",
+		App:                AppDesktop,
+		Tech:               "🎨 Svelte",
+		CIOnly:             true,
+		DependsOn:          []string{"desktop-svelte-kit-sync"},
+		Inputs:             svelteInputs,
+		Run:                RunSvelteCheckTS6,
 	},
 	{
 		ID:          "tsconfig-paths-mirror",
@@ -1345,7 +1370,7 @@ var AllChecks = []CheckDefinition{
 	},
 	{
 		ID:          "desktop-svelte-tests",
-		CpuWeight:   11,
+		CpuWeight:   svelteTestsCores,
 		Nickname:    "svelte-tests",
 		DisplayName: "tests",
 		App:         AppDesktop,
@@ -1356,7 +1381,7 @@ var AllChecks = []CheckDefinition{
 	},
 	{
 		ID:          "desktop-svelte-tests-related",
-		CpuWeight:   4,
+		CpuWeight:   svelteTestsRelatedCores,
 		Nickname:    "svelte-tests-related",
 		DisplayName: "tests reaching this branch's changes",
 		App:         AppDesktop,
@@ -1448,13 +1473,15 @@ var AllChecks = []CheckDefinition{
 		Run:         RunWebsiteTypecheck,
 	},
 	{
-		ID:          "website-docker-build",
-		CpuWeight:   2,
-		Nickname:    "docker-build",
-		DisplayName: "docker build",
-		App:         AppWebsite,
-		Tech:        "🐳 Docker",
-		DependsOn:   nil,
+		ID:            "website-docker-build",
+		CpuWeight:     2,
+		Nickname:      "docker-build",
+		DisplayName:   "docker build",
+		App:           AppWebsite,
+		Tech:          "🐳 Docker",
+		DependsOn:     nil,
+		OffBranchRuns: "nightly in slow-checks.yml",
+		BranchSubject: websiteDockerSubject,
 		// The install also reads the workspace config and the patch files it names.
 		Inputs: inputs(websiteInputs, websiteDemoInputs, []string{"package.json", "pnpm-workspace.yaml", "patches/**"}),
 		Run:    RunWebsiteDockerBuild,
@@ -1517,8 +1544,15 @@ var AllChecks = []CheckDefinition{
 		// reason to stop a release (`scripts/check/DETAILS.md` § Pre-release lane).
 		IsFast:  false,
 		NotInCI: "warn-only metric; it can never fail, so a CI step would be noise",
-		Inputs:  inputs(svelteInputs, runnerDataInputs("desktop-bundle-size-baseline.json")),
-		Run:     RunDesktopBundleSize,
+		// No workflow runs it, so what usually makes a bundle jump brings it back: a
+		// dependency or the build config. Growth from our own sources shows then too.
+		OffBranchRuns: "warn-only; runs when the frontend's dependencies or build config change",
+		BranchSubject: []string{
+			"pnpm-lock.yaml", "apps/desktop/package.json", "apps/desktop/vite.config.js",
+			"scripts/check/checks/desktop-bundle-size.go", "scripts/check/checks/desktop-bundle-size-baseline.json",
+		},
+		Inputs: inputs(svelteInputs, runnerDataInputs("desktop-bundle-size-baseline.json")),
+		Run:    RunDesktopBundleSize,
 	},
 	{
 		ID:          "website-bundle-size",
@@ -1599,6 +1633,24 @@ var AllChecks = []CheckDefinition{
 		IsFast:      false,           // `go run` compiles the review tool
 		Inputs:      wholeRepoInputs, // the map's patterns name files anywhere in the repo
 		Run:         RunWebsiteTrustSources,
+	},
+	{
+		ID:          "website-setting-links-fresh",
+		Nickname:    "setting-links-fresh",
+		DisplayName: "setting link names match the registry",
+		App:         AppWebsite,
+		Tech:        "🚀 Astro",
+		IsFast:      true, // one short node script
+		Inputs: inputs([]string{
+			"apps/desktop/src/lib/settings/definitions/**",
+			"apps/desktop/src/lib/settings/settings-registry.ts",
+			"apps/desktop/src/lib/intl/messages/en/settings.json",
+			"apps/desktop/scripts/gen-setting-links*.ts",
+			"apps/desktop/scripts/gen-analytics-defaults-lib.ts",
+			"apps/desktop/package.json",
+			settingLinksFile,
+		}),
+		Run: RunWebsiteSettingLinksFresh,
 	},
 
 	// API server checks
@@ -1683,14 +1735,16 @@ var AllChecks = []CheckDefinition{
 	},
 	{
 		// The TS 6 backstop for the `--tsgo` run above, as `desktop-svelte-check-ts6`.
-		ID:          "dashboard-svelte-check-ts6",
-		DisplayName: "svelte-check (TypeScript 6 backstop)",
-		App:         AppDashboard,
-		Tech:        "🎨 Svelte",
-		CIOnly:      true,
-		DependsOn:   []string{"dashboard-svelte-kit-sync"},
-		Inputs:      dashboardInputs,
-		Run:         RunDashboardSvelteCheckTS6,
+		ID: "dashboard-svelte-check-ts6",
+		// CI's gate, so a milestone run answers with it too.
+		JoinsMilestoneRuns: true,
+		DisplayName:        "svelte-check (TypeScript 6 backstop)",
+		App:                AppDashboard,
+		Tech:               "🎨 Svelte",
+		CIOnly:             true,
+		DependsOn:          []string{"dashboard-svelte-kit-sync"},
+		Inputs:             dashboardInputs,
+		Run:                RunDashboardSvelteCheckTS6,
 	},
 	{
 		ID:          "dashboard-import-cycles",
@@ -2109,21 +2163,18 @@ var AllChecks = []CheckDefinition{
 		Run:         RunWorkflowsHardening,
 	},
 	{
-		ID:          "osv-scanner",
-		Nickname:    "osv",
-		DisplayName: "osv-scanner (every lockfile)",
-		App:         AppOther,
-		Tech:        "🔒 Security",
-		DependsOn:   nil,
-		CpuWeight:   1,
-		// Every lockfile type osv-scanner reads, plus the per-directory ignore files. A new
-		// lockfile type it learns to read waits for the daily TTL re-run at worst.
-		Inputs: inputs([]string{
-			"**/Cargo.lock", "**/pnpm-lock.yaml", "**/package-lock.json", "**/yarn.lock",
-			"**/go.mod", "**/go.sum", "**/requirements*.txt", "**/osv-scanner.toml",
-		}),
-		CacheTTL: advisoryCacheTTL,
-		Run:      RunOSVScanner,
+		ID:            "osv-scanner",
+		Nickname:      "osv",
+		DisplayName:   "osv-scanner (every lockfile)",
+		App:           AppOther,
+		Tech:          "🔒 Security",
+		DependsOn:     nil,
+		CpuWeight:     1,
+		OffBranchRuns: "daily in advisories.yml",
+		BranchSubject: inputs(lockfileInputs, []string{"scripts/check/checks/osv-scanner.go"}),
+		Inputs:        lockfileInputs,
+		CacheTTL:      advisoryCacheTTL,
+		Run:           RunOSVScanner,
 	},
 	{
 		ID:          "scorecard-local",

@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -308,5 +310,98 @@ func TestScopedRunLanesAreCheapWholeRepoScanners(t *testing.T) {
 	}
 	if count == 0 {
 		t.Error("no lane joins scoped runs")
+	}
+}
+
+// `JoinsMilestoneRuns` only means something on a lane the plain run would leave
+// out, and it can't bring back one that's off for a reason, or one that starts
+// Docker stacks other worktrees share.
+func TestMilestoneLanesAreOnesTheirLaneFlagLeavesOut(t *testing.T) {
+	var got []string
+	for _, c := range AllChecks {
+		if !c.JoinsMilestoneRuns {
+			continue
+		}
+		got = append(got, c.ID)
+		if !c.IsSlow && !c.CIOnly {
+			t.Errorf("%s is a default lane already, so JoinsMilestoneRuns does nothing", c.ID)
+		}
+		if c.Disabled != "" || c.NamedOnly != "" || c.IsPreRelease || len(c.NeedsContainers) > 0 {
+			t.Errorf("%s can't join milestone runs: it's disabled, named-only, pre-release, or needs fixture stacks", c.ID)
+		}
+	}
+	for _, id := range []string{
+		"desktop-rust-clippy-linux", "desktop-rust-clippy-windows", "desktop-rust-module-cycles",
+		"desktop-svelte-check-ts6", "dashboard-svelte-check-ts6",
+	} {
+		if !slices.Contains(got, id) {
+			t.Errorf("%s left milestone runs, and nothing else local catches what it does", id)
+		}
+	}
+}
+
+// Taking a lane out of branch runs may not leave it running nowhere: a workflow runs it
+// (`ci-coverage` holds a check with no `NotInCI` to that), or its own subject brings it back.
+func TestOffBranchLanesStillRunSomewhere(t *testing.T) {
+	count := 0
+	for _, c := range AllChecks {
+		if c.OffBranchRuns == "" {
+			if len(c.BranchSubject) > 0 {
+				t.Errorf("%s names a BranchSubject but isn't out of branch runs, so it does nothing", c.ID)
+			}
+			continue
+		}
+		count++
+		if c.IsFast || c.JoinsMilestoneRuns || c.JoinsScopedRuns || c.CIOnly {
+			t.Errorf("%s is out of branch runs but also claims a lane that joins them, or one they never hold", c.ID)
+		}
+		if c.NotInCI != "" && len(c.BranchSubject) == 0 {
+			t.Errorf("%s runs in no workflow and no branch brings it back, so nothing runs it", c.ID)
+		}
+	}
+	if count == 0 {
+		t.Error("no check is out of branch runs; drop the field or this test")
+	}
+}
+
+// A subject outside the inputs would bring back a cached pass from before the edit.
+func TestBranchSubjectsAreInTheirChecksInputs(t *testing.T) {
+	_, idx := runnerSourcesForTest(t)
+	for _, c := range AllChecks {
+		inputs := slices.Concat(c.Inputs, idx.For(c.ID))
+		for _, pattern := range c.BranchSubject {
+			if !matchesAny(strings.ReplaceAll(pattern, "*", "x"), inputs) {
+				t.Errorf("%s: subject %s isn't in its inputs", c.ID, pattern)
+			}
+		}
+	}
+}
+
+// A dropped producer would leave its consumer reading output that isn't there.
+func TestNoLaneDependsOnAnOffBranchOne(t *testing.T) {
+	for _, c := range AllChecks {
+		for _, dep := range c.DependsOn {
+			if producer := GetCheckByID(dep); producer != nil && producer.OffBranchRuns != "" && c.OffBranchRuns == "" {
+				t.Errorf("%s depends on %s, which branch runs leave out", c.ID, dep)
+			}
+		}
+	}
+}
+
+// A cargo lane runs CargoLaneCores jobs whatever its weight says, so a lower weight
+// would take fewer shared cores than it uses.
+func TestCargoLanesWeighWhatTheyMayUse(t *testing.T) {
+	// These reuse a build another lane made, or drive one process each.
+	reusesTheBuild := map[string]bool{
+		"desktop-rust-disk-images": true, "desktop-rust-webdav-nextcloud": true, "desktop-rust-module-cycles": true,
+		"nextest-filter-coverage": true,
+	}
+	for _, c := range AllChecks {
+		if c.CIOnly {
+			continue // CI doesn't share its cores
+		}
+		if c.Exclusive == ResourceCargoBuildDir && !reusesTheBuild[c.ID] && c.CpuWeight != CargoLaneCores {
+			t.Errorf("%s compiles with %d jobs and weighs %d", c.ID, CargoLaneCores, c.CpuWeight)
+		}
 	}
 }

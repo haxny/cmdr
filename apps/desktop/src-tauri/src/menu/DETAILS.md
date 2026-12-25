@@ -49,8 +49,8 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   and `append_tag_color_group`.
 - `menu_structure.rs` (macOS): the viewer window's native menu bar (`build_viewer_menu`, `ViewerMenuItems`). Elsewhere
   the viewer page draws its bar from `get_viewer_menu_bar`.
-- `date_sort_menu.rs`: the header Sort by popup's pick event, `DateSortMenuPick` (the popup's rows are the crate's
-  `date_sort_menu`, with pane-carrying ids).
+- `header_sort_menu.rs`: the header popup's pick events, `DateSortMenuPick` and `FullColumnsPick` (the popup's rows are the crate's
+  `header_sort_menu`, with pane-carrying ids).
 - `install.rs`: `at_startup`, the single call `lib.rs` makes in `setup`: pin the UI language, build the bar,
   run the macOS AppKit passes, and place the `MenuState` everything else mutates. Order inside is load-bearing.
 - `item_states.rs`: `apply_menu_item_states` (the one writer of every menu item's enabled state, derived from stored
@@ -163,7 +163,7 @@ Three shapes are worth knowing here:
 `rebuild_menu_bar` builds the whole bar again rather than retitling it in place. Every label moves at once, and `PredefinedMenuItem`s carry text of their own, so a
 walk that retitled each item would be the build, minus the guarantee that it covered everything. Two callers: the `set_ui_language`
 command (the user picked a language in Settings) and `intl/live_locale.rs`'s emit site (the OS moved under a `'system'`
-setting). Both first ask `refresh_active_locale` whether the answer actually MOVED, because a rebuild is a visible
+setting), which `lib.rs` hands it to. Both first ask `refresh_active_locale` whether the answer actually MOVED, because a rebuild is a visible
 flicker plus a round of frontend re-pushes.
 
 What survives is what Rust knows: the show-hidden tick (read off the live item), Sort by's checks (seeded from
@@ -190,17 +190,29 @@ Menu clicks route through a single `"execute-command"` Tauri event. `handle_menu
 looks up the clicked menu item ID via `menu_id_to_command()`, which returns the command registry ID
 and a `CommandScope` (App or FileScoped). File-scoped commands check `main_window.is_focused()`
 before emitting (`emit_command`). The frontend has one listener that calls `handleCommandExecute(commandId)`.
-`ExecuteCommand` carries a `road`: `relay` for the bar (a click or its accelerator, which the menu event can't tell
-apart), the Dock menu, MCP, and other windows; `contextMenu` for a context row with its own id
-(`ContextClick::RowCommand`, today only `TELL_ME_ABOUT_CONTEXT_ID`). A context row sharing the bar's id is
-`ContextClick::Command` and can't say it came from a right-click; giving a row its own id is how it learns to.
+`ExecuteCommand` carries a typed `road` (`window_events::CommandRoad`), which the main window dispatches down and its
+usage tally reports as the trigger: `menuBar` for the bar (a click or its accelerator, which the menu event can't tell
+apart, and a page bar's key), `contextMenu` for a context row, `barClick` / `barKeyInTextField` for a page bar's pick,
+`dock` for the Dock menu and Windows' jump list, `mcp` for the MCP `dialog` tool's opens, `otherWindow` for the settings
+window's License section. A context row running a bar command has its own id (`ctx:` + the bar's,
+`cmdr_menu::ids::CONTEXT_ROW_PREFIX`), so `context_click` answers `ContextClick::RowCommand` for it and the bar's bare
+id answers `None`: a native menu event carries only the id, so a shared one couldn't say which menu sent it. The Drive
+and iCloud slot rows this host builds take the same id (`file_context_menu::item`, `cmdr_menu::context::row_id`), and so
+do their icon runs. The Edit rows and Close tab say `menuBar` even from a page bar's click: an open dialog's menu claim
+on Select all (`SyncDialog`, the operation log) hears only that road.
 
 Exceptions that do NOT use `"execute-command"`. Every context-menu lane among them is read off the id by
 `cmdr_menu::context::click::context_click` (the answer the browser demo's context menu gets too) and run by
 `dispatch_context_click`; a slot's rows (Open with, Share, tags, the provider) keep their prefix lanes here.
 
 - **CheckMenuItems** (show hidden files, view modes): toggling checked state + emitting would
-  double-toggle, so these emit `"settings-changed"` / `"view-mode-changed"` directly
+  double-toggle, so these emit `"settings-changed"` / `"view-mode-changed"` directly. View > Automatic column widths is
+  the other shape: its state is the focused TAB's, which only the frontend knows, so the click puts muda's toggle back
+  (`sync_auto_column_widths_check`) and runs `view.toggleAutoColumnWidths` as a plain command; the frontend then pushes
+  the tab's new state (`update_auto_column_widths_menu`, `full-columns-menu-sync.svelte.ts`). View > Columns' four
+  checks work the same way (`sync_visible_columns_checks`, `update_visible_columns_menu`, the bitset
+  `MenuState.visible_columns`). A click refused behind a
+  dialog leaves the check where it was for free
 - **Close tab** (⌘W): checks if a non-main window has focus and closes it instead of emitting
   `tab.close`
 - **Sort items**: check items that re-sync every check from the stored request (undoing muda's toggle), then emit
@@ -223,7 +235,9 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   (`context_click`'s `DateSort`), emitting `DateSortMenuPick { pane, column }` to the main window. ❗ Never the
   bar's `SORT_BY_*_ID`: those reach `menu-sort`, which sorts the FOCUSED pane, and a right-click on the other pane's
   header must sort that one. The frontend ignores a pick of the requested (checked) column
-  (`src/lib/file-explorer/views/DETAILS.md`, the date header's Sort by chevron)
+  (`src/lib/file-explorer/views/DETAILS.md`, the date header's Sort by chevron). In Full view the same popup carries
+  the column checks and Automatic column widths (`header_column_*_{pane}`, `auto_column_widths_{pane}`), emitting
+  `FullColumnsPick { pane, pick }` for the pane it opened over, for the same reason
 - **Queue row right-click menu**: `queue_row_*` ids (`context_click`'s `QueueRow`), emitting
   `QueueRowContextAction` to the `queue` window (the action enum, its ids, labels, and commands are the crate's
   `context::popups::QueueRowMenuAction`, re-exported by `window_events.rs`), which runs the pick on the row it opened the menu over
@@ -267,7 +281,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   the focused-selection case via the frontend (`pane-commands.ts::toggleTagOnFocusedSelection` →
   `toggle_tags` IPC); no default shortcut.
   - **Applied = every selected path carries the color** (`FileContextInfo.applied_tag_colors`, computed from
-    `tags::applied_colors` at menu-build time); `toggle_color` then removes it (all-have) or adds it (some/none have).
+    `tags::applied_colors` at menu-build time); `toggle_colors` then removes it (all-have) or adds it (some/none have).
     The row's hover caption says which of the two a click does, and nothing else can happen.
   - **The plain items' look is the fallback**: an applied color's circle composites a white check INTO it rather than
     leaning on a gutter checkmark (`tag_icons.rs`, 36 px shown at 18 pt, in the row's light-mode colors with its
@@ -393,7 +407,7 @@ row is decided here or in the frontend.
   off it. The view-mode and sort lanes need no flip: they write every check from the stored state.
   `via` (`BarPickVia`) says how the page reached the row: `click` (a pointer click, on the bar or its main-menu button)
   sends a plain command down the `BarClick` road, which the main window's text-field gate lets through; `key` (the
-  open menu's own keys, or a chord a window without a bar fires) sends it down `Relay`, as a native accelerator, which
+  open menu's own keys, or a chord a window without a bar fires) sends it down `MenuBar`, as a native accelerator, which
   the gate refuses for a file-moving row while a text field has focus. Regression anchor (review of #1281): a stray
   Alt, then `f`, then `l` in a text field opened File > Delete while the menu's keys still counted as a click.
   `origin` (`BarPickOrigin`) is where focus was when the bar or menu took the keyboard: `textField` when it left focus
@@ -426,7 +440,7 @@ platform, and calls `open_context_menu_in_page` (`apps/desktop/src-tauri/src/com
 each `show_*` wrapper forks in `popContextMenu`, and the window draws and picks (`apps/desktop/src/lib/context-menu/DETAILS.md`).
 
 - **One request, eight menus**: `InPageContextMenuRequest` is tagged by `menu` (`file`, `breadcrumb`, `parentRow`, `tab`,
-  `dateSort`, `functionKeyBar`, `viewer`, `queueRow`), each variant carrying its `show_*` command's own
+  `headerSort`, `functionKeyBar`, `viewer`, `queueRow`), each variant carrying its `show_*` command's own
   arguments. The in-page path stashes the same `MenuState` facts through the same helpers the native path uses
   (`stash_file_context`, `breadcrumb_rows`, `parent_row_rows` in `commands/menu.rs`), BEFORE the
   rows go out, so a pick finds them exactly as a native pick does. The file menu's "same kind" label is the caller's

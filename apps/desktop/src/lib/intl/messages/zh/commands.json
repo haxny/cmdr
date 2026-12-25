@@ -168,6 +168,10 @@
   "@commands.searchOpen.label": {
     "sourceHash": "179fed8"
   },
+  "commands.searchQuickFind.label": "在此文件夹及子文件夹中搜索",
+  "@commands.searchQuickFind.label": {
+    "sourceHash": "b8028f4"
+  },
   "commands.navGoToPath.label": "前往文件夹…",
   "@commands.navGoToPath.label": {
     "sourceHash": "33de610"
@@ -207,6 +211,46 @@
   "commands.viewShowHidden.label": "切换隐藏文件",
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
+  },
+  "commands.viewToggleAutoColumnWidths.label": "切换自动列宽",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "560988a"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "让完整视图的列宽适应文件，或保留你拖动设置的列宽。",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
+  "commands.viewToggleColumnTags.label": "切换标签列",
+  "@commands.viewToggleColumnTags.label": {
+    "sourceHash": "6fd3549"
+  },
+  "commands.viewToggleColumnTags.description": "在单独的一列中列出每个项目的标签。",
+  "@commands.viewToggleColumnTags.description": {
+    "sourceHash": "e3d24df"
+  },
+  "commands.viewToggleColumnSize.label": "切换大小列",
+  "@commands.viewToggleColumnSize.label": {
+    "sourceHash": "cb2e863"
+  },
+  "commands.viewToggleColumnSize.description": "显示每个文件的大小和每个文件夹的总大小。",
+  "@commands.viewToggleColumnSize.description": {
+    "sourceHash": "566e77e"
+  },
+  "commands.viewToggleColumnDate.label": "切换日期列",
+  "@commands.viewToggleColumnDate.label": {
+    "sourceHash": "736a4b8"
+  },
+  "commands.viewToggleColumnDate.description": "显示修改日期；按创建日期或添加日期排序时，显示相应的日期。",
+  "@commands.viewToggleColumnDate.description": {
+    "sourceHash": "30a0201"
+  },
+  "commands.viewToggleColumnAttributes.label": "切换属性列",
+  "@commands.viewToggleColumnAttributes.label": {
+    "sourceHash": "150235b"
+  },
+  "commands.viewToggleColumnAttributes.description": "显示每个项目的权限和标志，比如“已锁定”或“隐藏”。",
+  "@commands.viewToggleColumnAttributes.description": {
+    "sourceHash": "631d579"
   },
   "commands.viewCalculateFolderSizes.label": "计算文件夹大小",
   "@commands.viewCalculateFolderSizes.label": {
@@ -299,6 +343,14 @@
   "commands.sortByAdded.label": "按添加日期排序",
   "@commands.sortByAdded.label": {
     "sourceHash": "d89aba6"
+  },
+  "commands.sortByTags.label": "按标签排序",
+  "@commands.sortByTags.label": {
+    "sourceHash": "3bfa3b5"
+  },
+  "commands.sortByAttributes.label": "按属性排序",
+  "@commands.sortByAttributes.label": {
+    "sourceHash": "a2bd3b9"
   },
   "commands.sortAscending.label": "升序排序",
   "@commands.sortAscending.label": {
@@ -568,6 +620,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "按标签筛选…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "选择 Finder 标签，只显示带有其中任意一个的文件",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "批量重命名",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"
@@ -591,74 +651,6 @@
   "commands.tagsSwitchPane.label": "Switch between the album and the tracks",
   "@commands.tagsSwitchPane.label": {
     "sourceHash": "848a730"
-  },
-  "commands.tagsEdit.label": "Edit the value under the cursor",
-  "@commands.tagsEdit.label": {
-    "sourceHash": "6feffdf"
-  },
-  "commands.tagsEditNumber.label": "Edit the track number under the cursor",
-  "@commands.tagsEditNumber.label": {
-    "sourceHash": "8e22423"
-  },
-  "commands.tagsPlay.label": "Play or stop the track under the cursor",
-  "@commands.tagsPlay.label": {
-    "sourceHash": "b8e65e9"
-  },
-  "commands.tagsOpenInPlayer.label": "Open the tracks in foobar2000",
-  "@commands.tagsOpenInPlayer.label": {
-    "sourceHash": "a9b3c34"
-  },
-  "commands.tagsReplace.label": "Find and replace in the tags",
-  "@commands.tagsReplace.label": {
-    "sourceHash": "b0469b0"
-  },
-  "commands.tagsCase.label": "Change the case of a tag",
-  "@commands.tagsCase.label": {
-    "sourceHash": "140feab"
-  },
-  "commands.tagsFormat.label": "Format a tag field",
-  "@commands.tagsFormat.label": {
-    "sourceHash": "914b0ec"
-  },
-  "commands.tagsCleanUp.label": "Clean up the tags",
-  "@commands.tagsCleanUp.label": {
-    "sourceHash": "b02383d"
-  },
-  "commands.tagsFromName.label": "Read the tags from the file names",
-  "@commands.tagsFromName.label": {
-    "sourceHash": "382ca92"
-  },
-  "commands.tagsNumber.label": "Number the tracks",
-  "@commands.tagsNumber.label": {
-    "sourceHash": "bc524cc"
-  },
-  "commands.tagsClearField.label": "Clear a tag field",
-  "@commands.tagsClearField.label": {
-    "sourceHash": "da03dba"
-  },
-  "commands.tagsRemoveExtras.label": "Remove extra tags",
-  "@commands.tagsRemoveExtras.label": {
-    "sourceHash": "122f0a2"
-  },
-  "commands.tagsWrite.label": "Write the tags into the files",
-  "@commands.tagsWrite.label": {
-    "sourceHash": "534bc20"
-  },
-  "commands.tagsReview.label": "Review the changes, then write",
-  "@commands.tagsReview.label": {
-    "sourceHash": "7de2e09"
-  },
-  "commands.tagsUndo.label": "Undo the last tag write",
-  "@commands.tagsUndo.label": {
-    "sourceHash": "b26cf96"
-  },
-  "commands.tagsRedo.label": "Redo the last undone tag edit",
-  "@commands.tagsRedo.label": {
-    "sourceHash": "1b672b3"
-  },
-  "commands.tagsFilter.label": "Filter the tracks",
-  "@commands.tagsFilter.label": {
-    "sourceHash": "29f1004"
   },
   "commands.fileChangeAttributes.label": "更改属性…",
   "@commands.fileChangeAttributes.label": {
@@ -1296,6 +1288,82 @@
   "@commands.tagsToggleRed.description": {
     "sourceHash": "c6e0bee"
   },
+  "commands.tagsEdit.label": "标签…",
+  "@commands.tagsEdit.label": {
+    "sourceHash": "449cf54"
+  },
+  "commands.tagsEditValue.label": "Edit the value under the cursor",
+  "@commands.tagsEditValue.label": {
+    "sourceHash": "6feffdf"
+  },
+  "commands.tagsEditNumber.label": "Edit the track number under the cursor",
+  "@commands.tagsEditNumber.label": {
+    "sourceHash": "8e22423"
+  },
+  "commands.tagsPlay.label": "Play or stop the track under the cursor",
+  "@commands.tagsPlay.label": {
+    "sourceHash": "b8e65e9"
+  },
+  "commands.tagsOpenInPlayer.label": "Open the tracks in foobar2000",
+  "@commands.tagsOpenInPlayer.label": {
+    "sourceHash": "a9b3c34"
+  },
+  "commands.tagsReplace.label": "Find and replace in the tags",
+  "@commands.tagsReplace.label": {
+    "sourceHash": "b0469b0"
+  },
+  "commands.tagsCase.label": "Change the case of a tag",
+  "@commands.tagsCase.label": {
+    "sourceHash": "140feab"
+  },
+  "commands.tagsFormat.label": "Format a tag field",
+  "@commands.tagsFormat.label": {
+    "sourceHash": "914b0ec"
+  },
+  "commands.tagsCleanUp.label": "Clean up the tags",
+  "@commands.tagsCleanUp.label": {
+    "sourceHash": "b02383d"
+  },
+  "commands.tagsFromName.label": "Read the tags from the file names",
+  "@commands.tagsFromName.label": {
+    "sourceHash": "382ca92"
+  },
+  "commands.tagsNumber.label": "Number the tracks",
+  "@commands.tagsNumber.label": {
+    "sourceHash": "bc524cc"
+  },
+  "commands.tagsClearField.label": "Clear a tag field",
+  "@commands.tagsClearField.label": {
+    "sourceHash": "da03dba"
+  },
+  "commands.tagsRemoveExtras.label": "Remove extra tags",
+  "@commands.tagsRemoveExtras.label": {
+    "sourceHash": "122f0a2"
+  },
+  "commands.tagsWrite.label": "Write the tags into the files",
+  "@commands.tagsWrite.label": {
+    "sourceHash": "534bc20"
+  },
+  "commands.tagsReview.label": "Review the changes, then write",
+  "@commands.tagsReview.label": {
+    "sourceHash": "7de2e09"
+  },
+  "commands.tagsUndo.label": "Undo the last tag write",
+  "@commands.tagsUndo.label": {
+    "sourceHash": "b26cf96"
+  },
+  "commands.tagsRedo.label": "Redo the last undone tag edit",
+  "@commands.tagsRedo.label": {
+    "sourceHash": "1b672b3"
+  },
+  "commands.tagsFilter.label": "Filter the tracks",
+  "@commands.tagsFilter.label": {
+    "sourceHash": "29f1004"
+  },
+  "commands.tagsEdit.description": "在所选文件上添加、移除或重命名 Finder 标签",
+  "@commands.tagsEdit.description": {
+    "sourceHash": "b09b954"
+  },
   "commands.tagsToggleOrange.label": "切换橙色标签",
   "@commands.tagsToggleOrange.label": {
     "sourceHash": "d0c0702"
@@ -1619,6 +1687,14 @@
   "commands.suggestedOpsShow.description": "显示 AI 建议的文件操作，由你决定执行哪些",
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
+  },
+  "commands.activityShow.label": "AI 活动",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "显示 Ask Cmdr 和其他 AI App 读取、建议和更改了什么",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
   },
   "commands.helpViewDebugLog.label": "查看调试日志",
   "@commands.helpViewDebugLog.label": {

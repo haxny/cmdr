@@ -1,4 +1,14 @@
 <script lang="ts">
+    import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
+    import type { ColumnWidthsState } from '../views/full-list-column-widths'
+    import {
+        serializeVisibleColumns,
+        type ColumnOrder,
+        type ToggleableColumn,
+        type VisibleColumns,
+    } from '../views/full-list-column-model'
+    import { autoColumnWidthsOf, headerColumnsOf, visibleColumnsOf } from './full-columns-menu-sync.svelte'
+    import { isSnapshotPath } from '../navigation/real-folder-history'
     import { compareDirectories as runCompareDirectories } from '../selection/compare-directories'
     import { compareByContent as runCompareByContent } from '../selection/compare-by-content'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
@@ -12,6 +22,7 @@
         FilePaneAPI,
         OpenDeleteDialogArgs,
         OpenChangeAttributesDialogArgs,
+        CreateDirectArgs,
         OpenNamingDialogArgs,
         OpenTransferDialogArgs,
         StartRenameOptions,
@@ -22,7 +33,8 @@
     import DialogManager from './dialogs/DialogManager.svelte'
     import { openInEditorOrExplain } from './opening/editor-open'
     import { type ViewMode } from '#lib/app-status-store.js'
-    import type { CommandId, McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
+    import type { NamedResult } from './mcp/result-rows'
+    import type { CommandId, McpRowNumber, McpSelectMode, McpSelectRows, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
     import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
     import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
     import {
@@ -32,9 +44,11 @@
         onVolumeContextAction,
         onVolumeUnmounted,
     } from '#lib/tauri-commands/index.js'
-    import type { SortColumn, WriteOperationError, FriendlyError, FileEntry } from '../types'
+    import type { SortColumn, WriteOperationError, FileEntry } from '../types'
     import { ensureFontMetricsLoaded } from '#lib/font-metrics/index.js'
     import { determineNavigationPath } from '../navigation/path-navigation'
+    import { landingOfVolume } from '../navigation/volume-landing'
+    import { openingPathOf } from './navigate/opening-path'
     import { createVolumeRootFollow } from './navigate/volume-root-follow'
     import { listedOsVolumeHolding } from './volume/volume-holding'
     import { createMountScope } from '#lib/utils/mount-scope.js'
@@ -42,7 +56,7 @@
     import { canGoBack, getCurrentEntry } from '../navigation/navigation-history'
     import { recordCursor, type CursorReading } from '../navigation/history-cursor'
     import TabBar from '../tabs/TabBar.svelte'
-    import TabDragOverlay from '../tabs/TabDragOverlay.svelte'
+    import ReorderDragOverlay from '../reorder-drag/ReorderDragOverlay.svelte'
     import { createTabDragController } from '../tabs/tab-drag-controller.svelte'
     import { openLocationInNewTab, type FolderTabRequest } from '../tabs/open-folder-in-tab'
     import {
@@ -82,7 +96,8 @@
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
     import { smbReconnectManager } from '../network/smb-reconnect-manager.svelte'
     import type { TransferOperationType } from '../types'
-    import type { Initiator, ProgressAtStop } from '#lib/tauri-commands/index.js'
+    import type { DialogOperation } from '#lib/file-operations/write-operation-types.js'
+    import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
     import { createDialogState } from './dialogs/dialog-state.svelte'
     import type {
         AdoptedOperationData,
@@ -102,7 +117,7 @@
     import type { RenameAsMoveRequest } from '../rename/rename-flow.svelte'
     import { createClipboardOperations } from './file-operations/clipboard-operations'
     import { createFileOperationCommands } from './file-operations/file-operation-commands'
-    import { createPendingPressKeys } from './file-operations/pending-press-keys'
+    import { createPendingPressKeys, type PendingPressKeys } from './file-operations/pending-press-keys'
     import { createPaneCommands, type MultiRenameSelection, type TagsTarget } from './pane-commands'
     import type { SelectedPathsRead } from '../selection/selected-paths-read'
     import type { SelectionAttachmentsRead } from '../selection/selection-attachments-read'
@@ -115,7 +130,7 @@
     import { createEdgeFlowHandlers } from './navigate/edge-flow-handlers'
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
-    import type { AttributeChangeRequest, NfsMountSource } from '#lib/ipc/bindings.js'
+    import type { AttributeChangeRequest, ListingError, NfsMountSource } from '#lib/ipc/bindings.js'
     import { connectThroughServers } from '../network/nfs-mount-refusal'
     import { createKeyDispatch } from './input/key-dispatch'
     import {
@@ -157,6 +172,11 @@
     import { resyncTrashUndoMenu } from '#lib/file-operations/delete/trash-undo.js'
     import { resyncMenuAccelerators } from '#lib/shortcuts/index.js'
     import DragOverlay from '../drag/DragOverlay.svelte'
+    import TagEditorHost from '../tags/TagEditorHost.svelte'
+    import { openTagEditor } from '../tags/tag-editor-opener'
+    import TagFilterHost from '../tags/TagFilterHost.svelte'
+    import { toggleTagFilter } from '../tags/tag-filter-opener'
+    import type { TagRenameRequest } from '#lib/ipc/bindings.js'
     import { addToastForPane } from '#lib/ui/toast/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { revealSearchResultInPane } from '../navigation/navigate-and-select'
@@ -301,9 +321,9 @@
         focusActivePane,
     }
 
-    const clipboardOps = createClipboardOperations(paneAccess, dialogs)
-    // F5/F6 holds the Enter or Escape typed while it waits; the key dispatch below feeds it.
+    // A file command holds what's pressed while it waits; the key dispatch below feeds it.
     const pendingPressKeys = createPendingPressKeys()
+    const clipboardOps = createClipboardOperations(paneAccess, dialogs, pendingPressKeys)
     const fileOps = createFileOperationCommands(paneAccess, dialogs, pendingPressKeys)
     const paneCommands = createPaneCommands(paneAccess, dialogs)
     const sortOps = createSortOperations({
@@ -312,6 +332,7 @@
         setPaneSort,
         getShowHiddenFiles: () => showHiddenFiles,
         getFocusedPane: () => focusedPane,
+        getHeaderColumns: (pane: 'left' | 'right') => headerColumnsOf(getActiveTab(getTabMgr(pane))),
     })
     const swapper = createSwapPanes({
         getPaneRef,
@@ -409,7 +430,7 @@
             const held = listedOsVolumeHolding(path, volumes)
             return held && { volumeId: held.volume.id, path: held.path }
         },
-        getVolumeLandingById: (volumeId) => volumes.find((v) => v.id === volumeId)?.landingPath,
+        getVolumeLanding: (volumeId) => landingOfVolume(volumeId, volumes),
         getVolumeConnectionStateById: (volumeId) => volumes.find((v) => v.id === volumeId)?.connectionState,
         determineNavigationPath: (args) => determineNavigationPath(args),
         persist: (event) => {
@@ -443,6 +464,10 @@
         getPaneViewMode,
         getPaneSortBy: (pane) => getPaneSort(pane).sortBy,
         getPaneSortOrder: (pane) => getPaneSort(pane).sortOrder,
+        getPaneColumnsKey: (pane) => {
+            const tab = getActiveTab(getTabMgr(pane))
+            return JSON.stringify([tab.columnWidths, serializeVisibleColumns(tab.visibleColumns), tab.columnOrder])
+        },
         saveTabsForPaneSide,
     })
 
@@ -473,6 +498,7 @@
     const dragDrop = createDragDropController({
         access: paneAccess,
         dialogs,
+        pendingPressKeys,
         getPaneWrapperEls: () => paneWrapperEls,
     })
 
@@ -518,7 +544,8 @@
     async function restoreCursorByFilename(pane: 'left' | 'right', filename: string) {
         const paneRef = getPaneRef(pane)
         if (!paneRef) return
-        await paneCommands.moveCursorByNameInFileListing(paneRef, filename)
+        // Nobody asked for this move, so a folder that never holds still keeps its cursor quietly.
+        await paneCommands.restoreCursorByName(paneRef, filename).catch(() => {})
     }
 
     // Re-sort both panes when directorySortMode setting changes
@@ -557,14 +584,19 @@
      * shift, history push via `pushHistoryEntry`) apply uniformly.
      * `pushHistoryEntry` increments the snapshot's refcount via the snapshot-store integration.
      */
-    export function openSearchSnapshotInPane(snapshotId: string, pane?: 'left' | 'right'): void {
+    export function openSearchSnapshotInPane(
+        snapshotId: string,
+        pane?: 'left' | 'right',
+        options: { inPlace: boolean } = { inPlace: false },
+    ): void {
         const target = pane ?? focusedPane
         // Results land in a tab of their own, so the folder the user searched stays one
         // tab away and ⌘W is the way out. The clone trick puts the copy to the LEFT and
         // keeps this tab active, which is the one we then route to the snapshot; a pinned
         // tab keeps its pin on that copy. At the tab cap it answers false and the
-        // snapshot opens in place, which is still the result the user asked for.
-        tabOpsNewTab(target, getTabMgr, (h) => $state.snapshot(h))
+        // snapshot opens in place, which is still the result the user asked for. Quick find
+        // asks for in place outright: its results replace the folder, and ⌘↑ walks back.
+        if (!options.inPlace) tabOpsNewTab(target, getTabMgr, (h) => $state.snapshot(h))
         navigateIntent({ pane: target, to: { snapshot: snapshotId }, source: 'user' })
     }
 
@@ -780,13 +812,13 @@
     }
 
     /** Creates a folder directly on the target pane's live path (the MCP `mkdir` tool). `pane` defaults to focused. */
-    export async function createFolderDirect(name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) {
-        await fileOps.createFolderDirect(name, pane, initiator)
+    export async function createFolderDirect(args: CreateDirectArgs) {
+        await fileOps.createFolderDirect(args)
     }
 
     /** Creates an empty file directly on the target pane's live path (the MCP `mkfile` tool). `pane` defaults to focused. */
-    export async function createFileDirect(name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) {
-        await fileOps.createFileDirect(name, pane, initiator)
+    export async function createFileDirect(args: CreateDirectArgs) {
+        await fileOps.createFileDirect(args)
     }
 
     /** Closes any confirmation dialog (new folder, new file, or transfer) if open (for MCP). */
@@ -830,7 +862,7 @@
     }
 
     /** Opens the transfer dialog with the current selection info. */
-    export async function openTransferDialog(operationType: TransferOperationType, args: OpenTransferDialogArgs) {
+    export async function openTransferDialog(operationType: DialogOperation, args: OpenTransferDialogArgs) {
         await fileOps.openTransferDialog(operationType, args)
     }
 
@@ -877,6 +909,16 @@
     /** Opens the Change attributes dialog for a pane's selection or cursor item. */
     export async function openChangeAttributesDialog(args: OpenChangeAttributesDialogArgs) {
         await fileOps.openChangeAttributesDialog(args)
+    }
+
+    /** Opens the tag editor (⌃T) on the focused pane's selection or cursor item. */
+    export async function openTagEditorPopover(): Promise<void> {
+        await openTagEditor(paneAccess, dialogs, pendingPressKeys)
+    }
+
+    /** Opens "Filter by tag…" on the focused pane, or closes it there. */
+    export function openTagFilterPopover(): void {
+        toggleTagFilter(paneAccess, dialogs, getFocusedPane())
     }
 
     // Focus the pane once, after initialization, so keyboard events work. Untracked: a `.focus()`
@@ -999,6 +1041,55 @@
      * Focus-preserving — the target pane changes even when the other pane is
      * focused (an inactive-pane menu click).
      */
+    /**
+     * Makes `next` the active tab's column widths on `pane`; the persistence subscriber saves the
+     * pane's tabs. The FullList's border drags, double-clicks, and the toggle land here.
+     */
+    function setPaneColumnWidths(pane: 'left' | 'right', next: ColumnWidthsState) {
+        getActiveTab(getTabMgr(pane)).columnWidths = next
+    }
+
+    /**
+     * Flips "Automatic column widths" for a pane's active tab (the focused pane by default):
+     * auto turns manual from the widths on screen, manual returns to auto. Full view only; the
+     * command palette and the View menu reach it. A no-op where the widths aren't the user's
+     * (`autoColumnWidthsOf`: Brief view, a search-results pane).
+     */
+    export function toggleAutoColumnWidths(pane?: 'left' | 'right') {
+        const targetPane = pane ?? focusedPane
+        const isAuto = autoColumnWidthsOf(getActiveTab(getTabMgr(targetPane)))
+        if (isAuto === null) return
+        paneRefs[targetPane]?.setAutoColumnWidths(!isAuto)
+    }
+
+    /**
+     * Makes `next` the active tab's visible columns on `pane`; the persistence subscriber saves
+     * the pane's tabs. Every column toggle (menu, header popup, palette) lands here via FullList.
+     */
+    function setPaneVisibleColumns(pane: 'left' | 'right', next: VisibleColumns) {
+        getActiveTab(getTabMgr(pane)).visibleColumns = next
+    }
+
+    /**
+     * Makes `next` the active tab's column order on `pane`; the persistence subscriber saves the
+     * pane's tabs. A header drag and the header's move keys land here via FullList.
+     */
+    function setPaneColumnOrder(pane: 'left' | 'right', next: ColumnOrder) {
+        getActiveTab(getTabMgr(pane)).columnOrder = next
+    }
+
+    /**
+     * Shows or hides `column` in a pane's active tab (the focused pane by default). Full view
+     * only; a no-op where the columns aren't the user's (`visibleColumnsOf`: Brief view, a
+     * search-results pane).
+     */
+    export function toggleColumn(column: ToggleableColumn, pane?: 'left' | 'right') {
+        const targetPane = pane ?? focusedPane
+        const visible = visibleColumnsOf(getActiveTab(getTabMgr(targetPane)))
+        if (visible === null) return
+        paneRefs[targetPane]?.setColumnVisible(column, !visible.has(column))
+    }
+
     export function setViewModeFromMenu(pane: 'left' | 'right', mode: ViewMode) {
         setPaneViewMode(pane, mode)
         // viewMode persistence fires from the subscriber's per-pane effect.
@@ -1123,6 +1214,11 @@
         return paneCommands.getFocusedPane()
     }
 
+    /** What was typed in the focused pane, filter pattern or jump buffer (what quick find carries). */
+    export function takeTypedPattern(): string {
+        return paneCommands.takeTypedPattern()
+    }
+
     /** Shift keyboard focus to a pane (store-level; no DOM re-anchor, matching `restoreFocus`). */
     export function setFocusedPane(pane: 'left' | 'right'): void {
         explorerState.setFocusedPane(pane)
@@ -1141,7 +1237,8 @@
 
     /** Whether the pane's listing is mid-load. `false` for a pane that isn't mounted. */
     export function isPaneLoading(pane: 'left' | 'right'): boolean {
-        return getPaneRef(pane)?.isLoading() ?? false
+        const paneRef = getPaneRef(pane)
+        return paneRef !== undefined && (paneRef.isLoading() || paneRef.isOpeningPlace())
     }
 
     /** Whether the pane's folder stopped answering mid-read. `false` for a pane that isn't mounted. */
@@ -1160,6 +1257,12 @@
 
     export function applyIndicesToFocusedPane(idxs: number[], mode: 'add' | 'remove') {
         paneCommands.applyIndicesToFocusedPane(idxs, mode)
+    }
+
+    // noinspection JSUnusedGlobalSymbols -- consumed by +page.svelte for the Multi-Rename Tool
+    /** Runs a command that waits before its dialog, holding what's pressed meanwhile (`pending-press-keys.ts`). */
+    export function runWaitingPress(...args: Parameters<PendingPressKeys['run']>): Promise<boolean> {
+        return pendingPressKeys.run(...args)
     }
 
     // noinspection JSUnusedGlobalSymbols -- consumed by +page.svelte for the Multi-Rename Tool
@@ -1188,25 +1291,21 @@
         return paneCommands.getFocusedPaneEntries()
     }
 
-    /** Move cursor to a specific index or filename. Used by MCP move_cursor tool.
+    /** Move cursor to a specific row or filename. Used by MCP move_cursor tool.
      *  Body in `move-cursor.ts`: throws when the target doesn't exist (filename
      *  not in the listing, index out of range, pane unavailable). The
      *  `cursor.moveTo` dispatch awaits this, so the exception reaches the MCP
      *  adapter's try/catch and the tool reports the real failure instead of a
      *  false-positive "OK: Moved cursor". */
-    export async function moveCursor(pane: 'left' | 'right', to: number | string, by: PaneMoveBy) {
+    export async function moveCursor(pane: 'left' | 'right', to: McpRowNumber | string, by: PaneMoveBy) {
         await moveCursorToTarget(pane, to, by, {
             getPaneRef,
             setFocusedPane: (p) => {
                 explorerState.setFocusedPane(p)
             },
-            moveCursorByName: (paneRef, name) => paneCommands.moveCursorByName(paneRef, name),
+            moveCursorByName: paneCommands.moveCursorByName,
             settleFocus,
         })
-    }
-
-    export function scrollTo(pane: 'left' | 'right', index: number) {
-        paneCommands.scrollTo(pane, index)
     }
 
     /**
@@ -1242,9 +1341,9 @@
         await paneCommands.refreshPane()
     }
 
-    /** Debug only: inject a FriendlyError into the specified pane. */
-    export function injectError(pane: 'left' | 'right', friendly: FriendlyError) {
-        paneCommands.injectError(pane, friendly)
+    /** Debug only: inject a typed listing error into the specified pane. */
+    export function injectError(pane: 'left' | 'right', error: ListingError) {
+        paneCommands.injectError(pane, error)
     }
 
     /** Debug only: reset a pane's error state by re-navigating to its current path. */
@@ -1355,16 +1454,18 @@
 
     export async function handleMcpSelect(
         pane: 'left' | 'right',
-        start: number,
-        count: number | 'all',
+        rows: McpSelectRows,
         mode: McpSelectMode,
     ): Promise<void> {
-        // Focus follows the selection (same as `moveCursor`). The backend already
-        // set ITS focused-pane store; without the FE following, a subsequent
+        // Focus follows the selection (same as `moveCursor`). The backend sets
+        // ITS focused-pane store too; without the FE following, a subsequent
         // focused-pane operation (copy/delete) acts on the previously-focused
         // pane while the backend pre-check validates against the selected one.
-        explorerState.setFocusedPane(pane)
-        await paneCommands.handleMcpSelect(pane, start, count, mode)
+        await paneCommands.handleMcpSelect(pane, rows, mode, () => { explorerState.setFocusedPane(pane) })
+    }
+
+    export function findResultPaths(pane: 'left' | 'right', names: string[]): NamedResult[] | null {
+        return paneCommands.findResultPaths(pane, names)
     }
 
     export async function handleMcpSelectNames(
@@ -1381,8 +1482,8 @@
     // the selection — the freshness `handleMcpSelect` / `moveCursor` get as a side
     // effect, exposed on its own so name-resolving tools (`tag`) can resolve
     // against the live listing right after a bare `nav`.
-    export async function syncPaneStateToMcp(pane: 'left' | 'right'): Promise<void> {
-        await getPaneRef(pane)?.syncStateToMcpNow()
+    export async function syncPaneStateToMcp(pane: 'left' | 'right'): Promise<boolean> {
+        return (await getPaneRef(pane)?.syncStateToMcpNow()) ?? true
     }
 
     // --- Tab bar handler functions (logic in tab-operations.ts) ---
@@ -1540,6 +1641,24 @@
                     isFocused={focusedPane === paneId}
                     {showHiddenFiles}
                     viewMode={getPaneViewMode(paneId)}
+                    columnWidths={getActiveTab(tabMgr).columnWidths}
+                    onColumnWidthsChange={isSnapshotPath(getActiveTab(tabMgr).path)
+                        ? undefined
+                        : (next: ColumnWidthsState) => {
+                              setPaneColumnWidths(paneId, next)
+                          }}
+                    visibleColumns={getActiveTab(tabMgr).visibleColumns}
+                    onVisibleColumnsChange={isSnapshotPath(getActiveTab(tabMgr).path)
+                        ? undefined
+                        : (next: VisibleColumns) => {
+                              setPaneVisibleColumns(paneId, next)
+                          }}
+                    columnOrder={getActiveTab(tabMgr).columnOrder}
+                    onColumnOrderChange={isSnapshotPath(getActiveTab(tabMgr).path)
+                        ? undefined
+                        : (next: ColumnOrder) => {
+                              setPaneColumnOrder(paneId, next)
+                          }}
                     sortBy={getPaneSort(paneId).sortBy}
                     sortOrder={getPaneSort(paneId).sortOrder}
                     directorySortMode={getDirectorySortMode()}
@@ -1578,11 +1697,15 @@
                     onRequestFocus={() => {
                         handleFocus(paneId)
                     }}
+                    onToggleTagFilter={() => {
+                        handleFocus(paneId)
+                        toggleTagFilter(paneAccess, dialogs, paneId)
+                    }}
                     onSwitchVolumeChooserPane={() => {
                         switchVolumeChooserPane(paneId)
                     }}
                     onSortChange={(column: SortColumn) => sortOps.handleSortChange(paneId, column)}
-                    onSortMenu={(anchor: MenuAnchor | null) => sortOps.openDateSortMenu(paneId, anchor)}
+                    onSortMenu={(anchor: MenuAnchor | null) => sortOps.openHeaderSortMenu(paneId, anchor)}
                     onCancelLoading={(cancelled: CancelLoadingPayload) => {
                         edgeFlow.handleCancelLoading(paneId, cancelled)
                     }}
@@ -1596,6 +1719,7 @@
                     onConnectThroughServers={(server: NfsMountSource | null) => {
                         connectThroughServersIn(paneId, server)
                     }}
+                    openingPath={() => openingPathOf(navigateDeps, paneId)}
                     canGoBack={canGoBack(getActiveTab(tabMgr).history)}
                     onGoBack={() => {
                         navigateIntent({ pane: paneId, to: { history: 'back' }, source: 'user' })
@@ -1634,7 +1758,7 @@
 </div>
 
 <DragOverlay />
-<TabDragOverlay view={tabDrag.view} />
+<ReorderDragOverlay view={tabDrag.view} />
 
 <DialogManager
     onDismissAll={() => {
@@ -1699,6 +1823,9 @@
     }}
     onTransferErrorCopyAnyway={() => { dialogs.handleTransferErrorCopyAnyway(); }}
     onTransferErrorAskFinder={() => { dialogs.handleTransferErrorAskFinder(); }}
+    onTransferErrorGoOnAnyway={() => { dialogs.handleTransferErrorGoOnAnyway(); }}
+    onTransferErrorConnectDirectly={() => { dialogs.handleTransferErrorConnectDirectly(); }}
+    onDeleteConnectDirectly={(error: HiddenLinksDoubt) => { dialogs.handleDeleteConnectDirectly(error); }}
     onUnlockSubmit={(answer: { password: string; remember: boolean }) => {
         dialogs.handleUnlockSubmit(answer)
     }}
@@ -1735,6 +1862,32 @@
     }}
     onAttributesCancel={() => {
         dialogs.handleAttributesCancel()
+    }}
+/>
+
+<TagEditorHost
+    editor={dialogs.tagEditorProps}
+    rename={dialogs.tagRenameProps}
+    onEditorClose={() => {
+        dialogs.handleTagEditorClose()
+    }}
+    onRename={(tag: { name: string; color: number }) => {
+        dialogs.showTagRename(tag)
+    }}
+    onRenameConfirm={(request: TagRenameRequest, itemCount: number) => {
+        dialogs.handleTagRenameConfirm(request, itemCount)
+    }}
+    onRenameCancel={() => {
+        dialogs.handleTagRenameCancel()
+    }}
+/>
+
+<TagFilterHost
+    opening={dialogs.tagFilterProps}
+    onClose={dialogs.handleTagFilterClose}
+    onEditTags={() => {
+        dialogs.handleTagFilterClose()
+        void openTagEditorPopover()
     }}
 />
 

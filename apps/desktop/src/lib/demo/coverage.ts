@@ -49,9 +49,14 @@ const OS_SHELL =
   'asks the OS shell (Finder, Explorer, Quick Look, the Dock, System Settings), which a page has no door to'
 const SFX_PROBE =
   "reads a real `.exe`'s first megabyte for a self-extracting archive: the demo's `.exe` rows hold no bytes to probe, and Enter on one launches (or toasts) as it always did"
+const LINK_TARGET =
+  "follows a link on the local disk (Enter on a link the listing left unfollowed): the demo's in-memory volume has no links to follow"
+const ADDED_ARCHIVE_WRITABILITY =
+  'asks how writes go into an archive whose extension the person added in Settings: the demo keeps the built-in lists (`setArchiveExtensions` is silent), so no name is ever an added one'
 const OS_CLIPBOARD = "the OS file clipboard: a page can't put files on it or read them back"
 const CLIPBOARD_READ =
   "a page reads the clipboard only behind the browser's permission prompt, which opening Go to path mustn't raise, so it opens without the prefill"
+const FINDER_TAGS = 'the demo volume stores no Finder tags, so the tag editor never opens there'
 const NETWORK = 'the demo has no network hosts, servers, or saved places: its one volume is in memory'
 const DEVICES = 'the demo has no USB phones or cameras'
 const ARCHIVES = "the demo doesn't browse or pack archives (`DETAILS.md` § Archives)"
@@ -63,6 +68,7 @@ const LIFECYCLE = "a page can't quit, relaunch, or wipe its tab"
 const THEME_FILES = 'no themes folder: theme files live in the app data dir, which a page has none of'
 const DEV = 'developer and diagnostics tooling (MCP, logs, debug fixtures) the demo has no backend for'
 const SUBSYSTEM_SETTING = "a setting pushed to a backend subsystem the demo doesn't run"
+const CONFLICT_COMPARE = "the demo's in-memory volumes aren't local disks, so no clash is ever compared by itself"
 const COMPARE_WINDOW = 'The compare window is a desktop window of its own, which the demo does not open'
 const SYNC =
   "Synchronize folders' sessions and runs live in the app's backend (`src-tauri/src/sync/`), which the demo doesn't host"
@@ -110,10 +116,13 @@ export const notInDemo = {
   listTextEditors: OS_SHELL,
   // Cmdr's own open rules: they name apps on the visitor's Mac, which a page can't see or launch.
   openPathIgnoringRules: OS_SHELL,
+  openSelection: OS_SHELL,
   openRulesList: OS_SHELL,
   // Enter on an `.exe` probes it for a self-extracting RAR (`pane/opening/entry-activation.ts`).
   probeSfxArchive: SFX_PROBE,
   cancelSfxProbe: SFX_PROBE,
+  linkTargetIsDir: LINK_TARGET,
+  archiveWritability: ADDED_ARCHIVE_WRITABILITY,
   openRulesSave: OS_SHELL,
   openRulesRemove: OS_SHELL,
   openRulesAppsForExtensions: OS_SHELL,
@@ -122,6 +131,7 @@ export const notInDemo = {
   sendToList: OS_SHELL,
   sendToRemove: OS_SHELL,
   addCmdrToDock: OS_SHELL,
+  setOpenAtLogin: OS_SHELL,
   setStandardFunctionKeys: OS_SHELL,
   openPrivacySettings: OS_SHELL,
   openAppearanceSettings: OS_SHELL,
@@ -149,6 +159,7 @@ export const notInDemo = {
   getSmbDiagnostics: NETWORK,
   refreshVolumes: NETWORK,
   setDirectSmbConnection: NETWORK,
+  setSmbInAppOnly: NETWORK,
   setSmbConcurrencyCmd: NETWORK,
   setNetworkTimeout: NETWORK,
   setShareCacheDuration: NETWORK,
@@ -174,7 +185,9 @@ export const notInDemo = {
   systemSavedSmbAccount: NETWORK,
   listSharesWithSystemSavedPassword: NETWORK,
   getSmbDirectConnectionEnabled: NETWORK,
+  checkHiddenLinks: NETWORK,
   setSmbDirectConnectionEnabled: NETWORK,
+  allowSmbDirectConnection: NETWORK,
   getSmbShareParent: NETWORK,
   setSmbShareParentRow: NETWORK,
   reconnectVolume: NETWORK,
@@ -194,7 +207,9 @@ export const notInDemo = {
   listTrustedSftpHostKeys: NETWORK,
   saveSftpCredentials: NETWORK,
   getKnownSftpServers: NETWORK,
+  listSshConfigHosts: NETWORK,
   getSftpUnattendedReconnect: NETWORK,
+  signInToSftpVolume: NETWORK,
   approveWebdavCertificate: NETWORK,
   forgetWebdavCertificate: NETWORK,
   listTrustedWebdavCertificates: NETWORK,
@@ -218,6 +233,7 @@ export const notInDemo = {
   cancelServerConnect: NETWORK,
   disconnectPlace: NETWORK,
   setPlacePinned: NETWORK,
+  placeLanding: NETWORK,
   setPlaceAutoReconnect: NETWORK,
   forgetServer: NETWORK,
   hasServerSecret: NETWORK,
@@ -249,6 +265,7 @@ export const notInDemo = {
   notifyArchivePasswordPrompt: ARCHIVES,
   notifyArchivePasswordDismissed: ARCHIVES,
   compressFiles: ARCHIVES,
+  freeArchivePath: ARCHIVES,
   // Git
   subscribeGitState: GIT,
   unsubscribeGitState: GIT,
@@ -313,6 +330,8 @@ export const notInDemo = {
   answerToolAsk: AI,
   translateSearchQuery: AI,
   translateSelectionQuery: AI,
+  // "Continue in Ask Cmdr" on the "Tell me about this" card.
+  aboutHandOff: AI,
   askCmdrSendMessage: AI,
   askCmdrCancel: AI,
   askCmdrKeepGoing: AI,
@@ -330,6 +349,7 @@ export const notInDemo = {
   askCmdrSlotStatus: AI,
   askCmdrMemoryFolder: AI,
   askCmdrForgetMemory: AI,
+  getActivityPage: AI,
   preflightBulkRename: AI,
   applyBulkRename: AI,
   reviseBulkRenameRow: AI,
@@ -376,6 +396,7 @@ export const notInDemo = {
   // Developer tooling
   getMcpRunning: DEV,
   getMcpPort: DEV,
+  getAgentSocketListening: DEV,
   getMcpToken: DEV,
   checkPortAvailable: DEV,
   findAvailablePort: DEV,
@@ -397,6 +418,7 @@ export const notInDemo = {
   pickMenuBarItem: IN_PAGE_MENUS,
   openContextMenuInPage: IN_PAGE_MENUS,
   pickContextMenuItem: IN_PAGE_MENUS,
+  retryConflictCompare: CONFLICT_COMPARE,
   // The compare window (Compare by content, ⇧F3): the demo opens no second window for it yet
   compareOpen: COMPARE_WINDOW,
   compareGetLines: COMPARE_WINDOW,
@@ -431,7 +453,7 @@ export const notInDemo = {
   cancelAttributesSummary: ATTRIBUTES,
   changeAttributes: ATTRIBUTES,
   openTagEditor: TAGS,
-  editTags: TAGS,
+  editAudioTags: TAGS,
   undoTagEdit: TAGS,
   redoTagEdit: TAGS,
   closeTagEditor: TAGS,
@@ -472,6 +494,13 @@ export const notInDemo = {
   completeGoToPath: COMMAND_LINE,
   getCommandLineHistory: COMMAND_LINE,
   addCommandLineHistory: COMMAND_LINE,
+  getTagsOnSelection: FINDER_TAGS,
+  editTags: FINDER_TAGS,
+  getTagSuggestions: FINDER_TAGS,
+  countTagRename: FINDER_TAGS,
+  cancelTagRenameCount: FINDER_TAGS,
+  startTagRename: FINDER_TAGS,
+  getSystemTagColorNames: FINDER_TAGS,
 } satisfies Record<Unanswered, string>
 
 /**
@@ -485,6 +514,7 @@ export const wireNotInDemo: Readonly<Record<string, string>> = {
   cancel_folder_suggestions: AI,
   start_ai_download: AI,
   start_ai_server: AI,
+  set_agents_enabled: DEV,
   set_mcp_enabled: DEV,
   set_mcp_port: DEV,
   prepare_error_report_preview: SERVICES,

@@ -13,7 +13,11 @@ import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 
 const { consentState } = vi.hoisted(() => {
   // An annotation, not an `as`: the lint auto-fix strips an assertion it thinks is unnecessary.
-  const consentState: { accepted: boolean | null; acceptedAt: number | null } = { accepted: false, acceptedAt: null }
+  const consentState: { accepted: boolean | null; acceptedAt: number | null; changed: 'documents' | null } = {
+    accepted: false,
+    acceptedAt: null,
+    changed: null,
+  }
   return { consentState }
 })
 vi.mock('./cloud-consent.svelte', () => ({
@@ -40,12 +44,21 @@ async function mountToggle(): Promise<HTMLElement> {
 beforeEach(() => {
   consentState.accepted = false
   consentState.acceptedAt = null
+  consentState.changed = null
 })
 
 describe('AiCloudConsentToggle a11y', () => {
   it('has no a11y violations while off, with the disclosure open', async () => {
     const target = await mountToggle()
     expect(target.querySelector('details')?.open).toBe(true)
+    await expectNoA11yViolations(target)
+    target.remove()
+  })
+
+  it('has no a11y violations with the "terms changed" notice', async () => {
+    consentState.changed = 'documents'
+    const target = await mountToggle()
+    expect(target.querySelector('[data-test="cloud-consent-changed"]')).not.toBeNull()
     await expectNoA11yViolations(target)
     target.remove()
   })
@@ -77,6 +90,24 @@ describe('what the disclosure promises', () => {
     target.remove()
   })
 
+  /** `list_ssh_hosts` sends names alone, and the line promises exactly that. */
+  it('names the server names in the SSH config, and says the rest stays home', async () => {
+    const target = await mountToggle()
+    const line = getMessage('ai.cloudConsent.askCmdr.item.sshNames')
+    expect(line).toContain('Only the names')
+    expect(target.textContent).toContain(line)
+    target.remove()
+  })
+
+  /** The person's own file rides along on every turn, so it's named beside the agent's notes. */
+  it('names the CMDR.md the person wrote', async () => {
+    const target = await mountToggle()
+    const line = getMessage('ai.cloudConsent.askCmdr.item.cmdrMd')
+    expect(line).toContain('CMDR.md')
+    expect(target.textContent).toContain(line)
+    target.remove()
+  })
+
   /**
    * `inspect_file` reads parts of a file on request (text, PDF pages, archive entries, a
    * photo's EXIF with its location), so the list names it beside names and sizes, and the
@@ -87,6 +118,26 @@ describe('what the disclosure promises', () => {
     expect(target.textContent).toContain(getMessage('ai.cloudConsent.askCmdr.item.contents'))
     expect(target.textContent).toContain(getMessage('ai.cloudConsent.askCmdr.contentsRule'))
     expect(target.textContent).not.toContain('no file contents')
+    target.remove()
+  })
+
+  /**
+   * Both features that look inside a file name spreadsheets and office documents, as what Cmdr
+   * MAY send: `CLOUD_AI_CONSENT_VERSION` 4 covers both, and reading an office document isn't built.
+   */
+  it('names spreadsheets and office documents for both features that look inside a file', async () => {
+    const target = await mountToggle()
+    for (const key of [
+      'ai.cloudConsent.askCmdr.item.contents',
+      'ai.cloudConsent.askCmdr.contentsRule',
+      'ai.cloudConsent.aboutThis.lookInside',
+    ] as const) {
+      const line = getMessage(key)
+      expect(line).toMatch(/sheet names and some rows of a spreadsheet/)
+      expect(line).toMatch(/some of the text in an office document/)
+      expect(line).toMatch(/\bmay\b/)
+      expect(target.textContent).toContain(line)
+    }
     target.remove()
   })
 

@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Знайти в цій папці та підпапках…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Вибрати все",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"
@@ -283,9 +287,37 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.columns": "Стовпці",
+  "@menu.view.columns": {
+    "sourceHash": "53aade7"
+  },
+  "menu.view.column.tags": "Показати стовпець «Теги»",
+  "@menu.view.column.tags": {
+    "sourceHash": "3fc162b"
+  },
+  "menu.view.column.size": "Показати стовпець «Розмір»",
+  "@menu.view.column.size": {
+    "sourceHash": "af591cc"
+  },
+  "menu.view.column.date": "Показати стовпець «Дата»",
+  "@menu.view.column.date": {
+    "sourceHash": "a648f10"
+  },
+  "menu.view.column.attributes": "Показати стовпець «Атрибути»",
+  "@menu.view.column.attributes": {
+    "sourceHash": "ccf9788"
+  },
+  "menu.view.autoColumnWidths": "Автоматична ширина стовпців",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "7529b8e"
+  },
   "menu.view.sortBy": "Сортування",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
+  },
+  "menu.view.filterByTag": "Фільтрувати за тегами…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
   },
   "menu.view.zoom": "Масштаб",
   "@menu.view.zoom": {
@@ -331,6 +363,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "Активність ШІ",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -359,6 +395,14 @@
   "menu.sort.dateAdded": "Дата додавання",
   "@menu.sort.dateAdded": {
     "sourceHash": "3321b9f"
+  },
+  "menu.sort.tags": "Теги",
+  "@menu.sort.tags": {
+    "sourceHash": "1331275"
+  },
+  "menu.sort.attributes": "Атрибути",
+  "@menu.sort.attributes": {
+    "sourceHash": "4b0ed88"
   },
   "menu.sort.ascending": "За зростанням",
   "@menu.sort.ascending": {
@@ -821,6 +865,10 @@
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
   },
+  "menu.file.tags": "Теги…",
+  "@menu.file.tags": {
+    "sourceHash": "449cf54"
+  },
   "menu.file.changeAttributes": "Змінити атрибути…",
   "@menu.file.changeAttributes": {
     "sourceHash": "c7bcb70"
@@ -864,5 +912,77 @@
   "menu.queue.rollback": "Відкотити…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "Немає активних передач",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "Копіювання в папку {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "Копіювання",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "Переміщення в папку {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "Переміщення",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "Архівування в папку {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "Архівування",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "Видалення",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Переміщення в Кошик} other {Переміщення в Смітник}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "Оновлення архіву",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "Зміна тегів",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "Синхронізація папок",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "Зміна атрибутів",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent} %",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0"
+  },
+  "menu.tray.transferPaused": "{label} · Призупинено",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · У черзі",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "Ще {count}…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {Вийти з Cmdr} other {Завершити Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

@@ -25,8 +25,8 @@ export function readAdminToken() {
   }
 
   die(
-    `No admin token. Add it to sops as ${sopsName} (\`secret edit\`, the value is the Worker's\n` +
-      `ADMIN_API_TOKEN), or pass it for this run:\n\n  ${sopsName}=… node scripts/<this script>`,
+    `No admin token. Add it to sops with \`secret add ${sopsName}\` (it reads the value from stdin,\n` +
+      `and the value is the Worker's ADMIN_API_TOKEN), or pass it for this run:\n\n  ${sopsName}=… node scripts/<this script>`,
   )
 }
 
@@ -69,6 +69,7 @@ export function describe(minted) {
     `  Type:        ${minted.type}`,
   ]
   if (minted.organizationName) lines.push(`  Licensed to: ${minted.organizationName}`)
+  if (minted.issuedAt) lines.push(`  Issued:      ${minted.issuedAt}`)
   lines.push(`  Expires:     ${minted.expiresAt ? minted.expiresAt.slice(0, 10) : 'never'}`)
   // The signed key activates without our server; hand it over with the code when replying by hand.
   if (minted.fullKey) lines.push(`  Offline key: ${minted.fullKey}`)

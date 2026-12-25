@@ -2,6 +2,7 @@
 
 use super::*;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 fn test_dir(name: &str) -> TestDir {
     TestDir::new(name)
@@ -58,11 +59,14 @@ fn a_locked_cloud_item_still_reads_as_locked() {
 }
 
 /// A manual check against a real cloud drive, since only a File Provider can refuse
-/// like this (cmdr-reports#164). Point `CMDR_TRASH_FOREIGN_CLOUD_FILE` at a file
-/// another app made inside `~/Library/CloudStorage/OneDrive-*`, and run this test
-/// binary from an app bundle that is its own responsible process (launched with
-/// `open`): a shell-launched process inherits the terminal's access, and the gate
-/// then lets `trashItemAtURL` through.
+/// like this (cmdr-reports#164, #166). Point `CMDR_TRASH_FOREIGN_CLOUD_FILE` at a
+/// file another app made inside `~/Library/CloudStorage/OneDrive-*` or iCloud Drive
+/// (an online-only one too, `brctl evict`), and run this test binary from an app
+/// bundle that is its own responsible process (`open -W -n X.app --env … --stdout …
+/// --args --ignored --exact <this test>`): a shell-launched process inherits the
+/// terminal's access, and the gate then lets `trashItemAtURL` through. (Ran green
+/// on macOS 27.2.1 for a downloaded iCloud file, into `~/.Trash`, and an online-only
+/// one, into iCloud's trash still online-only, 2026-12-18.)
 #[test]
 #[ignore = "needs a real cloud drive and a file another app made"]
 fn a_foreign_cloud_drive_file_still_reaches_the_trash() {
@@ -70,9 +74,8 @@ fn a_foreign_cloud_drive_file_still_reaches_the_trash() {
     let Some(path) = std::env::var_os("CMDR_TRASH_FOREIGN_CLOUD_FILE").map(PathBuf::from) else {
         return;
     };
-    let in_trash = move_to_trash_with(&path, FinderFallback::Off, &NoPersonWait)
-        .expect("a fallback route takes it")
-        .expect("the route says where it landed");
+    let in_trash = move_to_trash_with(&path, FinderFallback::Off, &NoPersonWait).expect("a fallback route takes it");
+    let in_trash = in_trash.path().expect("the route says where it landed");
     assert!(in_trash.exists(), "it's in the trash");
     assert!(!path.exists(), "it left the cloud drive");
 }

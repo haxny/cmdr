@@ -11,7 +11,36 @@ import (
 // before any check runs. One call in `main`, so its complexity stays put.
 func handleOneShotFlags(flags *cliFlags, rootDir string) bool {
 	return handlePrintRustTestScopeFlag(flags, rootDir) || handlePrintHostCargoArgsFlag(flags, rootDir) ||
-		handleEnsureE2EBinaryFlag(flags, rootDir) || handlePrintDesktopTestBinaryFlag(flags, rootDir)
+		handleEnsureE2EBinaryFlag(flags, rootDir) || handlePrintDesktopTestBinaryFlag(flags, rootDir) ||
+		handleInstallNextestFlag(flags) || handleModuleMapFlag(flags, rootDir)
+}
+
+// handleModuleMapFlag answers `--module-map`: the app crate's top-level module map, whose
+// two-way pairs the `module-pairs` check holds.
+func handleModuleMapFlag(flags *cliFlags, rootDir string) bool {
+	if !flags.moduleMap {
+		return false
+	}
+	moduleMap, err := checks.RenderAppModuleMap(rootDir)
+	if err != nil {
+		printError("Error: %v", err)
+		os.Exit(1)
+	}
+	fmt.Print(moduleMap)
+	return true
+}
+
+// handleInstallNextestFlag answers `--install-nextest`, for a CI step that runs nextest itself
+// (the Windows test job); every check that needs it installs it on its own.
+func handleInstallNextestFlag(flags *cliFlags) bool {
+	if !flags.installNextest {
+		return false
+	}
+	if err := checks.EnsureCargoNextest(); err != nil {
+		printError("Error: %v", err)
+		os.Exit(1)
+	}
+	return true
 }
 
 // handlePrintDesktopTestBinaryFlag answers `--print-desktop-test-binary`: the path of

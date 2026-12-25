@@ -4,7 +4,7 @@ use super::*;
 
 fn session(last_used: Instant) -> Session {
     Session {
-        listing_id: String::new(),
+        listing_id: cmdr_listing::testing::test_listing_id("no-listing"),
         volume_id: "root".to_string(),
         folder: cmdr_fs::app_path!("/").to_owned(),
         name_rules: NameRules::POSIX,

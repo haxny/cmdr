@@ -26,6 +26,15 @@ export const mainWindowCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     status: getBadgeStatus('search'),
   },
+  {
+    id: 'search.quickFind',
+    nameKey: 'commands.searchQuickFind.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: cmdOrCtrl('⌘⇧F'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    status: getBadgeStatus('search'),
+  },
 
   // ============================================================================
   // Main window - Navigation (Go to path)
@@ -95,6 +104,57 @@ export const mainWindowCommands: CommandSource[] = [
     scope: 'Main window',
     showInPalette: true,
     shortcuts: cmdOrCtrl('⌘⇧.'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    // Flips the focused tab's Full-view columns between shrink-wrapped (auto) and the widths the
+    // user dragged (manual). No default key; the View menu and the header's right-click menu
+    // carry it too. Greyed where the focused pane isn't a Full-view file listing.
+    id: 'view.toggleAutoColumnWidths',
+    nameKey: 'commands.viewToggleAutoColumnWidths.label',
+    descriptionKey: 'commands.viewToggleAutoColumnWidths.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  // Show or hide one Full-view column in the focused tab (`views/full-list-column-model.ts`). No
+  // default keys; View > Columns and the header's right-click menu carry them too. Greyed where the
+  // focused pane isn't a Full-view file listing.
+  {
+    id: 'view.toggleColumnTags',
+    nameKey: 'commands.viewToggleColumnTags.label',
+    descriptionKey: 'commands.viewToggleColumnTags.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'view.toggleColumnSize',
+    nameKey: 'commands.viewToggleColumnSize.label',
+    descriptionKey: 'commands.viewToggleColumnSize.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'view.toggleColumnDate',
+    nameKey: 'commands.viewToggleColumnDate.label',
+    descriptionKey: 'commands.viewToggleColumnDate.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'view.toggleColumnAttributes',
+    nameKey: 'commands.viewToggleColumnAttributes.label',
+    descriptionKey: 'commands.viewToggleColumnAttributes.description',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: { macos: [], windows: [], linux: [] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -278,6 +338,22 @@ export const mainWindowCommands: CommandSource[] = [
   {
     id: 'sort.byAdded',
     nameKey: 'commands.sortByAdded.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'sort.byTags',
+    nameKey: 'commands.sortByTags.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'sort.byAttributes',
+    nameKey: 'commands.sortByAttributes.label',
     scope: 'Main window',
     showInPalette: true,
     shortcuts: sameOnAll(),

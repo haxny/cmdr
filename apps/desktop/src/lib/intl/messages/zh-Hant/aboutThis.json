@@ -340,9 +340,9 @@
   "@aboutThis.cmdrOperation.noRecord": {
     "sourceHash": "53a886d"
   },
-  "aboutThis.cmdrOperation.done": "{who, select, you {你在} askCmdr {Ask Cmdr 在} other {AI 用戶端在}} <date></date> 用 Cmdr {kind, select, copy {把這個項目複製到這裡} move {把這個項目移到這裡} rename {替這個項目取了現在的名稱} create {建立了這個項目} extract {把這個項目解壓縮到這裡} compress {製作了這個封存檔} other {在刪除時把這個項目移到這裡}}。",
+  "aboutThis.cmdrOperation.done": "{who, select, you {你在} askCmdr {內建代理程式在} other {AI 用戶端在}} <date></date> 用 Cmdr {kind, select, copy {把這個項目複製到這裡} move {把這個項目移到這裡} rename {替這個項目取了現在的名稱} create {建立了這個項目} extract {把這個項目解壓縮到這裡} compress {製作了這個封存檔} other {在刪除時把這個項目移到這裡}}。",
   "@aboutThis.cmdrOperation.done": {
-    "sourceHash": "10a4037"
+    "sourceHash": "c46f18c"
   },
   "aboutThis.cmdrOperation.datesChanged": "還是同一個項目，只是它的日期之後被改過了。",
   "@aboutThis.cmdrOperation.datesChanged": {
@@ -1287,6 +1287,10 @@
   "@aboutThis.verdict.given.firstPage": {
     "sourceHash": "15b0aab"
   },
+  "aboutThis.verdict.given.sheetRows": "根據卡片上的事實、工作表名稱和前幾列。",
+  "@aboutThis.verdict.given.sheetRows": {
+    "sourceHash": "111431f"
+  },
   "aboutThis.verdict.given.entryNames": "根據卡片上的事實和裡面前幾個檔案的名稱。",
   "@aboutThis.verdict.given.entryNames": {
     "sourceHash": "b32f391"
@@ -1367,13 +1371,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "開啟一個關於這個項目的新 Ask Cmdr 對話。在你自己傳送之前，什麼都不會送出。",
+  "aboutThis.action.continueInAskCmdrTooltip": "開啟一個新的 Ask Cmdr 對話，從這張卡片開始。在你提問之前，什麼都不會送出。",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "多跟我說說這個。",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "名稱",
   "@aboutThis.label.name": {

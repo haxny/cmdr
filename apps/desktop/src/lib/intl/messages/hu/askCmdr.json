@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "További kérdés erről…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Üzenet küldése",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -83,6 +87,14 @@
   "askCmdr.tool.listDir.done": "Egy mappa listázva",
   "@askCmdr.tool.listDir.done": {
     "sourceHash": "5746fef"
+  },
+  "askCmdr.tool.folderSizes.doing": "Méretek kiszámítása",
+  "@askCmdr.tool.folderSizes.doing": {
+    "sourceHash": "be764bc"
+  },
+  "askCmdr.tool.folderSizes.done": "Méretek kiszámítva",
+  "@askCmdr.tool.folderSizes.done": {
+    "sourceHash": "6463a7b"
   },
   "askCmdr.tool.importantFolders.doing": "A fontos mappáid keresése",
   "@askCmdr.tool.importantFolders.doing": {
@@ -211,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Szerverjavaslat előkészítve",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Az SSH-konfigurációdban lévő nevek átnézése",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Az SSH-konfigurációdban lévő nevek átnézve",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Annak eldöntése, hogy érdemes-e szólni",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -529,6 +549,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "a közvetlen kapcsolatok ki vannak kapcsolva",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "ez nem mentett szerver",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"
@@ -632,6 +656,34 @@
   "askCmdr.tool.preview.status.unreadable": "nem olvasható",
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
+  },
+  "askCmdr.tool.preview.status.permission": "nincs engedély az olvasásához",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "jelszó kell hozzá",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "sérült",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "olyan formátumú, amelyet a Cmdr nem tud elolvasni",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "túl nagy a belenézéshez",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "túl nagy a kicsomagoláshoz",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "nincs benne találat",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
   },
   "askCmdr.tool.preview.status.unreachable": "nem érhető el",
   "@askCmdr.tool.preview.status.unreachable": {
@@ -825,6 +877,14 @@
   "@askCmdr.spendPause.estimateNote": {
     "sourceHash": "cc8b4d1"
   },
+  "askCmdr.spendPause.questionNoPrice": "Lehet, hogy ez a válasz már többe került a beállított összegnél. Folytatod?",
+  "@askCmdr.spendPause.questionNoPrice": {
+    "sourceHash": "926e4e7"
+  },
+  "askCmdr.spendPause.noPriceNote": "A Cmdr nem tudja ennek a modellnek az árát, ezért a biztonság kedvéért rákérdez.",
+  "@askCmdr.spendPause.noPriceNote": {
+    "sourceHash": "ebf24e7"
+  },
   "askCmdr.spendPause.keepGoing": "Folytatás",
   "@askCmdr.spendPause.keepGoing": {
     "sourceHash": "9d7fd0e"
@@ -832,6 +892,10 @@
   "askCmdr.spendPause.stop": "Leállítás",
   "@askCmdr.spendPause.stop": {
     "sourceHash": "cae7d57"
+  },
+  "askCmdr.spendPause.adjust": "Módosítás vagy kikapcsolás",
+  "@askCmdr.spendPause.adjust": {
+    "sourceHash": "d927764"
   },
   "askCmdr.limit.fixed": "Ez egy rögzített korlát, nincs olyan beállítás, amivel módosíthatnád. Ha útban van, <feedback>szólj nekünk</feedback>.",
   "@askCmdr.limit.fixed": {
@@ -848,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Ez újra és újra ugyanazt a keresést próbálta, de nem jutott előrébb. Próbáld másképp megkérdezni.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "A Cmdrnek már nincs meg ez a kártya, ezért nem küldte el az üzenetedet. A szöveg visszakerült az üzenetmezőbe. Ha a kártyával együtt szeretnél kérdezni, nyisd meg újra az elemhez a „Mesélj erről” kártyát, és folytasd onnan.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "A válasz nem fejeződött be. Próbáld újra?",
   "@askCmdr.error.unfinishedReply": {
@@ -896,6 +964,14 @@
   "askCmdr.find.loadedOnly": "Keresés a betöltött üzenetekben",
   "@askCmdr.find.loadedOnly": {
     "sourceHash": "8b4e09d"
+  },
+  "askCmdr.activity.open": "AI-tevékenység",
+  "@askCmdr.activity.open": {
+    "sourceHash": "004ebca"
+  },
+  "askCmdr.wake.activity": "AI-tevékenység",
+  "@askCmdr.wake.activity": {
+    "sourceHash": "004ebca"
   },
   "askCmdr.threads.open": "Csevegések",
   "@askCmdr.threads.open": {
@@ -1048,6 +1124,14 @@
   "askCmdr.gate.cloudOff.openSettings": "AI-beállítások megnyitása",
   "@askCmdr.gate.cloudOff.openSettings": {
     "sourceHash": "973a020"
+  },
+  "askCmdr.gate.consentChanged.title": "A felhő-AI-hoz el kell fogadnod néhány apró változást",
+  "@askCmdr.gate.consentChanged.title": {
+    "sourceHash": "4463d05"
+  },
+  "askCmdr.gate.consentChanged.body": "{platform, select, windows {A Cmdr mostantól egyes dokumentumokba is bele tud nézni. Légyszi, nézd meg a Beállításokban, mi változott, és kapcsold vissza ott a felhő-AI-t.} linuxGnome {A Cmdr mostantól egyes dokumentumokba is bele tud nézni. Légyszi, nézd meg a Beállításokban, mi változott, és kapcsold vissza ott a felhő-AI-t.} linuxKde {A Cmdr mostantól egyes dokumentumokba is bele tud nézni. Légyszi, nézd meg a Cmdr beállításaiban, mi változott, és kapcsold vissza ott a felhő-AI-t.} other {A Cmdr mostantól egyes dokumentumokba is bele tud nézni. Légyszi, nézd meg a Beállításokban, mi változott, és kapcsold vissza ott a felhő-AI-t.}}",
+  "@askCmdr.gate.consentChanged.body": {
+    "sourceHash": "2887258"
   },
   "askCmdr.forget.title": "Elfelejtsen a Cmdr mindent, amire rólad emlékszik?",
   "@askCmdr.forget.title": {
@@ -1399,6 +1483,22 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "„{name}” változatlan maradt: használatban van, talán egy másik app használja.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} elem változatlan maradt: használatban van, talán egy másik app használja.} other {{countText} elem változatlan maradt: használatban vannak, talán egy másik app használja őket.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "„{name}” most mindkét néven megvan. Töröld azt, amelyikre nincs szükséged.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} elem most mindkét néven megvan. Töröld azt, amelyikre nincs szükséged.} other {{countText} elem most mindkét néven megvan. Töröld azokat, amelyekre nincs szükséged.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "A Cmdr {countText} {count, plural, one {csomagot} other {csomagot}} nem tudott visszavonni. A részletek a műveletnaplóban vannak.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1438,6 +1538,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Az Ask Cmdr a háttérben nem érte el a szolgáltatót ({provider}), ezért ritkábban nézi meg a változásokat. Ellenőrizd az API-kulcsot vagy a modellt a beállításokban.} linuxGnome {Az Ask Cmdr a háttérben nem érte el a szolgáltatót ({provider}), ezért ritkábban nézi meg a változásokat. Ellenőrizd az API-kulcsot vagy a modellt a Beállításokban.} linuxKde {Az Ask Cmdr a háttérben nem érte el a szolgáltatót ({provider}), ezért ritkábban nézi meg a változásokat. Ellenőrizd az API-kulcsot vagy a modellt a Cmdr beállításaiban.} other {Az Ask Cmdr a háttérben nem érte el a szolgáltatót ({provider}), ezért ritkábban nézi meg a változásokat. Ellenőrizd az API-kulcsot vagy a modellt a beállításokban.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Mi ez: {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Amit a Cmdr talált",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Állapot ekkor: <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Befejezetlen",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Az AI szövegének másolása",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Folytatás a kártya nélkül",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Ez változott {foldersText} {folders, plural, one {mappában} other {mappában}}",
   "@askCmdr.wakeDigest.summary": {
@@ -1678,6 +1802,78 @@
   "askCmdr.tool.copy.tried": "Megpróbálta megnyitni a másolási párbeszédablakot",
   "@askCmdr.tool.copy.tried": {
     "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.copyItems.doing": "Fájlok másolása",
+  "@askCmdr.tool.copyItems.doing": {
+    "sourceHash": "9d62832"
+  },
+  "askCmdr.tool.copyItems.done": "Másolási kérés kezelve",
+  "@askCmdr.tool.copyItems.done": {
+    "sourceHash": "705edbe"
+  },
+  "askCmdr.tool.copyItems.tried": "Megpróbált fájlokat másolni",
+  "@askCmdr.tool.copyItems.tried": {
+    "sourceHash": "a1404a5"
+  },
+  "askCmdr.tool.renameItems.doing": "Fájlok átnevezése",
+  "@askCmdr.tool.renameItems.doing": {
+    "sourceHash": "c4c9db3"
+  },
+  "askCmdr.tool.renameItems.done": "Átnevezési kérés kezelve",
+  "@askCmdr.tool.renameItems.done": {
+    "sourceHash": "5a9d1d4"
+  },
+  "askCmdr.tool.renameItems.tried": "Megpróbált fájlokat átnevezni",
+  "@askCmdr.tool.renameItems.tried": {
+    "sourceHash": "e139b10"
+  },
+  "askCmdr.tool.compressItems.doing": "Fájlok tömörítése",
+  "@askCmdr.tool.compressItems.doing": {
+    "sourceHash": "e73644e"
+  },
+  "askCmdr.tool.compressItems.done": "Tömörítési kérés kezelve",
+  "@askCmdr.tool.compressItems.done": {
+    "sourceHash": "c4b01df"
+  },
+  "askCmdr.tool.compressItems.tried": "Megpróbált fájlokat tömöríteni",
+  "@askCmdr.tool.compressItems.tried": {
+    "sourceHash": "3a751b9"
+  },
+  "askCmdr.tool.moveItems.doing": "Fájlok áthelyezése",
+  "@askCmdr.tool.moveItems.doing": {
+    "sourceHash": "a5860e0"
+  },
+  "askCmdr.tool.moveItems.done": "Áthelyezési kérés kezelve",
+  "@askCmdr.tool.moveItems.done": {
+    "sourceHash": "2654aee"
+  },
+  "askCmdr.tool.moveItems.tried": "Megpróbált fájlokat áthelyezni",
+  "@askCmdr.tool.moveItems.tried": {
+    "sourceHash": "3e4bfd6"
+  },
+  "askCmdr.tool.trashItems.doing": "Fájlok eltávolítása",
+  "@askCmdr.tool.trashItems.doing": {
+    "sourceHash": "52d686d"
+  },
+  "askCmdr.tool.trashItems.done": "Eltávolítási kérés kezelve",
+  "@askCmdr.tool.trashItems.done": {
+    "sourceHash": "521b63b"
+  },
+  "askCmdr.tool.trashItems.tried": "Megpróbált fájlokat eltávolítani",
+  "@askCmdr.tool.trashItems.tried": {
+    "sourceHash": "6003533"
+  },
+  "askCmdr.tool.extractArchive.doing": "Egy archívum kicsomagolása",
+  "@askCmdr.tool.extractArchive.doing": {
+    "sourceHash": "c83a55a"
+  },
+  "askCmdr.tool.extractArchive.done": "Kicsomagolási kérés kezelve",
+  "@askCmdr.tool.extractArchive.done": {
+    "sourceHash": "50301b9"
+  },
+  "askCmdr.tool.extractArchive.tried": "Megpróbált kicsomagolni egy archívumot",
+  "@askCmdr.tool.extractArchive.tried": {
+    "sourceHash": "d596bd7"
   },
   "askCmdr.tool.move.doing": "Az áthelyezési párbeszédablak megnyitása",
   "@askCmdr.tool.move.doing": {
@@ -2246,5 +2442,13 @@
   "askCmdr.tool.outcome.protected": "privát marad",
   "@askCmdr.tool.outcome.protected": {
     "sourceHash": "6a22c60"
+  },
+  "askCmdr.tool.operationStatus.doing": "Egy művelet állapotának ellenőrzése",
+  "@askCmdr.tool.operationStatus.doing": {
+    "sourceHash": "aa1cae0"
+  },
+  "askCmdr.tool.operationStatus.done": "Egy művelet állapota ellenőrizve",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "e6069eb"
   }
 }

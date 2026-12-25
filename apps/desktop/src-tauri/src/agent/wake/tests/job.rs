@@ -65,6 +65,7 @@ fn params(readiness: WakeReadiness, now: i64, envelope: &ContextEnvelope) -> Wak
         chat_memory_tokens: 16_000,
         call: crate::agent::llm::CallSettings::default(),
         memory: &[],
+        cmdr_md: None,
     }
 }
 
@@ -80,6 +81,7 @@ fn run_params<'a>(now: i64, envelope: &'a ContextEnvelope) -> RunWakeParams<'a> 
         chat_memory_tokens: 16_000,
         call: crate::agent::llm::CallSettings::default(),
         memory: &[],
+        cmdr_md: None,
     }
 }
 
@@ -572,6 +574,53 @@ async fn a_prepared_wake_runs_its_turn_in_the_thread_prepare_opened() {
     assert_eq!(messages, 2, "the digest and the answer landed in prepare's thread");
 }
 
+/// A rule like "never touch ~/Work" holds in the turns nobody watches too: a wake and the follow-up
+/// after a rejected suggestion both carry the person's `CMDR.md`, where a rail turn carries it.
+#[tokio::test]
+async fn both_turns_cmdr_starts_carry_the_persons_own_rules() {
+    use crate::agent::chat::runtime::{UserTurn, run_turn};
+    use crate::agent::llm::types::WakeDigest;
+    use crate::agent::types::{ProposalOutcomes, TurnOrigin};
+
+    let digest = WakeDigest {
+        folders: Vec::new(),
+        rollups: Vec::new(),
+    };
+    let outcomes = ProposalOutcomes { decisions: Vec::new() };
+    for (origin, opener) in [
+        (TurnOrigin::Wake, UserTurn::Wake(&digest)),
+        (TurnOrigin::Outcomes, UserTurn::Outcomes(&outcomes)),
+    ] {
+        let conn = migrated_conn();
+        let id = crate::agent::store::create_conversation(&conn, "a thread", 1_000, None).expect("create");
+        let llm = FakeAgentLlm::script(vec![ScriptedTurn::Say(vec!["Noted.".into()])]);
+        let (sink, _events) = tokio::sync::mpsc::unbounded_channel();
+        let env = envelope(1_000);
+        let params = RunWakeParams {
+            cmdr_md: Some("Never touch ~/Work."),
+            ..run_params(1_000, &env)
+        };
+
+        run_turn(
+            &llm,
+            &NoTools,
+            &conn,
+            &[],
+            &turn_params(id, origin, opener, &params),
+            &sink,
+            &CancellationToken::new(),
+        )
+        .await;
+
+        let system = &llm.systems_seen()[0];
+        assert!(system.contains("Never touch ~/Work."), "{origin:?} runs without them");
+        assert!(
+            system.contains("The user's CMDR.md"),
+            "{origin:?} doesn't say whose they are"
+        );
+    }
+}
+
 /// A wake builds its LLM and its dispatcher only once the conversation id exists, because
 /// both are SCOPED to it: evidence is what stops a claim in one thread being backed by facts
 /// delivered to another, and the LLM log is keyed the same way.
@@ -695,6 +744,19 @@ async fn a_noop_wake_leaves_no_thread_but_keeps_what_it_spent() {
         )
         .expect("count");
     assert_eq!(kept, 1, "what the quiet wake spent moved onto the reserved thread");
+
+    // The activity view keeps the quiet wake, its folder, and its reason (`agent::activity`).
+    let rows = crate::agent::store::activity::activity_before(
+        &conn,
+        None,
+        &crate::agent::store::activity::ActivityRowFilter::default(),
+        10,
+    )
+    .expect("activity");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].kind, crate::agent::types::ActivityKind::QuietWake);
+    assert_eq!(rows[0].paths, ["/Users/someone/Downloads"]);
+    assert_eq!(rows[0].reason.as_deref(), Some("all of it is cache churn"));
 }
 
 /// ⚠️ **A wake whose first call fails leaves nothing behind and loses nothing** (#1090). It

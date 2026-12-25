@@ -34,8 +34,8 @@ const FILES: usize = 100;
 /// Every call: the system prompt with its one line per deferred tool, plus the 22 declarations (the core
 /// and the tool-search pair), before the user has said a word.
 const FIXED_OVERHEAD: usize = FIXED_PROMPT_OVERHEAD_TOKENS;
-const SYSTEM_PROMPT_TOKENS: usize = 4_621;
-const TOOL_DECLARATION_TOKENS: usize = 4_913;
+const SYSTEM_PROMPT_TOKENS: usize = 5_128;
+const TOOL_DECLARATION_TOKENS: usize = 5_333;
 
 /// One `image_facts` row at [`OCR_CHARS`] of recognized text: the dominant per-file cost, and
 /// the reason a window has to be sized for the facts rather than for the plan.
@@ -70,7 +70,8 @@ fn facts_row(index: usize) -> Value {
     json!({
         "path": shot_path(index),
         "state": "indexed",
-        "text": "x".repeat(OCR_CHARS),
+        // Unlike its neighbors: the compact rows say a value every row shares once.
+        "text": format!("{index:03}{}", "x".repeat(OCR_CHARS - 3)),
         "tags": [{ "label": "screenshot", "score": 0.9 }, { "label": "document", "score": 0.8 }],
     })
 }
@@ -178,7 +179,8 @@ fn a_hundred_file_rename_turn_needs_more_than_the_default_budget() {
     // sentence, and JSON scaffolding.
     let accounted = FIXED_OVERHEAD + FILES * (IMAGE_FACTS_PER_FILE + PLAN_ROW_PER_FILE + LISTING_PER_FILE);
     assert!(
-        accounted < tokens && tokens - accounted < tokens / 10,
+        // Either way: the scaffolding adds to the parts, and the facts go out in compact rows.
+        accounted.abs_diff(tokens) < tokens / 10,
         "the breakdown must account for the turn: the parts add to {accounted} of {tokens} estimated tokens"
     );
     assert!(

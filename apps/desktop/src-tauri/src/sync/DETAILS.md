@@ -8,8 +8,8 @@ adds between them.
 
 1. `sync_open` resolves each side through the volume manager (`session::resolve_sides`: the volume that lists the
    folder, an archive's when one serves it, and the route), refuses roots where one is or holds the other
-   (`RootsOverlap`, `facts::roots_overlap`), and opens a session. It answers the id at once; the walk
-   runs on and sends `SyncWalkProgress`.
+   (`RootsOverlap`, `facts::roots_overlap`), and opens a session, recording its proposal when an agent or client opened
+   the dialog (§ Who a run credits). It answers the id at once; the walk runs on and sends `SyncWalkProgress`.
 2. `sync_wait_ready` waits for the job and answers `SyncReady`: the grid's size and counts and the review.
 3. The grid (`sync_get_rows`, `sync_set_expanded`, `sync_set_filters`) and actions (`sync_set_action`,
    `sync_reset_action`) work on the comparison in memory. A pick may go past the mode's promise (below).
@@ -94,8 +94,8 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   that can't be emptied whole (a row the person kept, entries the walk left out: `acts_whole` false) is held back with
   its removal, never half-removed, and counted (`heldBack`); so is a copy that would land under an entry of another
   kind that stays, and a replacement with no copy left. A plain delete of a conflict's file side still lands the
-  copies beneath it, as a unit. `bind_sources` drops a unit's removal when every copy into it changed at its source;
-  the engine checks the same again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
+  copies beneath it, as a unit. `bind_sources` leaves a unit out whole when any copy into it changed at its source, since
+  the engine would take the rest for a complete replacement; it checks each again right before (`crates/cmdr-operations/DETAILS.md` § "Synchronize").
 - **No step a plan never makes**: `steps::mode_takes` refuses a write in compare-only and a DEFAULT action outside the
   mode's promise (a planner bug; a person's change may go past it), beside the guards; a draft that meets one counts it
   and the start refuses (`guardRefused`, `ActionOutsideMode`).
@@ -110,7 +110,12 @@ plan (a share that went read-only, a drive swapped), and the confirmation is the
   landing takes the target's path of the nearest row it holds, then the source's names below that. Under the source's
   spelling, a case-sensitive target (SFTP, Samba) would grow a second `Photos/`, and the next mirror would plan
   deletes of everything in `photos/`. The engine refuses a landing that doesn't fold to `rel_path` name by name, so the
-  field can only respell, never redirect.
+  field can only respell, never redirect. The last name counts too: the engine hands the copy the target's own name for
+  each file (`synchronize/start.rs`, `CopyItem::landing_name`). Under the source's, a share macOS mounted (it lists every
+  accent decomposed) skipped each changed `café.txt` as "changed since the review", and a server that tells cases apart
+  got a second `Notes.txt` beside `notes.txt`. Pinned on real HFS+ and APFS disks by
+  `crates/cmdr-operations/src/synchronize/real_image.rs`; `an_overwrite_never_takes_the_planned_files_look_alike`
+  (`synchronize/tests.rs`) holds that it lands on the planned file when a look-alike sits beside it.
 - **Space**: the run refuses a shortfall (`space_shortfall` default); the engine's `SpaceShortfall` isn't public yet,
   so there's no "copy anyway".
 
@@ -156,3 +161,7 @@ both tools is `apps/desktop/src-tauri/src/tools/DETAILS.md` § "Adding a tool".
 - `steps_test`: drafting and the set-aside reserve. `preset_store_test`: the file, its envelope, and recovery.
   `last_settings_test`: one entry across a restart, and an older file's missing fields.
 - `apps/desktop/src-tauri/src/settings/sync.rs`'s own tests pin the parse defaults.
+
+## Who a run credits
+
+`session_provenance.rs`. `propose_sync` records a `Proposal` in the backend (`SyncSessions::propose`) and puts its id on the dialog's `mcp-sync` payload: who proposed it (`Caller::initiator()`, never a webview's word), both folders, the mode, and the options it named. `sync_open` takes that id (`None` for a person's own dialog) and no initiator, so the webview can only point at a proposal the backend holds. Every session a dialog opens names the same id, so there is no chain to break: a failed open, a preset re-open after the old session closed, and two opens at once all compare against the one proposal (`provenance_test.rs`). `State::credited` answers at `sync_start`: a person's own dialog is `user`, a proposal its proposer's, and `Initiator::after_review` turns Ask Cmdr's into `agentEdited` when the plan now differs: folders or mode against the proposal, options against the proposal for the keys it named and against what the dialog first opened with for the rest (the person's remembered settings fill those), or any row whose action isn't its plan default. It's a diff, ❌ never a touch: a pick put back, or a preset that lands on the proposed plan, is no edit. An outside client's proposal stays `aiClient` whatever changed (#1994's per-agent identity revisits that). An id the backend doesn't hold (evicted past 32, or made up) credits `aiClient`: fail closed, ❌ never the person. Show filters aren't part of the plan. The id is the webview's relay until TC4b seals it (`docs/specs/typed-core-plan.md`).

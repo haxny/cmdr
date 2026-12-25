@@ -1,7 +1,7 @@
 /**
  * Tests for file-list-utils.ts
  */
-import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   getSyncIconLightPath,
   getSyncIconPath,
@@ -22,7 +22,7 @@ import {
 import type { FileEntry } from '../types'
 import type { FileIndexState, FolderCoverage } from '#lib/tauri-commands/index.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { TranslationParams } from '#lib/intl/messages.svelte.js'
+import { tString, type TranslationParams } from '#lib/intl/messages.svelte.js'
 
 // Mock dependencies
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -48,7 +48,6 @@ vi.mock('#lib/settings/settings-store.js', () => ({
 vi.mock('../git/commit-count-fill', () => ({ requestPendingCommitCounts: vi.fn() }))
 
 import { getFileRange, getDirStatsBatch, enrichPackages, enrichTags } from '#lib/tauri-commands/index.js'
-import { withCapabilities } from '#lib/platform/test-platform.js'
 import { requestPendingCommitCounts } from '../git/commit-count-fill'
 import { prefetchIcons, prefetchCustomFolderIcons } from '#lib/icon-cache.js'
 
@@ -189,13 +188,13 @@ describe('getEntryAt', () => {
     // index means different rows to the window and to the cursor once a diff has
     // moved rows, and a path means the same row to both.
     const range = { start: 40, end: 42 }
-    expect(indexOfEntry('/dir/file2.txt', true, mockEntries, range)).toBe(42)
+    expect(indexOfEntry('/dir/file2.txt', true, mockEntries, range, 0)).toBe(42)
     expect(getEntryAt(42, true, '/parent', mockEntries, range)?.path).toBe('/dir/file2.txt')
-    expect(indexOfEntry('/dir/file1.txt', false, mockEntries, range)).toBe(40)
+    expect(indexOfEntry('/dir/file1.txt', false, mockEntries, range, 0)).toBe(40)
   })
 
   it('has no index for a path the window is not holding', () => {
-    expect(indexOfEntry('/dir/gone.txt', true, mockEntries, { start: 0, end: 2 })).toBeUndefined()
+    expect(indexOfEntry('/dir/gone.txt', true, mockEntries, { start: 0, end: 2 }, 0)).toBeUndefined()
   })
 
   it('handles cached range that does not start at 0', () => {
@@ -343,6 +342,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 200 },
+      wantsTags: false,
     })
     expect(result).toBeNull()
     expect(getFileRange).not.toHaveBeenCalled()
@@ -359,6 +359,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
     })
 
     expect(result).not.toBeNull()
@@ -378,14 +379,14 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
       onSyncStatusRequest,
     })
 
     expect(onSyncStatusRequest).toHaveBeenCalledWith(['/dir/file1.txt'])
   })
 
-  it('asks for the visible rows’ color tags where the OS has them and the setting shows them', async () => {
-    onTestFinished(withCapabilities('colorTags'))
+  it('asks for the visible rows’ color tags when the pane wants them', async () => {
     vi.mocked(getFileRange).mockResolvedValue(mockEntries)
     await fetchVisibleRange({
       listingId: 'listing-1',
@@ -395,11 +396,12 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: true,
     })
     expect(enrichTags).toHaveBeenCalledWith('listing-1', ['/dir/file1.txt'])
   })
 
-  it('never asks for color tags where the OS has none, whatever the hidden setting holds', async () => {
+  it('never asks for color tags when the pane wants none', async () => {
     vi.mocked(getFileRange).mockResolvedValue(mockEntries)
     await fetchVisibleRange({
       listingId: 'listing-1',
@@ -409,6 +411,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
     })
     expect(enrichTags).not.toHaveBeenCalled()
   })
@@ -424,6 +427,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
     })
 
     expect(requestPendingCommitCounts).toHaveBeenCalledWith('listing-1', mockEntries)
@@ -442,6 +446,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
     })
 
     expect(enrichPackages).toHaveBeenCalledWith('listing-1', ['/dir/Logo.sketchbundle'])
@@ -458,6 +463,7 @@ describe('fetchVisibleRange', () => {
       totalCount: 100,
       includeHidden: false,
       cachedRange: { start: 0, end: 5 },
+      wantsTags: false,
     })
 
     expect(enrichPackages).not.toHaveBeenCalled()
@@ -704,6 +710,10 @@ describe('getImageIndexBadge', () => {
       icon: 'circle-dashed',
       tooltipKey: 'fileExplorer.imageIndex.file.pending',
     })
+    expect(getImageIndexBadge('onlineOnly')).toEqual({
+      icon: 'circle-dashed',
+      tooltipKey: 'fileExplorer.imageIndex.file.onlineOnly',
+    })
     expect(getImageIndexBadge('indexing')).toEqual({
       icon: 'hourglass',
       tooltipKey: 'fileExplorer.imageIndex.file.indexing',
@@ -731,7 +741,16 @@ describe('getImageIndexBadge', () => {
   })
 
   it('covers every FileIndexState (no unmapped case slips through)', () => {
-    const states: FileIndexState[] = ['indexed', 'stale', 'failed', 'pending', 'indexing', 'excluded', 'notApplicable']
+    const states: FileIndexState[] = [
+      'indexed',
+      'stale',
+      'failed',
+      'pending',
+      'indexing',
+      'onlineOnly',
+      'excluded',
+      'notApplicable',
+    ]
     for (const state of states) {
       // Must not throw and must return either a badge or null explicitly.
       const badge = getImageIndexBadge(state)
@@ -751,12 +770,12 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('renders no badge when nothing here is eligible (eligible === 0)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 0, accounted: 0 }
+    const cov: FolderCoverage = { path: '/a', eligible: 0, accounted: 0, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)).toBeNull()
   })
 
   it('all-indexed (accounted === eligible) → circle-check with the allIndexed tooltip', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 50 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 50, onlineOnly: null }
     const badge = getFolderCoverageBadge(cov, t)
     expect(badge?.icon).toBe('circle-check')
     expect(badge?.tooltip).toBe('t:fileExplorer.imageIndex.folder.allIndexed')
@@ -764,7 +783,7 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('some-pending (accounted < eligible) → circle-dot with the someIndexed tooltip', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 12 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 12, onlineOnly: null }
     const badge = getFolderCoverageBadge(cov, t)
     expect(badge?.icon).toBe('circle-dot')
     expect(badge?.tooltip).toBe('t:fileExplorer.imageIndex.folder.someIndexed')
@@ -775,13 +794,31 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('zero accounted with some eligible is still some-pending (0/N)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 0 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 0, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)?.icon).toBe('circle-dot')
   })
 
   it('treats accounted >= eligible as all-indexed (a stray over-count never reads pending)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 60 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 60, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)?.icon).toBe('circle-check')
+  })
+
+  it('names the photos only in the cloud, and never reads as all-indexed beside them', () => {
+    // The two counts come from different caches, so even an over-count claims nothing.
+    for (const accounted of [12, 50]) {
+      const badge = getFolderCoverageBadge({ path: '/a', eligible: 50, accounted, onlineOnly: 38 }, tString)
+      expect(badge?.icon).toBe('circle-dot')
+      expect(badge?.tooltip).toBe(
+        `${String(accounted)} of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.`,
+      )
+    }
+  })
+
+  it('says nothing about the cloud with no such photo, or before the backend knows', () => {
+    for (const onlineOnly of [0, null]) {
+      const badge = getFolderCoverageBadge({ path: '/a', eligible: 50, accounted: 50, onlineOnly }, tString)
+      expect(badge?.tooltip).toBe('All 50 images indexed')
+    }
   })
 })
 

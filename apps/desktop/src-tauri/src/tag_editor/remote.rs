@@ -24,8 +24,8 @@ use super::session::{Entry, Loaded};
 use super::view::ReadErrorCode;
 use crate::crash_reporter::contain_panics;
 use crate::file_system::volume::io_budget_for_volume;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
+use crate::volume_registry::get_volume_manager;
 
 /// The most bytes one file's read fetches: a cover is the only big thing a tag read needs, and a
 /// cover is capped far below this; a file whose tags hide behind more is refused, not downloaded.

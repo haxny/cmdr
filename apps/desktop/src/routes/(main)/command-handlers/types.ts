@@ -135,7 +135,7 @@ export type DispatchExemptId =
   // The Tags window's keys: a window of its own, answered by its keydown.
   | 'tags.close'
   | 'tags.switchPane'
-  | 'tags.edit'
+  | 'tags.editValue'
   | 'tags.editNumber'
   | 'tags.play'
   | 'tags.openInPlayer'

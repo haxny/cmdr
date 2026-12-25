@@ -4,7 +4,7 @@
      * file panes' row classes, row height and font. Selection works as it does on files (`classifySelectionKey` over
      * `track-selection.svelte.ts`, which is `createSelectionState`): Space toggles, Insert toggles and moves down,
      * ⇧ + a cursor key extends, ⌘A selects all; the ☐ column shows it, and the tag tools work on it. F2
-     * (`tags.edit`) edits the cursor row's active cell in place (← / → move it between Disc, # and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
+     * (`tags.editValue`) edits the cursor row's active cell in place (← / → move it between Disc, # and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
      * (`tags.play`) plays it, and Tab (`tags.switchPane`) goes to the Album pane. The columns' widths: Title and File each keep at least a quarter of the pane, and every header has a grab edge (`ColumnResizeHandle`; drag, ←/→, double-click fits), remembered in `app-status.json`. A single-file book has
      * no # column: it has no track number. The Disc column, always drawn and narrow, comes before #; its header sorts like # (disc, then track).
      * ⌘F (`tags.filter`) opens the filter field above the header (`TrackFilterBar`): the pane then lists the `shown` rows
@@ -406,7 +406,7 @@
 
     /** The command a pane key means: Tab, F3 / ⌥Space, F2 / Enter, ⇧F2. */
     function paneCommandOf(e: KeyboardEvent): TagsCommandId | 'tags.switchPane' | null {
-        const ids = ['tags.switchPane', 'tags.play', 'tags.edit', 'tags.editNumber'] as const
+        const ids = ['tags.switchPane', 'tags.play', 'tags.editValue', 'tags.editNumber'] as const
         return ids.find((id) => eventMatchesCommand(e, id)) ?? null
     }
 
@@ -426,7 +426,7 @@
         const viaMenuToo = e.key !== 'Enter' && e.code !== 'Space'
         if (viaMenuToo && isEcho?.(id) === true) return true
         if (id === 'tags.play') play(at)
-        else if (id === 'tags.edit') openEditor(at, activeCell)
+        else if (id === 'tags.editValue') openEditor(at, activeCell)
         else if (showNumber) openEditor(at, 'track')
         return true
     }

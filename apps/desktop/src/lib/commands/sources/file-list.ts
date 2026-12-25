@@ -241,6 +241,18 @@ export const fileListCommands: CommandSource[] = [
     keywords: ['narrow', 'type to jump', 'search names'],
   },
   {
+    id: 'pane.filterByTag', // What typing `tag:red` does, as a popover; the View menu carries it too.
+    nameKey: 'commands.paneFilterByTag.label',
+    scope: 'Main window/File list',
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    paletteCondition: 'focusedPaneHoldsTags',
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.paneFilterByTag.description',
+    keywords: ['tags', 'label', 'finder tag', 'color', 'narrow'],
+  },
+  {
     // Total Commander's Ctrl+M. ⌘M is macOS's Minimize, so it's ⌃M here.
     id: 'file.multiRename',
     nameKey: 'commands.fileMultiRename.label',
@@ -752,6 +764,20 @@ export const fileListCommands: CommandSource[] = [
     shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleOrange.description',
+  },
+
+  {
+    // The tag editor popover at the cursor row (macOS). ⌃T beside ⌃A (Change attributes) and ⌃M
+    // (Multi-Rename); off macOS there are no Finder tags, so no key and no palette row.
+    id: 'tags.edit',
+    nameKey: 'commands.tagsEdit.label',
+    scope: 'Main window/File list',
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: { macos: ['⌃T'], windows: [], linux: [] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.tagsEdit.description',
+    keywords: ['tags', 'label', 'finder tag', 'add tag', 'remove tag', 'rename tag'],
   },
 
   // ============================================================================

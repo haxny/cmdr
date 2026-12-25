@@ -15,10 +15,11 @@ use crate::menu::{
     ContextMenuShortcuts, DetachWord, MenuState, SameKindTarget, build_context_menu, build_popup,
     detach_word_for_volume_id,
 };
+use cmdr_listing::ListingId;
 use cmdr_menu::context::ContextRow;
 use cmdr_menu::context::file::{FileMenuFacts, PaneFacts, TargetFacts};
 use cmdr_menu::context::popups::{
-    BreadcrumbVolume, breadcrumb_menu, date_sort_menu, function_key_bar_menu, parent_row_menu, queue_row_menu,
+    BreadcrumbVolume, breadcrumb_menu, function_key_bar_menu, header_sort_menu, parent_row_menu, queue_row_menu,
     tab_menu, viewer_text_menu,
 };
 use cmdr_menu::spec::Platform;
@@ -95,6 +96,26 @@ fn popup_context_menu<R: Runtime>(
     .map_err(|e| e.to_string())
 }
 
+/// Shows a native popup: runs `body` on the main thread (where `popup()` must run) and resolves
+/// once it returns, which for a popup is when the menu closes.
+///
+/// ❗ Every popup command goes through this and is `async`. A sync `#[tauri::command]` runs inside
+/// the IPC dispatch on the main thread, so the popup's whole tracking loop would hold the dispatch
+/// for as long as the menu stays up (`ipc_dispatch.rs` flags it; 1.8 s seen). Here the dispatch
+/// only spawns the future, and the invoke still resolves on close.
+pub(super) async fn on_main_thread<R: Runtime>(
+    window: &Window<R>,
+    body: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+    window
+        .run_on_main_thread(move || {
+            let _ = done_tx.send(body());
+        })
+        .map_err(|e| e.to_string())?;
+    done_rx.await.map_err(|e| e.to_string())?
+}
+
 /// What the PANE contributes to a file context menu, as opposed to the file that
 /// was right-clicked. Grouped because they answer one question each about the
 /// surface the click landed in, and because the frontend fills them all from the
@@ -124,7 +145,7 @@ pub struct PaneContextMenuFacts {
     /// reading of the row as `can_share`, kept apart because it gates a different item.
     pub can_tag: bool,
     /// Whether the right-clicked folder is somewhere a favorite could point back to, so the
-    /// "Add to favorites" item is offered. The affordance half of [`crate::commands::favorites`]'s
+    /// "Add to favorites" item is offered. The affordance half of [`crate::favorite_gate`]'s
     /// own gate; ❗ enforcement stays there, since a context menu is not the only add surface.
     pub can_favorite: bool,
     /// Whether "Copy share link" appears: the row is a FILE on a volume that can mint
@@ -139,6 +160,13 @@ pub struct PaneContextMenuFacts {
     pub can_change_attributes: bool,
 }
 
+impl PaneContextMenuFacts {
+    /// The listing the menu goes up over, `None` for a virtual pane that has none.
+    pub(super) fn listing(&self) -> Option<ListingId> {
+        (!self.listing_id.is_empty()).then(|| ListingId::from_wire(self.listing_id.as_str()))
+    }
+}
+
 /// Shows the file context menu.
 #[allow(
     clippy::too_many_arguments,
@@ -146,7 +174,7 @@ pub struct PaneContextMenuFacts {
 )]
 #[tauri::command]
 #[specta::specta]
-pub fn show_file_context_menu<R: Runtime>(
+pub async fn show_file_context_menu<R: Runtime>(
     window: Window<R>,
     path: String,
     filename: String,
@@ -161,190 +189,196 @@ pub fn show_file_context_menu<R: Runtime>(
     // debounced value: a right-click is the one moment a stale label would be read as truth.
     same_kind: Option<SameKindTarget>,
 ) -> Result<(), String> {
-    let app = window.app_handle();
-    crate::menu::page_context::note_native_popup(&app.state::<MenuState<R>>());
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        let app = window.app_handle();
+        crate::menu::page_context::note_native_popup(&app.state::<MenuState<R>>());
+        let listing_id = pane.listing();
 
-    // The "primary" path drives single-file actions like "Copy 'filename'", Get info,
-    // Quick look. `paths` carries the full selection that "Open with" and cloud actions
-    // should apply to: it equals `[path]` when the right-clicked file isn't part of a
-    // multi-selection, or the entire selection otherwise.
-    let context_paths = if paths.is_empty() { vec![path.clone()] } else { paths };
-    // How many rows the header names, taken before `context_paths` moves into `MenuState`.
-    let target_count = context_paths.len();
+        // The "primary" path drives single-file actions like "Copy 'filename'", Get info,
+        // Quick look. `paths` carries the full selection that "Open with" and cloud actions
+        // should apply to: it equals `[path]` when the right-clicked file isn't part of a
+        // multi-selection, or the entire selection otherwise.
+        let context_paths = if paths.is_empty() { vec![path.clone()] } else { paths };
+        // How many rows the header names, taken before `context_paths` moves into `MenuState`.
+        let target_count = context_paths.len();
 
-    // What a macOS service, or a share service, would act on: the same rows, as paths,
-    // taken before `context_paths` moves into `MenuState`. A row with no native form (a phone,
-    // an archive member) is nothing the OS can act on.
-    #[cfg(target_os = "macos")]
-    let services_paths: Vec<std::path::PathBuf> = context_paths
-        .iter()
-        .filter_map(|row| crate::commands::wire_path::native(row).ok())
-        .collect();
-    // ❗ Nothing on this thread asks the disk, a provider, or LaunchServices: this is a sync
-    // command, so it runs on the MAIN thread, and on a network share every such question is
-    // a round trip the whole app waits behind. The slow facts start first, on their own pool,
-    // and the cheap work below runs while they answer. `menu/context_menu_facts.rs`.
-    #[cfg(target_os = "macos")]
-    let started = std::time::Instant::now();
-    // The primary row as the OS names it: empty when it has none, which no provider or Drive
-    // item holds, so neither fact finds anything.
-    #[cfg(target_os = "macos")]
-    let (primary, is_icloud_drive) = {
-        let primary = crate::commands::wire_path::native(&path).unwrap_or_default();
-        let is_icloud_drive = crate::file_system::cloud_actions::is_in_icloud_drive(&primary);
-        (primary, is_icloud_drive)
-    };
-    #[cfg(target_os = "macos")]
-    let (gathering, quick) = {
-        // In memory: the route is read off each path, and a routed row's kind off the pane's
-        // listing (the right-clicked row's from the request).
-        let routed_rows_hold_a_folder = crate::menu::open_with::routed_rows_hold_a_folder(&services_paths, |row| {
-            if row == primary.as_path() {
-                Some(is_directory)
-            } else {
-                crate::menu::open_with::listed_row_is_folder(&pane.listing_id, row)
+        // What a macOS service, or a share service, would act on: the same rows, as paths,
+        // taken before `context_paths` moves into `MenuState`. A row with no native form (a phone,
+        // an archive member) is nothing the OS can act on.
+        #[cfg(target_os = "macos")]
+        let services_paths: Vec<std::path::PathBuf> = context_paths
+            .iter()
+            .filter_map(|row| crate::commands::wire_path::native(row).ok())
+            .collect();
+        // ❗ Nothing on this thread asks the disk, a provider, or LaunchServices: `on_main_thread`
+        // runs this body on the MAIN thread, and on a network share every such question is
+        // a round trip the whole app waits behind. The slow facts start first, on their own pool,
+        // and the cheap work below runs while they answer. `menu/context_menu_facts.rs`.
+        #[cfg(target_os = "macos")]
+        let started = std::time::Instant::now();
+        // The primary row as the OS names it: empty when it has none, which no provider or Drive
+        // item holds, so neither fact finds anything.
+        #[cfg(target_os = "macos")]
+        let (primary, is_icloud_drive) = {
+            let primary = crate::commands::wire_path::native(&path).unwrap_or_default();
+            let is_icloud_drive = crate::file_system::cloud_actions::is_in_icloud_drive(&primary);
+            (primary, is_icloud_drive)
+        };
+        #[cfg(target_os = "macos")]
+        let (gathering, quick) = {
+            // In memory: the route is read off each path, and a routed row's kind off the pane's
+            // listing (the right-clicked row's from the request).
+            let routed_rows_hold_a_folder = crate::menu::open_with::routed_rows_hold_a_folder(&services_paths, |row| {
+                if row == primary.as_path() {
+                    Some(is_directory)
+                } else {
+                    crate::menu::open_with::listed_row_is_folder(listing_id.as_ref()?, row)
+                }
+            });
+            let request = context_menu_facts::FactsRequest {
+                primary,
+                paths: services_paths.clone(),
+                is_directory,
+                routed_rows_hold_a_folder,
+                is_icloud_drive,
+                can_share: pane.can_share,
+                can_tag: pane.can_tag,
+                listing_id: listing_id.clone(),
+            };
+            let quick = context_menu_facts::QuickFacts {
+                is_icloud_drive,
+                offers_open_with: request.offers_open_with(),
+            };
+            (context_menu_facts::start(request), quick)
+        };
+
+        // Update menu context so on_menu_event has paths + bundle map for the new items.
+        stash_file_context(
+            &app.state::<MenuState<R>>(),
+            &path,
+            &filename,
+            context_paths,
+            listing_id,
+        );
+        let image_index = image_index_menu_state(&path);
+
+        // Waits out the grace period at most, then builds with what answered. Every later
+        // answer goes to the live menu, tagged with this menu's generation.
+        #[cfg(target_os = "macos")]
+        let generation = crate::menu::next_generation();
+        #[cfg(target_os = "macos")]
+        let collected = gathering.collect(started + context_menu_facts::GRACE, crate::menu::late_sink(generation));
+        #[cfg(target_os = "macos")]
+        log::debug!(
+            target: "menu",
+            "Right-click menu built after {} ms, {} facts ready, still out: {:?}",
+            started.elapsed().as_millis(),
+            collected.ready.len(),
+            collected.pending
+        );
+        #[cfg(target_os = "macos")]
+        let info = {
+            let (info, share_offer) = context_menu_facts::file_context_info(quick, collected.ready, &collected.pending);
+            // What a `Share` click performs from: this menu's offer, or nothing until the late
+            // one lands, so a click can never reach the last menu's. On the main thread, which a
+            // popup body always is.
+            match objc2::MainThreadMarker::new() {
+                Some(mtm) => crate::file_system::share::arm_offer(mtm, share_offer),
+                None => log::warn!(target: "menu", "Not on the main thread; the context menu's Share items do nothing"),
             }
-        });
-        let request = context_menu_facts::FactsRequest {
-            primary,
-            paths: services_paths.clone(),
+            app.state::<MenuState<R>>()
+                .context
+                .lock_ignore_poison()
+                .macos
+                .file_provider_offer = info.file_provider_offer.ready().cloned().flatten();
+            info
+        };
+        #[cfg(not(target_os = "macos"))]
+        let info = FileContextInfo;
+
+        let is_archive = !is_directory && cmdr_fs::archive_format::has_supported_archive_extension(&filename);
+        let rule_app_name = if is_archive {
+            crate::file_system::open_rules::host::rule_app_name_for(&filename)
+        } else {
+            None
+        };
+        let label_name = crate::menu::menu_label_name(&filename);
+        let facts = FileMenuFacts {
+            filename: &label_name,
             is_directory,
-            routed_rows_hold_a_folder,
-            is_icloud_drive,
-            can_share: pane.can_share,
-            can_tag: pane.can_tag,
-            listing_id: pane.listing_id.clone(),
+            is_archive,
+            rule_app_name: rule_app_name.as_deref(),
+            pane: pane_facts(&pane),
+            image_index,
+            target: TargetFacts {
+                count: target_count,
+                count_text: target.count_text.as_deref(),
+                size_text: target.size_text.as_deref(),
+            },
+            same_kind: same_kind.as_ref(),
         };
-        let quick = context_menu_facts::QuickFacts {
-            is_icloud_drive,
-            offers_open_with: request.offers_open_with(),
+        let result = build_context_menu(app, &facts, &info, &shortcuts).map_err(|e| e.to_string())?;
+
+        // Stash what an "Open with" click resolves its app through (`open-with:<bundle-id>`,
+        // `open-with-send-to:<index>`), and whether a row is a folder, which the primary row answers
+        // until the late list knows every row.
+        #[cfg(target_os = "macos")]
+        {
+            let state = app.state::<MenuState<R>>();
+            let mut picks = result.open_with_picks;
+            // Until the late list lands, the right-clicked row's kind read off its name, a package
+            // counting as a file as macOS's answer does (`send_to::remember`).
+            if info.open_with.is_pending() {
+                use crate::file_system::send_to::remember::{kind_by_name, rows_hold_a_folder};
+                picks.rows_hold_a_folder = rows_hold_a_folder([kind_by_name(&filename, is_directory)]);
+            }
+            picks.store_in(&mut state.context.lock_ignore_poison());
+        }
+
+        // AppKit's Services menu, borrowed for as long as this menu is up, pointed at the
+        // right-clicked rows rather than the pane selection. Answers `None` when the menu
+        // carries no Services item. ❗ The binding has to outlive `popup()` (which runs the
+        // tracking loop), so ❌ never `let _ =`: that would hand the menu back before it
+        // was ever shown.
+        #[cfg(target_os = "macos")]
+        let _services_loan = crate::menu::lend_services_menu(&result.menu, services_paths);
+
+        // Every image on the menu: SF Symbols on Cmdr's own items, the provider's logo on its
+        // actions, app icons in "Open with", service icons in "Share", and the tag circles.
+        // Same story as the loan above: Tauri hands out no `NSMenu` for a context menu, so the
+        // images land when the menu starts tracking, which happens inside `popup()`. ❌ Never
+        // `let _ =`.
+        #[cfg(target_os = "macos")]
+        let _icon_loan = crate::menu::lend_context_menu_icons(&result.menu, &info);
+
+        // The header line, restyled from "greyed-out command" to "header" at the same
+        // moment and for the same reason as the icons above. ❌ Never `let _ =`; if this
+        // never lands, the plain disabled item it replaces is still correct.
+        #[cfg(target_os = "macos")]
+        let _header_loan = crate::menu::lend_context_menu_header(&result.menu);
+
+        // The tag colors as Finder's one row of circles instead of seven stacked items, swapped
+        // in at the same moment and for the same reason. ❌ Never `let _ =`: its `Drop` also lets
+        // the row go of the items, which must not happen before `popup()` returns.
+        #[cfg(target_os = "macos")]
+        let _tag_row_loan =
+            crate::menu::lend_tag_row(&result.menu, info.applied_tag_colors.ready().unwrap_or(&[false; 8]));
+
+        // The facts that missed the grace period, landing on this menu while it's up. ❌ Never
+        // `let _ =`: its `Drop` is what makes a late answer for a closed menu go nowhere.
+        #[cfg(target_os = "macos")]
+        let _live_loan = if collected.pending.is_empty() {
+            None
+        } else {
+            crate::menu::lend_live_menu(result.late, generation, collected.cancel)
         };
-        (context_menu_facts::start(request), quick)
-    };
 
-    // Update menu context so on_menu_event has paths + bundle map for the new items.
-    stash_file_context(
-        &app.state::<MenuState<R>>(),
-        &path,
-        &filename,
-        context_paths,
-        &pane.listing_id,
-    );
-    let image_index = image_index_menu_state(&path);
+        popup_context_menu(&result.menu, window, anchor)?;
 
-    // Waits out the grace period at most, then builds with what answered. Every later
-    // answer goes to the live menu, tagged with this menu's generation.
-    #[cfg(target_os = "macos")]
-    let generation = crate::menu::next_generation();
-    #[cfg(target_os = "macos")]
-    let collected = gathering.collect(started + context_menu_facts::GRACE, crate::menu::late_sink(generation));
-    #[cfg(target_os = "macos")]
-    log::debug!(
-        target: "menu",
-        "Right-click menu built after {} ms, {} facts ready, still out: {:?}",
-        started.elapsed().as_millis(),
-        collected.ready.len(),
-        collected.pending
-    );
-    #[cfg(target_os = "macos")]
-    let info = {
-        let (info, share_offer) = context_menu_facts::file_context_info(quick, collected.ready, &collected.pending);
-        // What a `Share` click performs from: this menu's offer, or nothing until the late
-        // one lands, so a click can never reach the last menu's. On the main thread, which a
-        // sync command always is.
-        match objc2::MainThreadMarker::new() {
-            Some(mtm) => crate::file_system::share::arm_offer(mtm, share_offer),
-            None => log::warn!(target: "menu", "Not on the main thread; the context menu's Share items do nothing"),
-        }
-        app.state::<MenuState<R>>()
-            .context
-            .lock_ignore_poison()
-            .macos
-            .file_provider_offer = info.file_provider_offer.ready().cloned().flatten();
-        info
-    };
-    #[cfg(not(target_os = "macos"))]
-    let info = FileContextInfo;
-
-    let is_archive = !is_directory && cmdr_fs::archive_format::has_supported_archive_extension(&filename);
-    let rule_app_name = if is_archive {
-        crate::file_system::open_rules::host::rule_app_name_for(&filename)
-    } else {
-        None
-    };
-    let label_name = crate::menu::menu_label_name(&filename);
-    let facts = FileMenuFacts {
-        filename: &label_name,
-        is_directory,
-        is_archive,
-        rule_app_name: rule_app_name.as_deref(),
-        pane: pane_facts(&pane),
-        image_index,
-        target: TargetFacts {
-            count: target_count,
-            count_text: target.count_text.as_deref(),
-            size_text: target.size_text.as_deref(),
-        },
-        same_kind: same_kind.as_ref(),
-    };
-    let result = build_context_menu(app, &facts, &info, &shortcuts).map_err(|e| e.to_string())?;
-
-    // Stash what an "Open with" click resolves its app through (`open-with:<bundle-id>`,
-    // `open-with-send-to:<index>`), and whether a row is a folder, which the primary row answers
-    // until the late list knows every row.
-    #[cfg(target_os = "macos")]
-    {
-        let state = app.state::<MenuState<R>>();
-        let mut picks = result.open_with_picks;
-        // Until the late list lands, the right-clicked row's kind read off its name, a package
-        // counting as a file as macOS's answer does (`send_to::remember`).
-        if info.open_with.is_pending() {
-            use crate::file_system::send_to::remember::{kind_by_name, rows_hold_a_folder};
-            picks.rows_hold_a_folder = rows_hold_a_folder([kind_by_name(&filename, is_directory)]);
-        }
-        picks.store_in(&mut state.context.lock_ignore_poison());
-    }
-
-    // AppKit's Services menu, borrowed for as long as this menu is up, pointed at the
-    // right-clicked rows rather than the pane selection. Answers `None` when the menu
-    // carries no Services item. ❗ The binding has to outlive `popup()` (which runs the
-    // tracking loop), so ❌ never `let _ =`: that would hand the menu back before it
-    // was ever shown.
-    #[cfg(target_os = "macos")]
-    let _services_loan = crate::menu::lend_services_menu(&result.menu, services_paths);
-
-    // Every image on the menu: SF Symbols on Cmdr's own items, the provider's logo on its
-    // actions, app icons in "Open with", service icons in "Share", and the tag circles.
-    // Same story as the loan above: Tauri hands out no `NSMenu` for a context menu, so the
-    // images land when the menu starts tracking, which happens inside `popup()`. ❌ Never
-    // `let _ =`.
-    #[cfg(target_os = "macos")]
-    let _icon_loan = crate::menu::lend_context_menu_icons(&result.menu, &info);
-
-    // The header line, restyled from "greyed-out command" to "header" at the same
-    // moment and for the same reason as the icons above. ❌ Never `let _ =`; if this
-    // never lands, the plain disabled item it replaces is still correct.
-    #[cfg(target_os = "macos")]
-    let _header_loan = crate::menu::lend_context_menu_header(&result.menu);
-
-    // The tag colors as Finder's one row of circles instead of seven stacked items, swapped
-    // in at the same moment and for the same reason. ❌ Never `let _ =`: its `Drop` also lets
-    // the row go of the items, which must not happen before `popup()` returns.
-    #[cfg(target_os = "macos")]
-    let _tag_row_loan = crate::menu::lend_tag_row(&result.menu, info.applied_tag_colors.ready().unwrap_or(&[false; 8]));
-
-    // The facts that missed the grace period, landing on this menu while it's up. ❌ Never
-    // `let _ =`: its `Drop` is what makes a late answer for a closed menu go nowhere.
-    #[cfg(target_os = "macos")]
-    let _live_loan = if collected.pending.is_empty() {
-        None
-    } else {
-        crate::menu::lend_live_menu(result.late, generation, collected.cancel)
-    };
-
-    popup_context_menu(&result.menu, window, anchor)?;
-
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 /// Shows a native context menu for the breadcrumb path bar.
@@ -354,24 +388,36 @@ pub fn show_file_context_menu<R: Runtime>(
 /// `eject_volume_id` + `eject_volume_name` are set when the breadcrumb represents an
 /// ejectable volume; both must be present (or both absent) — the command stashes the
 /// id in `MenuState.volume_row_context` so `on_menu_event` can dispatch the click.
+/// `eject_volume_root` is that volume's root as the pane shows it, handed back with the click.
 /// `offer_eject_all` is the row's own `shares_disk_with_others`, which adds "Eject all".
 #[tauri::command]
 #[specta::specta]
-pub fn show_breadcrumb_context_menu<R: Runtime>(
+pub async fn show_breadcrumb_context_menu<R: Runtime>(
     window: Window<R>,
     shortcuts: ContextMenuShortcuts,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Result<(), String> {
-    let app = window.app_handle();
-    let state = app.state::<MenuState<R>>();
-    crate::menu::page_context::note_native_popup(&state);
-    let rows = breadcrumb_rows(&state, eject_volume_id, eject_volume_name, offer_eject_all);
-    let menu = build_popup(app, &rows, &shortcuts).map_err(|e| e.to_string())?;
-    focus_for_context_menu(&window);
-    menu.popup(window).map_err(|e| e.to_string())?;
-    Ok(())
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        let app = window.app_handle();
+        let state = app.state::<MenuState<R>>();
+        crate::menu::page_context::note_native_popup(&state);
+        let rows = breadcrumb_rows(
+            &state,
+            eject_volume_id,
+            eject_volume_name,
+            eject_volume_root,
+            offer_eject_all,
+        );
+        let menu = build_popup(app, &rows, &shortcuts).map_err(|e| e.to_string())?;
+        focus_for_context_menu(&window);
+        menu.popup(window).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
 }
 
 /// The breadcrumb menu's rows, with its eject target stashed so `on_menu_event` can read it back
@@ -381,6 +427,7 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     state: &MenuState<R>,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     offer_eject_all: bool,
 ) -> Vec<ContextRow> {
     // Disable the eject item while a write op touches this volume or its eject is
@@ -402,9 +449,11 @@ pub(super) fn breadcrumb_rows<R: Runtime>(
     if let (Some(id), Some(name)) = (eject_volume_id, eject_volume_name) {
         ctx.volume_id = id;
         ctx.volume_name = name;
+        ctx.volume_root = eject_volume_root;
     } else {
         ctx.volume_id.clear();
         ctx.volume_name.clear();
+        ctx.volume_root = None;
     }
     rows
 }
@@ -424,18 +473,22 @@ fn is_ejecting(volume_id: &str) -> bool {
 /// no sense on `..`, hence this dedicated one-item menu.
 #[tauri::command]
 #[specta::specta]
-pub fn show_parent_row_context_menu<R: Runtime>(
+pub async fn show_parent_row_context_menu<R: Runtime>(
     window: Window<R>,
     parent_path: String,
     anchor: Option<MenuAnchor>,
 ) -> Result<(), String> {
-    let app = window.app_handle();
-    let state = app.state::<MenuState<R>>();
-    crate::menu::page_context::note_native_popup(&state);
-    let rows = parent_row_rows(&state, parent_path);
-    let menu = build_popup(app, &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
-    popup_context_menu(&menu, window, anchor)?;
-    Ok(())
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        let app = window.app_handle();
+        let state = app.state::<MenuState<R>>();
+        crate::menu::page_context::note_native_popup(&state);
+        let rows = parent_row_rows(&state, parent_path);
+        let menu = build_popup(app, &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
+        popup_context_menu(&menu, window, anchor)?;
+        Ok(())
+    })
+    .await
 }
 
 /// Shows a native context menu for a tab (fire-and-forget).
@@ -446,39 +499,51 @@ pub fn show_parent_row_context_menu<R: Runtime>(
 /// times out.
 #[tauri::command]
 #[specta::specta]
-pub fn show_tab_context_menu(
+pub async fn show_tab_context_menu(
     window: Window<tauri::Wry>,
     is_pinned: bool,
     can_close: bool,
     has_other_unpinned_tabs: bool,
 ) -> Result<(), String> {
-    let app = window.app_handle().clone();
-    crate::menu::page_context::note_native_popup(&app.state::<MenuState<tauri::Wry>>());
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        let app = window.app_handle().clone();
+        crate::menu::page_context::note_native_popup(&app.state::<MenuState<tauri::Wry>>());
 
-    let rows = tab_menu(is_pinned, can_close, has_other_unpinned_tabs);
-    let menu = build_popup(&app, &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
-    focus_for_context_menu(&window);
-    menu.popup(window).map_err(|e| e.to_string())?;
+        let rows = tab_menu(is_pinned, can_close, has_other_unpinned_tabs);
+        let menu = build_popup(&app, &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
+        focus_for_context_menu(&window);
+        menu.popup(window).map_err(|e| e.to_string())?;
 
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
-/// Shows a file list header's Sort by popup over `pane` (fire-and-forget): the three dates, the
+/// Shows a file list header's popup over `pane` (fire-and-forget): the three dates, the
 /// `requested` column's checked. At the pointer for a right-click, under the Full date header's
-/// chevron (`anchor`) for its click or key. The pick comes back as `DateSortMenuPick`, carrying
-/// `pane`, from `on_menu_event`, same shape as [`show_tab_context_menu`].
+/// chevron (`anchor`) for its click or key. `columns` is a Full file pane's column state, which adds
+/// the column checks and "Automatic column widths" below the dates (`None` leaves them out). A pick
+/// comes back as `DateSortMenuPick` or `FullColumnsPick`, carrying `pane`, from `on_menu_event`,
+/// same shape as [`show_tab_context_menu`].
 #[tauri::command]
 #[specta::specta]
-pub fn show_date_sort_menu(
+pub async fn show_header_sort_menu(
     window: Window<tauri::Wry>,
     pane: crate::menu::PaneSide,
     requested: Option<cmdr_listing::SortColumn>,
+    columns: Option<crate::menu::HeaderColumns>,
     anchor: Option<MenuAnchor>,
 ) -> Result<(), String> {
-    crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
-    let rows = date_sort_menu(pane, requested);
-    let menu = build_popup(window.app_handle(), &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
-    popup_context_menu(&menu, window, anchor)
+    let rows = header_sort_menu(pane, requested, columns);
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
+        let menu =
+            build_popup(window.app_handle(), &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
+        popup_context_menu(&menu, window, anchor)
+    })
+    .await
 }
 
 /// Shows the function key bar's context menu (fire-and-forget): a single "Hide
@@ -487,14 +552,18 @@ pub fn show_date_sort_menu(
 /// [`show_tab_context_menu`].
 #[tauri::command]
 #[specta::specta]
-pub fn show_function_key_bar_context_menu(window: Window<tauri::Wry>) -> Result<(), String> {
-    let app = window.app_handle().clone();
-    crate::menu::page_context::note_native_popup(&app.state::<MenuState<tauri::Wry>>());
-    let menu =
-        build_popup(&app, &function_key_bar_menu(), &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
-    focus_for_context_menu(&window);
-    menu.popup(window).map_err(|e| e.to_string())?;
-    Ok(())
+pub async fn show_function_key_bar_context_menu(window: Window<tauri::Wry>) -> Result<(), String> {
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        let app = window.app_handle().clone();
+        crate::menu::page_context::note_native_popup(&app.state::<MenuState<tauri::Wry>>());
+        let menu =
+            build_popup(&app, &function_key_bar_menu(), &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
+        focus_for_context_menu(&window);
+        menu.popup(window).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
 }
 
 /// Shows the viewer's right-click menu over the file text (fire-and-forget), at the pointer.
@@ -503,11 +572,16 @@ pub fn show_function_key_bar_context_menu(window: Window<tauri::Wry>) -> Result<
 /// viewer's frontend, which reads it at open time.
 #[tauri::command]
 #[specta::specta]
-pub fn show_viewer_context_menu(window: Window<tauri::Wry>, has_selection: bool) -> Result<(), String> {
-    crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
-    let rows = viewer_text_menu(has_selection, Platform::current());
-    let menu = build_popup(window.app_handle(), &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
-    popup_context_menu(&menu, window, None)
+pub async fn show_viewer_context_menu(window: Window<tauri::Wry>, has_selection: bool) -> Result<(), String> {
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
+        let rows = viewer_text_menu(has_selection, Platform::current());
+        let menu =
+            build_popup(window.app_handle(), &rows, &ContextMenuShortcuts::default()).map_err(|e| e.to_string())?;
+        popup_context_menu(&menu, window, None)
+    })
+    .await
 }
 
 /// Shows a queue row's right-click menu (fire-and-forget), at the pointer. The window lists the
@@ -516,14 +590,19 @@ pub fn show_viewer_context_menu(window: Window<tauri::Wry>, has_selection: bool)
 /// [`show_tab_context_menu`].
 #[tauri::command]
 #[specta::specta]
-pub fn show_queue_row_context_menu(
+pub async fn show_queue_row_context_menu(
     window: Window<tauri::Wry>,
     entries: Vec<crate::menu::QueueRowMenuEntry>,
     shortcuts: ContextMenuShortcuts,
 ) -> Result<(), String> {
-    crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
-    let menu = build_popup(window.app_handle(), &queue_row_menu(&entries), &shortcuts).map_err(|e| e.to_string())?;
-    popup_context_menu(&menu, window, None)
+    let handle = window.clone();
+    on_main_thread(&handle, move || {
+        crate::menu::page_context::note_native_popup(&window.app_handle().state::<MenuState<tauri::Wry>>());
+        let menu =
+            build_popup(window.app_handle(), &queue_row_menu(&entries), &shortcuts).map_err(|e| e.to_string())?;
+        popup_context_menu(&menu, window, None)
+    })
+    .await
 }
 
 /// Hands the viewer bar's Edit > Copy or Select all to the native responder chain, for a view
@@ -551,13 +630,13 @@ pub(super) fn stash_file_context<R: Runtime>(
     path: &str,
     filename: &str,
     context_paths: Vec<String>,
-    listing_id: &str,
+    listing_id: Option<ListingId>,
 ) {
     let mut context = state.context.lock_ignore_poison();
     context.path = path.to_string();
     context.filename = filename.to_string();
     context.paths = context_paths;
-    context.listing_id = listing_id.to_string();
+    context.listing_id = listing_id;
     // The native menu fills both from the facts that answered in time, and later the live menu
     // from the ones that didn't; Windows' page menu fills the apps. Cleared first, so a click can
     // never reach the last menu's apps or provider actions.

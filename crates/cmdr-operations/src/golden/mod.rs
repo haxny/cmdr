@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items, recent_operations};
+use cmdr_operation_log::types::EntryType;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
@@ -35,7 +36,7 @@ use crate::host::OperationEventSink;
 use crate::types::{
     ConflictInfo, DryRunResult, ScanProgressEvent, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent,
     WriteErrorEvent, WriteLockedSourcesEvent, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
-    WriteSourcesGoneEvent,
+    WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
 
 // ── The recording sink ───────────────────────────────────────────────
@@ -91,6 +92,9 @@ impl OperationEventSink for TraceSink {
     }
     fn emit_locked_sources(&self, event: WriteLockedSourcesEvent) {
         self.record("write-locked-sources", &event);
+    }
+    fn emit_unopenable_archive(&self, event: WriteUnopenableArchiveEvent) {
+        self.record("write-unopenable-archive", &event);
     }
     fn emit_scan_progress(&self, _event: ScanProgressEvent) {}
     fn emit_scan_conflict(&self, conflict: ConflictInfo) {
@@ -184,7 +188,8 @@ fn journal(db: &Path) -> Value {
                     "rowRole": format!("{:?}", item.row_role),
                     "source": item.source_name,
                     "dest": item.dest_name,
-                    "size": item.size,
+                    // A folder's own size is the filesystem's (96 on APFS, 4096 on ext4), not behavior.
+                    "size": (item.entry_type != EntryType::Dir).then_some(item.size).flatten(),
                     "outcome": format!("{:?}", item.outcome),
                 })
             })

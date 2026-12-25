@@ -168,6 +168,10 @@
   "@commands.searchOpen.label": {
     "sourceHash": "179fed8"
   },
+  "commands.searchQuickFind.label": "Hledat v této složce a podsložkách",
+  "@commands.searchQuickFind.label": {
+    "sourceHash": "b8028f4"
+  },
   "commands.navGoToPath.label": "Otevřít složku…",
   "@commands.navGoToPath.label": {
     "sourceHash": "33de610"
@@ -207,6 +211,46 @@
   "commands.viewShowHidden.label": "Zobrazit nebo skrýt skryté soubory",
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
+  },
+  "commands.viewToggleAutoColumnWidths.label": "Zapnout nebo vypnout automatickou šířku sloupců",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "560988a"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Přizpůsobí šířku sloupců v zobrazení Podrobnosti souborům, nebo ponechá šířky nastavené přetažením.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
+  "commands.viewToggleColumnTags.label": "Zobrazit nebo skrýt sloupec Značky",
+  "@commands.viewToggleColumnTags.label": {
+    "sourceHash": "6fd3549"
+  },
+  "commands.viewToggleColumnTags.description": "Vypíše značky každé položky ve vlastním sloupci.",
+  "@commands.viewToggleColumnTags.description": {
+    "sourceHash": "e3d24df"
+  },
+  "commands.viewToggleColumnSize.label": "Zobrazit nebo skrýt sloupec Velikost",
+  "@commands.viewToggleColumnSize.label": {
+    "sourceHash": "cb2e863"
+  },
+  "commands.viewToggleColumnSize.description": "Zobrazí velikost každého souboru a celkovou velikost každé složky.",
+  "@commands.viewToggleColumnSize.description": {
+    "sourceHash": "566e77e"
+  },
+  "commands.viewToggleColumnDate.label": "Zobrazit nebo skrýt sloupec Datum",
+  "@commands.viewToggleColumnDate.label": {
+    "sourceHash": "736a4b8"
+  },
+  "commands.viewToggleColumnDate.description": "Zobrazí datum změny, nebo datum vytvoření či přidání, když podle něj řadíte.",
+  "@commands.viewToggleColumnDate.description": {
+    "sourceHash": "30a0201"
+  },
+  "commands.viewToggleColumnAttributes.label": "Zobrazit nebo skrýt sloupec Atributy",
+  "@commands.viewToggleColumnAttributes.label": {
+    "sourceHash": "150235b"
+  },
+  "commands.viewToggleColumnAttributes.description": "Zobrazí oprávnění a příznaky každé položky, například Zamčeno nebo Skryté.",
+  "@commands.viewToggleColumnAttributes.description": {
+    "sourceHash": "631d579"
   },
   "commands.viewCalculateFolderSizes.label": "Spočítat velikosti složek",
   "@commands.viewCalculateFolderSizes.label": {
@@ -299,6 +343,14 @@
   "commands.sortByAdded.label": "Seřadit podle data přidání",
   "@commands.sortByAdded.label": {
     "sourceHash": "d89aba6"
+  },
+  "commands.sortByTags.label": "Seřadit podle značek",
+  "@commands.sortByTags.label": {
+    "sourceHash": "3bfa3b5"
+  },
+  "commands.sortByAttributes.label": "Seřadit podle atributů",
+  "@commands.sortByAttributes.label": {
+    "sourceHash": "a2bd3b9"
   },
   "commands.sortAscending.label": "Seřadit vzestupně",
   "@commands.sortAscending.label": {
@@ -568,6 +620,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "2778526"
   },
+  "commands.paneFilterByTag.label": "Filtrovat podle značek…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Zobrazí jen soubory, které mají aspoň jednu z vybraných značek Finderu",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Hromadné přejmenování",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"
@@ -591,74 +651,6 @@
   "commands.tagsSwitchPane.label": "Přepnout mezi albem a stopami",
   "@commands.tagsSwitchPane.label": {
     "sourceHash": "848a730"
-  },
-  "commands.tagsEdit.label": "Upravit hodnotu pod kurzorem",
-  "@commands.tagsEdit.label": {
-    "sourceHash": "6feffdf"
-  },
-  "commands.tagsEditNumber.label": "Upravit číslo stopy pod kurzorem",
-  "@commands.tagsEditNumber.label": {
-    "sourceHash": "8e22423"
-  },
-  "commands.tagsPlay.label": "Přehrát nebo zastavit stopu pod kurzorem",
-  "@commands.tagsPlay.label": {
-    "sourceHash": "b8e65e9"
-  },
-  "commands.tagsOpenInPlayer.label": "Otevřít stopy v přehrávači",
-  "@commands.tagsOpenInPlayer.label": {
-    "sourceHash": "3fc2adc"
-  },
-  "commands.tagsReplace.label": "Najít a nahradit text v tagech",
-  "@commands.tagsReplace.label": {
-    "sourceHash": "b0469b0"
-  },
-  "commands.tagsCase.label": "Změnit velikost písmen v tagu",
-  "@commands.tagsCase.label": {
-    "sourceHash": "140feab"
-  },
-  "commands.tagsFormat.label": "Formátovat pole tagu",
-  "@commands.tagsFormat.label": {
-    "sourceHash": "914b0ec"
-  },
-  "commands.tagsCleanUp.label": "Vyčistit tagy",
-  "@commands.tagsCleanUp.label": {
-    "sourceHash": "b02383d"
-  },
-  "commands.tagsFromName.label": "Načíst tagy z názvů souborů",
-  "@commands.tagsFromName.label": {
-    "sourceHash": "382ca92"
-  },
-  "commands.tagsNumber.label": "Očíslovat stopy",
-  "@commands.tagsNumber.label": {
-    "sourceHash": "bc524cc"
-  },
-  "commands.tagsClearField.label": "Vymazat pole tagu",
-  "@commands.tagsClearField.label": {
-    "sourceHash": "da03dba"
-  },
-  "commands.tagsRemoveExtras.label": "Odstranit tagy navíc",
-  "@commands.tagsRemoveExtras.label": {
-    "sourceHash": "122f0a2"
-  },
-  "commands.tagsWrite.label": "Zapsat tagy do souborů",
-  "@commands.tagsWrite.label": {
-    "sourceHash": "534bc20"
-  },
-  "commands.tagsReview.label": "Posoudit změny a pak zapsat",
-  "@commands.tagsReview.label": {
-    "sourceHash": "7de2e09"
-  },
-  "commands.tagsUndo.label": "Odvolat poslední úpravu nebo zápis tagů",
-  "@commands.tagsUndo.label": {
-    "sourceHash": "b7863a0"
-  },
-  "commands.tagsRedo.label": "Opakovat poslední odvolanou úpravu tagů",
-  "@commands.tagsRedo.label": {
-    "sourceHash": "1b672b3"
-  },
-  "commands.tagsFilter.label": "Filtrovat stopy",
-  "@commands.tagsFilter.label": {
-    "sourceHash": "29f1004"
   },
   "commands.fileChangeAttributes.label": "Změnit atributy…",
   "@commands.fileChangeAttributes.label": {
@@ -1296,6 +1288,82 @@
   "@commands.tagsToggleRed.description": {
     "sourceHash": "c6e0bee"
   },
+  "commands.tagsEdit.label": "Značky…",
+  "@commands.tagsEdit.label": {
+    "sourceHash": "449cf54"
+  },
+  "commands.tagsEditValue.label": "Upravit hodnotu pod kurzorem",
+  "@commands.tagsEditValue.label": {
+    "sourceHash": "6feffdf"
+  },
+  "commands.tagsEditNumber.label": "Upravit číslo stopy pod kurzorem",
+  "@commands.tagsEditNumber.label": {
+    "sourceHash": "8e22423"
+  },
+  "commands.tagsPlay.label": "Přehrát nebo zastavit stopu pod kurzorem",
+  "@commands.tagsPlay.label": {
+    "sourceHash": "b8e65e9"
+  },
+  "commands.tagsOpenInPlayer.label": "Otevřít stopy v přehrávači",
+  "@commands.tagsOpenInPlayer.label": {
+    "sourceHash": "3fc2adc"
+  },
+  "commands.tagsReplace.label": "Najít a nahradit text v tagech",
+  "@commands.tagsReplace.label": {
+    "sourceHash": "b0469b0"
+  },
+  "commands.tagsCase.label": "Změnit velikost písmen v tagu",
+  "@commands.tagsCase.label": {
+    "sourceHash": "140feab"
+  },
+  "commands.tagsFormat.label": "Formátovat pole tagu",
+  "@commands.tagsFormat.label": {
+    "sourceHash": "914b0ec"
+  },
+  "commands.tagsCleanUp.label": "Vyčistit tagy",
+  "@commands.tagsCleanUp.label": {
+    "sourceHash": "b02383d"
+  },
+  "commands.tagsFromName.label": "Načíst tagy z názvů souborů",
+  "@commands.tagsFromName.label": {
+    "sourceHash": "382ca92"
+  },
+  "commands.tagsNumber.label": "Očíslovat stopy",
+  "@commands.tagsNumber.label": {
+    "sourceHash": "bc524cc"
+  },
+  "commands.tagsClearField.label": "Vymazat pole tagu",
+  "@commands.tagsClearField.label": {
+    "sourceHash": "da03dba"
+  },
+  "commands.tagsRemoveExtras.label": "Odstranit tagy navíc",
+  "@commands.tagsRemoveExtras.label": {
+    "sourceHash": "122f0a2"
+  },
+  "commands.tagsWrite.label": "Zapsat tagy do souborů",
+  "@commands.tagsWrite.label": {
+    "sourceHash": "534bc20"
+  },
+  "commands.tagsReview.label": "Posoudit změny a pak zapsat",
+  "@commands.tagsReview.label": {
+    "sourceHash": "7de2e09"
+  },
+  "commands.tagsUndo.label": "Odvolat poslední úpravu nebo zápis tagů",
+  "@commands.tagsUndo.label": {
+    "sourceHash": "b7863a0"
+  },
+  "commands.tagsRedo.label": "Opakovat poslední odvolanou úpravu tagů",
+  "@commands.tagsRedo.label": {
+    "sourceHash": "1b672b3"
+  },
+  "commands.tagsFilter.label": "Filtrovat stopy",
+  "@commands.tagsFilter.label": {
+    "sourceHash": "29f1004"
+  },
+  "commands.tagsEdit.description": "Přidá, odstraní nebo přejmenuje značky Finderu u vybraných souborů",
+  "@commands.tagsEdit.description": {
+    "sourceHash": "b09b954"
+  },
   "commands.tagsToggleOrange.label": "Přepnout oranžovou značku",
   "@commands.tagsToggleOrange.label": {
     "sourceHash": "d0c0702"
@@ -1619,6 +1687,14 @@
   "commands.suggestedOpsShow.description": "Zobrazí operace se soubory navržené AI k posouzení a nechá tě rozhodnout, co se spustí",
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "7efe8c9"
+  },
+  "commands.activityShow.label": "Aktivita AI",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Zobrazí, co Ask Cmdr a další aplikace AI přečetly, navrhly a změnily",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
   },
   "commands.helpViewDebugLog.label": "Zobrazit ladicí protokol",
   "@commands.helpViewDebugLog.label": {

@@ -212,7 +212,7 @@ export const fileHandlers = {
   },
 
   'file.multiRename': ({ ctx }) => {
-    ctx.dialogs.showMultiRename()
+    ctx.dialogs.showMultiRename({ byPerson: ctx.source !== 'mcp' })
   },
 
   // Fork: a no-op with the `multiRename.tagEditor` setting off or nothing selected (`open-tags.ts`).

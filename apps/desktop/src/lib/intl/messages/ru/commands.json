@@ -168,6 +168,10 @@
   "@commands.searchOpen.label": {
     "sourceHash": "179fed8"
   },
+  "commands.searchQuickFind.label": "Найти в этой папке и вложенных папках",
+  "@commands.searchQuickFind.label": {
+    "sourceHash": "b8028f4"
+  },
   "commands.navGoToPath.label": "Переход к папке…",
   "@commands.navGoToPath.label": {
     "sourceHash": "33de610"
@@ -207,6 +211,46 @@
   "commands.viewShowHidden.label": "Переключить показ скрытых файлов",
   "@commands.viewShowHidden.label": {
     "sourceHash": "6aa9b55"
+  },
+  "commands.viewToggleAutoColumnWidths.label": "Переключить автоматическую ширину колонок",
+  "@commands.viewToggleAutoColumnWidths.label": {
+    "sourceHash": "560988a"
+  },
+  "commands.viewToggleAutoColumnWidths.description": "Подогнать колонки подробного режима под файлы или сохранить ширину, заданную перетягиванием.",
+  "@commands.viewToggleAutoColumnWidths.description": {
+    "sourceHash": "7347328"
+  },
+  "commands.viewToggleColumnTags.label": "Показать или скрыть колонку «Теги»",
+  "@commands.viewToggleColumnTags.label": {
+    "sourceHash": "6fd3549"
+  },
+  "commands.viewToggleColumnTags.description": "Показать теги каждого объекта в отдельной колонке.",
+  "@commands.viewToggleColumnTags.description": {
+    "sourceHash": "e3d24df"
+  },
+  "commands.viewToggleColumnSize.label": "Показать или скрыть колонку «Размер»",
+  "@commands.viewToggleColumnSize.label": {
+    "sourceHash": "cb2e863"
+  },
+  "commands.viewToggleColumnSize.description": "Показать размер каждого файла и общий размер каждой папки.",
+  "@commands.viewToggleColumnSize.description": {
+    "sourceHash": "566e77e"
+  },
+  "commands.viewToggleColumnDate.label": "Показать или скрыть колонку «Дата»",
+  "@commands.viewToggleColumnDate.label": {
+    "sourceHash": "736a4b8"
+  },
+  "commands.viewToggleColumnDate.description": "Показать дату изменения, а при сортировке по дате создания или добавления — эту дату.",
+  "@commands.viewToggleColumnDate.description": {
+    "sourceHash": "30a0201"
+  },
+  "commands.viewToggleColumnAttributes.label": "Показать или скрыть колонку «Атрибуты»",
+  "@commands.viewToggleColumnAttributes.label": {
+    "sourceHash": "150235b"
+  },
+  "commands.viewToggleColumnAttributes.description": "Показать права доступа и флаги каждого объекта, например «Защита» или «Скрытый».",
+  "@commands.viewToggleColumnAttributes.description": {
+    "sourceHash": "631d579"
   },
   "commands.viewCalculateFolderSizes.label": "Вычислить размеры папок",
   "@commands.viewCalculateFolderSizes.label": {
@@ -299,6 +343,14 @@
   "commands.sortByAdded.label": "Сортировать по дате добавления",
   "@commands.sortByAdded.label": {
     "sourceHash": "d89aba6"
+  },
+  "commands.sortByTags.label": "Сортировать по тегам",
+  "@commands.sortByTags.label": {
+    "sourceHash": "3bfa3b5"
+  },
+  "commands.sortByAttributes.label": "Сортировать по атрибутам",
+  "@commands.sortByAttributes.label": {
+    "sourceHash": "a2bd3b9"
   },
   "commands.sortAscending.label": "Сортировать по возрастанию",
   "@commands.sortAscending.label": {
@@ -568,6 +620,14 @@
   "@commands.paneQuickFilter.description": {
     "sourceHash": "e531430"
   },
+  "commands.paneFilterByTag.label": "Фильтровать по тегам…",
+  "@commands.paneFilterByTag.label": {
+    "sourceHash": "ce78a9f"
+  },
+  "commands.paneFilterByTag.description": "Показать только файлы, у которых есть хотя бы один из выбранных тегов Finder",
+  "@commands.paneFilterByTag.description": {
+    "sourceHash": "982f0f7"
+  },
   "commands.fileMultiRename.label": "Групповое переименование",
   "@commands.fileMultiRename.label": {
     "sourceHash": "5ceb1a2"
@@ -591,74 +651,6 @@
   "commands.tagsSwitchPane.label": "Switch between the album and the tracks",
   "@commands.tagsSwitchPane.label": {
     "sourceHash": "848a730"
-  },
-  "commands.tagsEdit.label": "Edit the value under the cursor",
-  "@commands.tagsEdit.label": {
-    "sourceHash": "6feffdf"
-  },
-  "commands.tagsEditNumber.label": "Edit the track number under the cursor",
-  "@commands.tagsEditNumber.label": {
-    "sourceHash": "8e22423"
-  },
-  "commands.tagsPlay.label": "Play or stop the track under the cursor",
-  "@commands.tagsPlay.label": {
-    "sourceHash": "b8e65e9"
-  },
-  "commands.tagsOpenInPlayer.label": "Open the tracks in foobar2000",
-  "@commands.tagsOpenInPlayer.label": {
-    "sourceHash": "a9b3c34"
-  },
-  "commands.tagsReplace.label": "Find and replace in the tags",
-  "@commands.tagsReplace.label": {
-    "sourceHash": "b0469b0"
-  },
-  "commands.tagsCase.label": "Change the case of a tag",
-  "@commands.tagsCase.label": {
-    "sourceHash": "140feab"
-  },
-  "commands.tagsFormat.label": "Format a tag field",
-  "@commands.tagsFormat.label": {
-    "sourceHash": "914b0ec"
-  },
-  "commands.tagsCleanUp.label": "Clean up the tags",
-  "@commands.tagsCleanUp.label": {
-    "sourceHash": "b02383d"
-  },
-  "commands.tagsFromName.label": "Read the tags from the file names",
-  "@commands.tagsFromName.label": {
-    "sourceHash": "382ca92"
-  },
-  "commands.tagsNumber.label": "Number the tracks",
-  "@commands.tagsNumber.label": {
-    "sourceHash": "bc524cc"
-  },
-  "commands.tagsClearField.label": "Clear a tag field",
-  "@commands.tagsClearField.label": {
-    "sourceHash": "da03dba"
-  },
-  "commands.tagsRemoveExtras.label": "Remove extra tags",
-  "@commands.tagsRemoveExtras.label": {
-    "sourceHash": "122f0a2"
-  },
-  "commands.tagsWrite.label": "Write the tags into the files",
-  "@commands.tagsWrite.label": {
-    "sourceHash": "534bc20"
-  },
-  "commands.tagsReview.label": "Review the changes, then write",
-  "@commands.tagsReview.label": {
-    "sourceHash": "7de2e09"
-  },
-  "commands.tagsUndo.label": "Undo the last tag write",
-  "@commands.tagsUndo.label": {
-    "sourceHash": "b26cf96"
-  },
-  "commands.tagsRedo.label": "Redo the last undone tag edit",
-  "@commands.tagsRedo.label": {
-    "sourceHash": "1b672b3"
-  },
-  "commands.tagsFilter.label": "Filter the tracks",
-  "@commands.tagsFilter.label": {
-    "sourceHash": "29f1004"
   },
   "commands.fileChangeAttributes.label": "Изменить атрибуты…",
   "@commands.fileChangeAttributes.label": {
@@ -1296,6 +1288,82 @@
   "@commands.tagsToggleRed.description": {
     "sourceHash": "c6e0bee"
   },
+  "commands.tagsEdit.label": "Теги…",
+  "@commands.tagsEdit.label": {
+    "sourceHash": "449cf54"
+  },
+  "commands.tagsEditValue.label": "Edit the value under the cursor",
+  "@commands.tagsEditValue.label": {
+    "sourceHash": "6feffdf"
+  },
+  "commands.tagsEditNumber.label": "Edit the track number under the cursor",
+  "@commands.tagsEditNumber.label": {
+    "sourceHash": "8e22423"
+  },
+  "commands.tagsPlay.label": "Play or stop the track under the cursor",
+  "@commands.tagsPlay.label": {
+    "sourceHash": "b8e65e9"
+  },
+  "commands.tagsOpenInPlayer.label": "Open the tracks in foobar2000",
+  "@commands.tagsOpenInPlayer.label": {
+    "sourceHash": "a9b3c34"
+  },
+  "commands.tagsReplace.label": "Find and replace in the tags",
+  "@commands.tagsReplace.label": {
+    "sourceHash": "b0469b0"
+  },
+  "commands.tagsCase.label": "Change the case of a tag",
+  "@commands.tagsCase.label": {
+    "sourceHash": "140feab"
+  },
+  "commands.tagsFormat.label": "Format a tag field",
+  "@commands.tagsFormat.label": {
+    "sourceHash": "914b0ec"
+  },
+  "commands.tagsCleanUp.label": "Clean up the tags",
+  "@commands.tagsCleanUp.label": {
+    "sourceHash": "b02383d"
+  },
+  "commands.tagsFromName.label": "Read the tags from the file names",
+  "@commands.tagsFromName.label": {
+    "sourceHash": "382ca92"
+  },
+  "commands.tagsNumber.label": "Number the tracks",
+  "@commands.tagsNumber.label": {
+    "sourceHash": "bc524cc"
+  },
+  "commands.tagsClearField.label": "Clear a tag field",
+  "@commands.tagsClearField.label": {
+    "sourceHash": "da03dba"
+  },
+  "commands.tagsRemoveExtras.label": "Remove extra tags",
+  "@commands.tagsRemoveExtras.label": {
+    "sourceHash": "122f0a2"
+  },
+  "commands.tagsWrite.label": "Write the tags into the files",
+  "@commands.tagsWrite.label": {
+    "sourceHash": "534bc20"
+  },
+  "commands.tagsReview.label": "Review the changes, then write",
+  "@commands.tagsReview.label": {
+    "sourceHash": "7de2e09"
+  },
+  "commands.tagsUndo.label": "Undo the last tag write",
+  "@commands.tagsUndo.label": {
+    "sourceHash": "b26cf96"
+  },
+  "commands.tagsRedo.label": "Redo the last undone tag edit",
+  "@commands.tagsRedo.label": {
+    "sourceHash": "1b672b3"
+  },
+  "commands.tagsFilter.label": "Filter the tracks",
+  "@commands.tagsFilter.label": {
+    "sourceHash": "29f1004"
+  },
+  "commands.tagsEdit.description": "Добавить, удалить или переименовать теги Finder у выделенных файлов",
+  "@commands.tagsEdit.description": {
+    "sourceHash": "b09b954"
+  },
   "commands.tagsToggleOrange.label": "Переключить оранжевый тег",
   "@commands.tagsToggleOrange.label": {
     "sourceHash": "d0c0702"
@@ -1619,6 +1687,14 @@
   "commands.suggestedOpsShow.description": "Показать файловые операции, предложенные ИИ, чтобы решить, какие из них выполнить",
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "5468fcf"
+  },
+  "commands.activityShow.label": "Действия ИИ",
+  "@commands.activityShow.label": {
+    "sourceHash": "004ebca"
+  },
+  "commands.activityShow.description": "Показать, что Ask Cmdr и другие приложения ИИ прочитали, предложили и изменили",
+  "@commands.activityShow.description": {
+    "sourceHash": "fbdcb67"
   },
   "commands.helpViewDebugLog.label": "Просмотреть журнал отладки",
   "@commands.helpViewDebugLog.label": {

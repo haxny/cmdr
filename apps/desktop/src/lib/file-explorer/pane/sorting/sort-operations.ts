@@ -13,7 +13,8 @@
  * the command bodies.
  */
 
-import { resortListing, showDateSortMenu, type MenuAnchor } from '#lib/tauri-commands/index.js'
+import { resortListing, showHeaderSortMenu, type MenuAnchor } from '#lib/tauri-commands/index.js'
+import type { HeaderColumns } from '#lib/ipc/bindings.js'
 import { getDirectorySortMode } from '#lib/settings/reactive-settings.svelte.js'
 import { getSnapshot, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import { nextSnapshotSort, sortSnapshot } from '#lib/search/snapshot-sort.svelte.js'
@@ -33,6 +34,12 @@ export interface SortOperationsDeps {
   setPaneSort: (pane: 'left' | 'right', sortBy: SortColumn, sortOrder: SortOrder) => void
   getShowHiddenFiles: () => boolean
   getFocusedPane: () => 'left' | 'right'
+  /**
+   * The pane's Full-view column state (visible columns and "Automatic column widths") where its
+   * columns are the user's to set (a file pane's Full view), else `null`: the header popup shows its
+   * column rows only then.
+   */
+  getHeaderColumns?: (pane: 'left' | 'right') => HeaderColumns | null
 }
 
 export interface SortOperations {
@@ -50,10 +57,10 @@ export interface SortOperations {
   setSortColumn: (column: SortColumn, pane?: 'left' | 'right') => void
   /** Sets the sort order for a pane (defaults to focused). Palette entry. */
   setSortOrder: (order: 'asc' | 'desc' | 'toggle', pane?: 'left' | 'right') => void
-  /** Opens the header's native Sort by popup over `pane`, its requested column checked: at
-   *  `anchor` (the chevron), or at the pointer when `null` (a right-click). Resolves when the
-   *  menu closes; the pick comes back through `pickSortColumn`. */
-  openDateSortMenu: (pane: 'left' | 'right', anchor: MenuAnchor | null) => Promise<void>
+  /** Opens the header's native popup over `pane`, its requested column checked: at
+   *  `anchor` (the menu button), or at the pointer when `null` (a right-click). Resolves when the
+   *  menu closes; a sort pick comes back through `pickSortColumn`. */
+  openHeaderSortMenu: (pane: 'left' | 'right', anchor: MenuAnchor | null) => Promise<void>
   /** A Sort by popup pick: sorts `pane` by `column` at its default order, or does nothing
    *  when that's the column the pane already asked for (the checked item). */
   pickSortColumn: (pane: 'left' | 'right', column: SortColumn) => Promise<void>
@@ -89,31 +96,52 @@ export function createSortOperations(deps: SortOperationsDeps): SortOperations {
 
   async function sortPane(pane: 'left' | 'right', column: SortColumn, order: SortOrder, persist: boolean) {
     const ref = deps.getPaneRef(pane)
-    if (!ref?.getListingId()) return
-    const previous = deps.getPaneSort(pane).sortBy
-    await ref.getRowState().changeView({
-      isCurrent: () => deps.getPaneRef(pane) === ref,
-      request: (token) => {
-        const state = collectSortState(ref)
-        return resortListing(
-          token.listingId,
-          column,
-          order,
-          state.cursorFilename,
-          token.includeHidden,
-          state.backendSelection,
-          getDirectorySortMode(),
-          token.sequence,
-        )
-      },
-      install: (result) => {
-        // The REQUESTED column persists; the result's effective one only orders the rows.
-        if (persist) deps.setPaneSort(pane, column, order)
-        const effects = ref.applyRowResult(result)
-        if (persist) sayWhyFallback(pane, { previous, requested: column, effective: result.effectiveSortBy })
-        return effects
-      },
-    })
+    const listingId = ref?.getListingId()
+    if (!ref || !listingId) return
+    const previousSort = deps.getPaneSort(pane)
+    const previous = previousSort.sortBy
+    // The tag sort is the only one the backend can make wait (until every row's tags are read). A re-sort
+    // still waiting is replaced by this one: it goes out ahead of the queue, because the backend ends the
+    // held call only when the newer one arrives, and that call then ends quietly (`superseded`).
+    const hold = ref.getSortHold()
+    const replacesHold = hold.active
+    hold.release()
+    // A re-sort the user didn't start (a settings flip) is of a column the pane already shows settled,
+    // so only a picked column holds. Escape sorts back by what the pane showed before the pick.
+    const holdToken =
+      persist && column === 'tags'
+        ? hold.begin(listingId, () => {
+            void sortPane(pane, previousSort.sortBy, previousSort.sortOrder, false)
+          })
+        : null
+    try {
+      await ref.getRowState().changeView({
+        jumpQueue: replacesHold,
+        isCurrent: () => deps.getPaneRef(pane) === ref,
+        request: (token) => {
+          const state = collectSortState(ref)
+          return resortListing(
+            token.listingId,
+            column,
+            order,
+            state.cursorFilename,
+            token.includeHidden,
+            state.backendSelection,
+            getDirectorySortMode(),
+            token.sequence,
+          )
+        },
+        install: (result) => {
+          // The REQUESTED column persists; the result's effective one only orders the rows.
+          if (persist) deps.setPaneSort(pane, column, order)
+          const effects = ref.applyRowResult(result)
+          if (persist) sayWhyFallback(pane, { previous, requested: column, effective: result.effectiveSortBy })
+          return effects
+        },
+      })
+    } finally {
+      if (holdToken !== null) hold.end(holdToken)
+    }
   }
   /**
    * The snapshot id a pane is showing, or `null` for an ordinary pane.
@@ -248,8 +276,8 @@ export function createSortOperations(deps: SortOperationsDeps): SortOperations {
     return deps.getPaneSort(pane).sortBy
   }
 
-  async function openDateSortMenu(pane: 'left' | 'right', anchor: MenuAnchor | null): Promise<void> {
-    await showDateSortMenu(pane, requestedColumn(pane), anchor)
+  async function openHeaderSortMenu(pane: 'left' | 'right', anchor: MenuAnchor | null): Promise<void> {
+    await showHeaderSortMenu(pane, requestedColumn(pane), deps.getHeaderColumns?.(pane) ?? null, anchor)
   }
 
   async function pickSortColumn(pane: 'left' | 'right', column: SortColumn): Promise<void> {
@@ -264,7 +292,7 @@ export function createSortOperations(deps: SortOperationsDeps): SortOperations {
     setSort,
     setSortColumn,
     setSortOrder,
-    openDateSortMenu,
+    openHeaderSortMenu,
     pickSortColumn,
   }
 }

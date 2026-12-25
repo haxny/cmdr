@@ -95,7 +95,9 @@ risk.
 ### 2. Other local processes
 
 - **Entry points**:
-  - **The Cmdr MCP server** (for AI assistants driving the app): HTTP on `127.0.0.1`.
+  - **The Cmdr MCP server** (for AI agents driving the app): the agent socket, a Unix domain socket in an owner-only
+    folder of the data dir (a named pipe on Windows) that the bundled `cmdr mcp` forwards to. Debug and `playwright-e2e`
+    builds also serve HTTP on `127.0.0.1`; release builds have no TCP listener.
   - **`llama-server`** (local AI): a child process on a loopback port.
   - **Apple Events**: "open documents" and "Reveal in Cmdr" (`NSFileViewer`).
   - **The Services menu, drag and drop in, and the Dock menu.**
@@ -103,12 +105,17 @@ risk.
 - **Threats**: another process (or a web page through DNS rebinding) driving Cmdr to copy, delete, or exfiltrate files;
   command injection through a crafted path; a planted helper binary.
 - **Mitigations**:
-  - **MCP server**: off by default in release builds and turned on by a developer setting. Once on, it binds loopback
-    only, requires a per-start random bearer token on every request (compared in constant time), stores that token in an
-    owner-only file, and refuses a non-localhost `Origin`. The token is what stops DNS rebinding. A refused `Origin` is
-    also shown to the person, and every refusal lands in the security event log. Mechanism:
-    `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication, `docs/security.md` § Telling the person about a
-    refused access attempt.
+  - **MCP server**: off by default and turned on by a setting. In a release build it's the agent socket alone: no port,
+    no token on disk, no DNS-rebinding surface. The socket's folder is `0700` and the socket `0600`, so another user
+    can't connect; the pipe has an owner-only DACL, refuses remote clients, and won't start if someone else holds its
+    name, and `cmdr` checks the pipe's server runs as its user. Each connection's peer is read from the kernel at accept
+    (macOS: the audit token, pinned and rechecked after every read, so a peer that `exec`s something else is dropped
+    before its bytes count) and recorded with an identity level, a label for grants (getcmdr/cmdr#1994), never a lock:
+    same-user code can pose as any agent. The debug-only HTTP door binds loopback only, requires a per-start random
+    bearer token on every request (compared in constant time), stores that token in an owner-only file, and refuses a
+    non-localhost `Origin`. A refused `Origin` is also shown to the person, and every refusal lands in the security
+    event log. Mechanism: `apps/desktop/src-tauri/src/mcp/DETAILS.md` § The agent socket; the HTTP door's is
+    `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication; and `docs/security.md` § The agent socket.
   - **Apple Events and the "Open in Cmdr" service** only navigate: an incoming path raises the window, opens at most one
     pane's worth of tabs, and moves the cursor, nothing more (`apps/desktop/src-tauri/src/reveal/CLAUDE.md`). Any app
     can call the service. Cmdr registers no URL scheme.
@@ -121,9 +128,18 @@ risk.
   - **A helper Cmdr finds comes only from folders the user or an administrator controls** (`docs/security.md` § Helper
     tools).
 - **Residual risk**:
-  - With MCP turned on, a holder of the token can work the app and read Cmdr's own views and what it shows, and can open
-    dialogs a person confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists
-    only in debug and `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
+  - With MCP turned on, any process running as the user can connect to the socket (and, in a debug build, a holder of
+    the token to the HTTP door), work the app, read Cmdr's own views and what it shows, and open dialogs a person
+    confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists only in debug and
+    `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
+  - Agent grants (getcmdr/cmdr#1994) will narrow that per agent. The part that judges a call against a grant is in
+    (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave
+    open: a same-user program that swaps a folder for a link between Cmdr's check and the read can make one listing show
+    names from elsewhere, and can move a create the same way; a pane action is judged by where the window says it is
+    when it's asked, so a person navigating in that moment can put one step in another folder (a write there refuses);
+    and how long a refusal takes isn't hidden beyond never looking outside, nor that an answer read from Cmdr's own
+    memory (a search of the index) takes a few milliseconds longer the more the index holds. Any of these needs code
+    already running as the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
@@ -145,8 +161,17 @@ risk.
     `pdf-extract`/`lopdf`, `image` headers only, `kamadak-exif`, `gix`). Heavy decoding of images and previews runs in
     Apple frameworks, and Quick Look and Vision run out of process.
   - **Archive paths**: one choke point sanitizes every entry name when the archive is indexed (no `..`, absolute paths
-    clamped, depth capped), entry counts are capped, symlinks and hardlinks are never recreated as links, setuid bits
-    are stripped, and decompression streams in small chunks (`crates/cmdr-archive/CLAUDE.md`).
+    clamped, depth capped), entry counts are capped, setuid bits are stripped, and decompression streams in small chunks
+    (`crates/cmdr-archive/CLAUDE.md`).
+  - **Links in an archive** come out as links, exactly as stored, wherever they point: a link does harm only when
+    something goes through it. So Cmdr makes an archive's links after every file and folder of the operation, never in
+    place of a folder and never in place of anything the same extract wrote, asks again that every folder on the way is
+    a real one before a link is made in it or its date is set, sets no date, mode, or quarantine mark on a link, treats
+    one already at the destination as a leaf, looks at the folders again before each further part of a synchronize run
+    or a drag, and takes links away by themselves on a stop or an undo. One that can't be made is left out and named,
+    never replaced by a stand-in file. A tar's hard link lands as a file of its own, never as a second name. The rules,
+    each route, and their tests: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land
+    last". An agent's copy, extract, or move makes no links at all.
   - **PDF parsing** in `inspect_file` runs under panic containment with size and time caps (`docs/security.md` § Cloud
     AI egress, the `inspect_file` item).
   - **Copy and delete** don't descend into symlinks, copy a link as a link, and write through temp+rename
@@ -162,15 +187,22 @@ risk.
     "verified" (`crates/cmdr-about/DETAILS.md`). The signature is read through the Security framework on a bounded pool
     thread, and its one check covers the main executable only (`apps/desktop/src-tauri/src/about/DETAILS.md` § The code
     signature).
-  - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, the card's quarantine and WhereFroms
-    decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI lane
-    nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
+  - **Fuzzing**: fuzz targets cover archive names, indexes, and links, PDF, image headers, the card's quarantine and
+    WhereFroms decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI
+    lane nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
 - **Residual risk**:
   - **Parsers run in Cmdr's process, unsandboxed, with Full Disk Access.** A memory-safety bug in a native dependency or
     Apple framework (ImageIO is a classic target) reached through a downloaded file would run with the user's full file
     access. Low likelihood, high impact; the main mitigation is staying current on macOS and dependencies. Accepted for
     the CRA (2026-10-16): only ImageIO (in the image index, off by default) and the zstd decoder for zip entries parse
     untrusted bytes natively, the rest is Rust, and the viewer renders images and PDFs in WebKit's sandboxed process.
+  - **A link from an archive stays on the disk after the extract**, as with every other tool. It can point anywhere, so
+    a program that later writes to a path under it (an extractor that follows links, a script) writes where it leads.
+    Cmdr's own later copies and extracts don't. Accepted: it's what the archive says, and an app doesn't open without
+    its links.
+  - **A local process that swaps a folder for a link in the instant between Cmdr's look and its write** isn't seen: the
+    write opens by path. It already runs as the user. Another extract of Cmdr's can't do it, since no link takes a
+    folder's place. Low.
   - **Decompression bombs** are bounded by disk space and cancelation, not by a ratio cap. Low impact.
   - **Filenames aren't stripped of control and bidi characters**, so a name can look like something else in a log line
     or a confirmation. Low.
@@ -205,9 +237,12 @@ risk.
     (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Listed names are untrusted").
   - **Typed error policy per backend**, so a server's error text never decides control flow (`AGENTS.md` § Hard rules).
 - **Residual risk**:
-  - **Plaintext is the user's call**: WebDAV and custom S3 endpoints accept `http://`, which sends WebDAV's Basic auth
-    in the clear. SMB encryption is used when the server or share asks, and not demanded otherwise; SMB 2.0.2 and 2.1
-    are still offered for old NAS boxes. On a hostile LAN this exposes credentials or file traffic. Medium.
+  - **Plaintext is the user's call**: WebDAV and custom S3 endpoints accept `http://`. Over it, WebDAV signs in with
+    Digest where the server offers one that works, so the password stays off the wire; a server without one gets Basic,
+    in the clear, and someone who can change the traffic can force that (`crates/cmdr-webdav/DETAILS.md` § "Both
+    offered"). The files are readable either way. SMB encryption is used when the server or share asks, and not demanded
+    otherwise; SMB 2.0.2 and 2.1 are still offered for old NAS boxes. On a hostile LAN this exposes credentials or file
+    traffic. Medium.
   - **A spoofed Bonjour answer** can impersonate a saved SMB server name and receive an NTLMv2 response that can be
     cracked offline. Medium likelihood on untrusted networks, impact bounded by password strength.
   - **No Kerberos**, so domain-joined shares use NTLMv2 with stored passwords.
@@ -257,6 +292,11 @@ risk.
     that version isn't downloaded again this session (`docs/security.md` § Telling the person about a refused access
     attempt).
   - **Release builds are Developer ID signed and notarized** (`docs/guides/apple-signing-and-notarization.md`).
+  - **A release's app carries exactly three entitlements and the "Cmdr Developer ID" provisioning profile**, so it alone
+    owns the agent grant store's keychain group; none of the three is a hardened-runtime hole (`docs/security.md` §
+    Entitlements). The `sign` job refuses a release whose app holds anything else, whose `Contents/Helpers/cmdr` holds
+    any entitlement, or whose profile doesn't list the signing certificate or expires within 180 days
+    (`docs/guides/releasing.md` § The provisioning profile).
   - **The release pipeline**: release tags are SSH-signed and verified against `.github/release-signers` before a build
     starts; only admins can create `v*` tags (a repository ruleset); the only jobs that sign run in a `release`
     environment that only `v*` tags can deploy to, and no signing secret exists at repo level, so a branch workflow
@@ -284,6 +324,11 @@ risk.
     needs David's account to approve `sign` (`docs/guides/releasing.md` § Signing secrets). A deployment-protection rule
     that verifies the tag signature outside the tagged commit would close the rest; it isn't in place yet.
   - **No reproducible builds**, so a reviewer can't rebuild and compare a release.
+  - **Every macOS launch depends on the provisioning profile.** AMFI refuses to launch an app whose profile has expired
+    or doesn't cover its entitlements, installed copies included. The profile runs to 2044-12-14 and the pipeline stops
+    releasing 180 days before that or on a certificate it doesn't list, so users don't get a build that won't open. The
+    Apple Developer account was already a hard dependency (the Developer ID certificate); the profile adds a second date
+    to watch.
   - **A malicious build from inside the release pipeline still gets signed.** Signing locally checks where an archive
     was built, not what went into it, so a compromised third-party action or dependency in the compile job still ships
     to every install. What local signing removes is the key itself leaking from GitHub, and an archive swapped on the
@@ -311,24 +356,27 @@ risk.
   status on disk.
 - **Threats**: forged licenses (the production signing key leaking), a forged or replayed "revoked" answer (a
   TLS-intercepting proxy, or whoever holds a lapsed domain), and tampering with local status.
-- **Mitigations**: Ed25519 signatures checked offline against a public key per build mode; the production private key
-  exists only as a Cloudflare Worker secret (`docs/security.md` § License signing keys,
+- **Mitigations**: Ed25519 signatures checked offline against a list of public keys per build mode; the production
+  private key exists only as a Cloudflare Worker secret (`docs/security.md` § License signing keys,
   `apps/desktop/src-tauri/src/licensing/DETAILS.md`). `/validate` answers are signed with the same key over the app's
   fresh nonce and the transaction id, and the app ignores anything else, so only our server can revoke a license
   (`apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signed validation answers). `/activate` and `/validate` are
   rate-limited per IP, so short codes can't be guessed at speed (`apps/api-server/src/licensing/DETAILS.md`).
-- **Residual risk**: a leaked production key mints licenses every shipped build accepts, and revocation needs a new
-  binary. Because unreachability never downgrades a license, a revoked or refunded key stays Commercial on any Mac that
-  can't (or is blocked from) reaching `api.getcmdr.com`. The license gates no feature (it decides which reminder a user
-  sees), so both that and local tampering are accepted as having no security impact.
+- **Residual risk**: a leaked production key mints licenses every shipped build accepts, and dropping it needs a new
+  binary, which also drops every license it signed. Signing can move to an offline backup key, but only installs that
+  shipped with the backup's public half accept it (`docs/guides/rotating-license-keys.md`). Because unreachability never
+  downgrades a license, a revoked or refunded key stays Commercial on any Mac that can't (or is blocked from) reaching
+  `api.getcmdr.com`. The license gates no feature (it decides which reminder a user sees), so both that and local
+  tampering are accepted as having no security impact.
 
 ### 8. Cloud AI providers and prompt injection
 
 - **Entry points**: the user's configured provider and base URL; every untrusted string that reaches the model
   (filenames, `inspect_file` text, PDF pages, archive entry names, EXIF, OCR text, and a "Tell me about this" card's
   facts: a download host and the downloading app's name, an `Info.plist`'s name, id, and version, a signer's name and
-  team id, a branch name, a folder's child names, a picture's image index tags and recognized text); the model's
-  replies, tool calls, and memory writes.
+  team id, a branch name, a folder's child names, a picture's image index tags and recognized text; when the user
+  continues from that card, the AI take a model wrote about the item too); the model's replies, tool calls, and memory
+  writes.
 - **Threats**: data sent to a third party (disclosure); a key harvested by a malicious base URL; injected instructions
   steering the agent to start or propose harmful operations, to read and send sensitive content, or to plant persistent
   instructions in its memory.
@@ -341,13 +389,54 @@ risk.
   (`github.io`, never `jane.github.io`), drops every raw path, sanitizes every string the item wrote, and for a
   protected path keeps name-level facts only; the card's AI take calls with no tools, reads the projection and its look
   inside from ONE fence the content can't close, renders as plain text, and drives no action, so a hostile item can at
-  most make it say something false (`docs/security.md` § Cloud AI egress, § AI API keys).
+  most make it say something false; a write by path is a read by another name when its source is protected, so the same
+  rules gate every source (links followed), every place a write lands (each entry at its landing path, so a folder
+  merging into a repo can't land its hooks), and a folder's contents (left out and counted by a copy or a move that
+  copies; a move that renames walks the folder first and refuses, since it can't leave a child behind); the engine never
+  dereferences a link inside an agent's tree, deciding per entry from the entry's own type on every backend; protected
+  ground a move would carry, or a place a folder merges into, needs the person's yes to a question that names each item
+  and each kind of ground, and the yes covers exactly those (every other protected entry still stays out, or refuses a
+  rename); Cmdr's own data never moves and nothing lands in it, whoever agrees; and the destination is held to its
+  physical identity from the question to the start, so a link swapped in while a person decides refuses instead of
+  redirecting the write (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The sensitive-content gate; `docs/security.md`
+  § Cloud AI egress, § AI API keys).
 - **Residual risk**:
   - **Prompt injection is mitigated, not solved.** Injected text can make the agent read more than the user meant (and
     so send it to the provider), start or propose a harmful operation (which a person still has to confirm), or save a
     note that rides along on every later turn. On a turn the user started it can also tag files or create a named folder
     with no question, the one written exception; a tag write is journaled, so the operation log can roll it back. Medium
     likelihood, medium impact. A person's confirmation is the hard boundary.
+  - **What an agent's write by path can't see** (accepted, each documented where it lives):
+    - **The last instant before the engine acts**: the start re-reads the destination's identity and the engine opens it
+      milliseconds later, so a local process swapping a link in between those two reads redirects the write.
+    - **The local copy opens by path**: its scan lists the tree, then the copy opens each file by that path, so a local
+      process that swaps an intermediate folder for a link after the scan has `open` follow it.
+    - **A server's place carries no identity** (`PlaceIdentity::Named`): a server-side swap on SFTP or SMB between the
+      question and the start isn't seen; the place's text is pinned, and the volume's own refusals hold.
+    - **A link a server won't name**: a link to a FILE on Samba before 4.20, or on any Samba share with `wide links`
+      (which can lead outside the share), and one to a folder beside it, read as what they point at, so an agent's copy
+      off such a share reads that. Every other link is told apart (`crates/cmdr-smb/DETAILS.md` § "Which servers name a
+      link").
+    - **A selected remote link**: a top-level source on a server is judged by its name, and the copy materializes what
+      it points at, as for a person; only links INSIDE a tree are left out.
+    - **A person's Retry of an agent's failed copy**: the queue window's Retry re-runs the operation with its original
+      start config (`crates/cmdr-operations/src/routing/retry.rs`), so it keeps the clash answer and the ground a person
+      agreed to, but runs no gate again, binds no expected sources, and credits the person. The click is a person's, and
+      the engine's leave-out rules still hold; accepted.
+    - **A hard link** to a protected file elsewhere passes every name rule, for the read gate and the write gate alike;
+      an agent can't create one, so it's a residual of what's already on disk.
+    - **A repo's own hooks**: a repo an agent copies or moves to a fresh place keeps its `.git/hooks` (they run only
+      when someone runs git in that copy, the same trust as its `Makefile`); only a repository's hooks get that
+      fresh-folder exemption, never an OS autostart place. A fresh `.git` landing inside a subfolder of a person's repo
+      becomes a nested repo whose hooks the person's git commands there would run: narrow (the agent has to merge a
+      folder carrying `.git` into an existing non-repo subfolder of a repo), accepted.
+    - **A short name**: NTFS 8.3 names (`GIT~1` for `.git`) open the same folder, and the per-entry landing check is by
+      name, unresolved, so a source that ships one could land in a repo's hooks on such a volume. The fold handles case,
+      the long s, and the code points HFS+ ignores, not short names.
+    - **Code that runs on the person's own commands outside the rules' names** (a custom `core.hooksPath` other than
+      Husky's `.husky/`, which is covered), and a place an autostart link points INTO (Mackup's `~/Library/LaunchAgents`
+      link into Dropbox), aren't recognized as autostart ground. Direnv's `.envrc` runs only after a `direnv allow` of
+      that exact content.
   - **What reaches the provider is governed by the provider's terms**, not Cmdr's. An organization can turn AI off,
     allow only on-device AI, or allow only listed cloud hosts through managed preferences, enforced in the backend at
     every request and redirect hop (`apps/desktop/src-tauri/src/managed_policy/DETAILS.md`).
@@ -414,9 +503,16 @@ risk.
     key are in the Keychain (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`,
     `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Key storage), and the MCP token is an owner-only file (`0600`,
     or a user-only DACL on Windows: `docs/security.md` § Files only the user can open).
-- **Mitigations**: as above, and none of this is transmitted (`docs/security.md` § Folder-importance visit signal, §
-  Operation log). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified with
-  `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
+  - **A macOS release build owns one keychain access group, `83H6YAQMNP.com.veszelovszki.cmdr.grants`**, in the data
+    protection keychain, for the agent grant store (the one item it holds: `docs/specs/agent-grants-plan.md` § 7).
+    Another process running as the user can't read, write, or delete an item there: macOS kills at launch any binary
+    that claims the group without our team's profile, and one that doesn't claim it gets "a required entitlement is not
+    present" (`docs/notes/agent-access/unforgeable-grants-macos.md` § Closing the untested half). It's the one place
+    same-user code can't touch; elsewhere the grant promise says less (`docs/security.md` § The agent socket).
+- **Mitigations**: as above, and none of this is transmitted, apart from what the user turns on cloud AI for: one
+  folder's visit count with "Tell me about this", and what Ask Cmdr sends (`docs/security.md` § Folder-importance visit
+  signal, § Cloud AI egress). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified
+  with `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
 - **Residual risk**:
   - **A Mac without FileVault**: anyone with the disk reads everything in plain text. The user's choice, and the same
     for every file they own.

@@ -398,7 +398,11 @@
     "chosen": "返回",
     "confidence": "high",
     "forms": "a standalone back button → 返回; back to a view → 回到…; the wizard's back step → 上一步 (pairs with 下一步)",
-    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)"
+    "sources": "AP-TW = AP-HK SystemSettings accessibility labels; MS is useless here (BACK 鍵)",
+    "exceptions": {
+      "errors.write.linkLeadsBack.title": "A link leading back to a folder (指回), not going back in history",
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history"
+    }
   },
   "background": {
     "chosen": "背景",
@@ -660,7 +664,10 @@
     "chosen": "清除",
     "confidence": "high",
     "forms": "Clear search → 清除搜尋; Clear index → 清除索引; Clear filter → 清除篩選",
-    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)"
+    "sources": "macOS live zh_TW (Clear → 清除 101×); catalog (settings.sidebar.clearSearch, settings.fileSystemWatching.clearIndex, shortcuts.section.pressEscToClear)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags, never takes one off a file: 清除標籤 reads as removing the tags, so 取消選取標籤 (tentative, the reference pile was absent)."
+    }
   },
   "click": {
     "accept": ["按", "點擊"],
@@ -1204,7 +1211,8 @@
     "chosen": "停用",
     "confidence": "high",
     "forms": "disable (a setting) → 停用; turn off (a feature) → 關閉; state → 已關閉",
-    "sources": "MS, standard; AP live Turn Off → 關閉 (TW = HK)"
+    "sources": "MS, standard; AP live Turn Off → 關閉 (TW = HK)",
+    "note": "A dialog's title and confirming button say 停用, never 關閉: 關閉 is also Close and Dismiss, so beside 取消 a 關閉 button reads as closing the dialog (`settings.fileOperations.useTrash.turnOffConfirmTitle`, `settings.fileOperations.useTrash.turnOffConfirmButton`)."
   },
   "disconnect": {
     "accept": ["斷線", "中斷了連線", "沒有連接", "中斷與", "中斷", "拔掉"],
@@ -1270,10 +1278,7 @@
     "chosen": "下載",
     "confidence": "high",
     "forms": "the Downloads folder → 下載項目",
-    "sources": "AP-TW (12), AP-HK (11)",
-    "exceptions": {
-      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (取得), and a USB phone is not a download."
-    }
+    "sources": "AP-TW (12), AP-HK (11)"
   },
   "drag": {
     "accept": ["拖", "拖曳", "放開"],
@@ -1970,7 +1975,8 @@
     "sources": "composed: 主機 + the catalog's 金鑰; no Apple host-key string",
     "exceptions": {
       "ai.cloudConsent.askCmdr.protectedContents": "“SSH keys” are the user's own login keys, bare 金鑰 per the ruling's note."
-    }
+    },
+    "accept": ["SSH 金鑰"]
   },
   "hostname": {
     "chosen": "主機名稱",
@@ -2008,7 +2014,15 @@
     ],
     "chosen": "圖像",
     "confidence": "high",
-    "sources": "AP-TW Finder (圖像 / 列表 / 直欄; 圖像顯示方式)"
+    "sources": "AP-TW Finder (圖像 / 列表 / 直欄; 圖像顯示方式)",
+    "windows": {
+      "chosen": "圖示",
+      "note": "Windows names an icon 圖示 (MS TBX icon → 圖示, HKG, TWN); main.backgroundClose.body's windows branch"
+    },
+    "other": {
+      "chosen": "圖示",
+      "note": "The Linux desktops say 圖示 (Thunar _Icon: → 圖示(_I), Nautilus 圖示檢視, KDE kwalletd6 系統匣中顯示圖示); main.backgroundClose.body's other branch"
+    }
   },
   "image": {
     "avoid": [
@@ -2598,7 +2612,7 @@
     }
   },
   "move": {
-    "accept": ["移至", "移到", "移出", "移走", "移回", "移過去"],
+    "accept": ["移至", "移到", "移出", "移走", "移回", "移過去", "移入"],
     "avoid": [
       {
         "form": "搬移",
@@ -2762,7 +2776,7 @@
     "sources": "AP-TW = AP-HK (AirPortSettings placeholder.notfound, MainMenu 100386.title)"
   },
   "note": {
-    "accept": ["筆記", "留言", "記下"],
+    "accept": ["筆記", "留言", "記下", "提醒"],
     "chosen": "備註",
     "confidence": "high",
     "exceptions": {
@@ -2770,7 +2784,7 @@
       "feedback.sentWithoutLogsToast": "Opens with feedback.sentToast verbatim (我們每一則都會讀), as its English does.",
       "ai.cloudConsent.askCmdr.protectedContents": "Notes is the Apple app: its own name 備忘錄 (macOS Notes.app, zh_TW CFBundleName)."
     },
-    "forms": "a note on an error report → 備註; Ask Cmdr’s saved notes → 筆記; the feedback message → 留言",
+    "forms": "a note on an error report → 備註; Ask Cmdr’s saved notes → 筆記; the feedback message → 留言; a one-time notice Cmdr shows (the “keeps running” note, the approval note) → 提醒 (settings.behavior.backgroundCloseSheetShown.*, settings.suggestedOps.suppressApprovalNotice.label 同意提醒)",
     "sources": "MS (note → 備註, user-entered text); catalog errorReporter.dialog.noteLabel"
   },
   "notification": {
@@ -2953,7 +2967,7 @@
     "accept": ["受密碼保護"],
     "chosen": "有密碼保護",
     "confidence": "high",
-    "forms": "This archive is password-protected → 這個壓縮檔有密碼保護; a password-protected archive → 有密碼保護的封存檔",
+    "forms": "This archive is password-protected → 這個封存檔有密碼保護; a password-protected archive → 有密碼保護的封存檔",
     "avoid": [
       {
         "form": "已被密碼保護",
@@ -3605,7 +3619,8 @@
     "decision": "Selection",
     "exceptions": {
       "viewer.copy.readTooLong": "A smaller selection of text: 選少一點.",
-      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點."
+      "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows prose: “select Tools > Check” presses a button in the drive's Properties, it doesn't mark files."
     },
     "forms": "select all → 全選; the selected files → 所選 / 選取的; the selection (the set) → 選取範圍; recent selections (past queries) → 最近的選取",
     "sources": "AP-TW (已選取^0個項目（共^1個）), MS"
@@ -4085,7 +4100,8 @@
     "chosen": "標籤",
     "confidence": "high",
     "forms": "Finder colours (TW = HK): 紅色, 橙色, 黃色, 綠色, 藍色, 紫色, 灰色; No Color → 沒有顏色; tag row → 標籤, 加入「{color}」, 移除「{color}」",
-    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)"
+    "sources": "AP-TW = AP-HK Finder Tags (TG_COLOR_0–7, TG5, TG6)",
+    "note": "Tentative (2026-12-24, settled from the catalog, the reference pile was absent): filter by tag → 依標籤篩選, on the frame of 依標籤排序 and 依類型篩選; same words in menu.view.filterByTag, commands.paneFilterByTag.label, and fileExplorer.tagFilter.title. Any of N tags → N 個標籤中的任一個."
   },
   "tap": {
     "avoid": [
@@ -4812,6 +4828,12 @@
     "windows": {
       "chosen": "內容",
       "note": "File Explorer's right-click command and window: 選取**內容**; its tabs 「安全性」 and 工具 > 檢查 (MS TBX Properties UI element → 內容, Security → 安全性)"
+    },
+    "exceptions": {
+      "errors.mutation.trashPastBinLimit": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Windows-only message: Windows' own word for Properties, the ruling's windows form."
     }
   },
   "powershell": {
@@ -5160,5 +5182,108 @@
     "confidence": "high",
     "forms": "in the cloud → 在雲端 / 存放在雲端; from the cloud → 從雲端",
     "sources": "macOS zh-TW Finder (在雲端儲存, 雲端儲存空間, 雲端服務); Microsoft TBX 雲端; Dolphin 雲端"
+  },
+  "chip": {
+    "chosen": "標記",
+    "accept": ["篩選條件"],
+    "forms": "a badge on a row (the repository chip) → 標記 (顯示存放庫標記); a toggle chip that narrows a list (the AI activity filters) → 篩選條件 (activity.emptyFiltered.body)",
+    "confidence": "tentative",
+    "sources": "catalog settings.fileExplorer.git.showRepoChip.label 顯示存放庫標記, errors.git.notARepo.suggestion; no pile hit (MS chip → 晶片, the hardware sense)"
+  },
+  "interrupted": {
+    "chosen": "中斷",
+    "forms": "a status tag → 已中斷 (activity.proposal.interrupted); an error title → 操作被中斷 (errors.listing.interrupted.title)",
+    "confidence": "high",
+    "sources": "AP-TW AppKit Common 連線中斷; catalog errors.listing.interrupted.*, errors.listing.connectionDropped.title"
+  },
+  "file-flag": {
+    "chosen": "旗標",
+    "accept": ["標記"],
+    "confidence": "high",
+    "sources": "Cmdr catalog fileOperations.attributes.flags (旗標); Double Commander zh-TW Flags: → 旗標:; git zh-TW index flags → 旗標. No macOS or Microsoft hit.",
+    "note": "The macOS chflags markers (Locked, Hidden, Append-only, No-dump). transfer.metadataClass.lockedAndHidden says 標記 in prose, which stays an accepted synonym."
+  },
+  "append-only": {
+    "chosen": "只能附加",
+    "confidence": "tentative",
+    "sources": "No pile hit for the compound; Microsoft TBX append → 附加 (HKG, TWN). Spoken 只能 over written 僅限, per style.md § Voice.",
+    "avoid": [
+      {
+        "form": "追加",
+        "why": "Double Commander's form; reads mainland-leaning beside Microsoft's 附加"
+      }
+    ]
+  },
+  "no-dump": {
+    "chosen": "不備份",
+    "confidence": "tentative",
+    "sources": "No pile hit; Microsoft TBX dump → 傾印 is debugger jargon. Named by its effect (backup tools skip the item).",
+    "avoid": [
+      {
+        "form": "不傾印",
+        "why": "傾印 is Microsoft's crash-dump jargon; a reader can't tell it means backups skip the item"
+      }
+    ]
+  },
+  "spreadsheet": {
+    "chosen": "試算表",
+    "confidence": "high",
+    "sources": "macOS zh-TW Finder KIND_FORMATTER_24_2 → 試算表; Microsoft zh-Hant terminology (HKG, TWN): spreadsheet → 試算表; GNOME nautilus.po → 試算表",
+    "avoid": [
+      {
+        "form": "電子表格",
+        "why": "the Simplified word"
+      }
+    ]
+  },
+  "spreadsheet-sheet": {
+    "chosen": "工作表",
+    "confidence": "high",
+    "sources": "Microsoft zh-Hant terminology (HKG, TWN): sheet (Excel worksheet) → 工作表"
+  },
+  "presentation": {
+    "chosen": "簡報",
+    "confidence": "high",
+    "sources": "macOS zh-TW AppKit Close Presentation → 關閉簡報; Microsoft zh-Hant terminology (HKG, TWN): presentation → 簡報; GNOME nautilus.po → 簡報",
+    "avoid": [
+      {
+        "form": "演示文稿",
+        "why": "the Simplified word"
+      }
+    ]
+  },
+  "cloud-ai-terms": {
+    "chosen": "Cmdr 會送出的內容",
+    "confidence": "tentative",
+    "sources": "Shipped ai.cloudConsent.disclosureTitle (Cmdr 會送出什麼)",
+    "avoid": [
+      {
+        "form": "條款",
+        "why": "reads as the terms of service, which the app calls 條款與細則"
+      }
+    ]
+  },
+  "difference": {
+    "chosen": "差異",
+    "forms": "顯示差異⋯; 第一處差異 (classifier 處); the adjective Different → 不同",
+    "confidence": "high",
+    "sources": "git zh-TW (忽略空白差異); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "替代資料流",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
+  },
+  "ssh-config": {
+    "chosen": "SSH 設定檔",
+    "confidence": "high",
+    "sources": "Microsoft terminology and Double Commander: configuration file → 設定檔",
+    "forms": "你 SSH 設定檔裡的名稱; a proxy command → ProxyCommand 指令, the setting's own name (Microsoft keeps Proxy)",
+    "avoid": [
+      {
+        "form": "SSH 配置",
+        "why": "the Simplified word"
+      }
+    ]
   }
 }

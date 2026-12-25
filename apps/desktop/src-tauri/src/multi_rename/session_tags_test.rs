@@ -7,7 +7,6 @@ use super::{
     MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, hold_with_twin, open_for_tags, release, reopen,
 };
 use crate::test_support::TestDir;
-use cmdr_listing::ListingId;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 use cmdr_local::reading::list_directory_core;
 
@@ -32,14 +31,14 @@ fn tree_with(tag: &str, volume: &str, files: &[&str], hidden: bool) -> (TestDir,
         .include_hidden(hidden)
         .volume(volume)
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
 
 /// The row `name` is on in the pane (which shows hidden files or not, as the listing was made).
 fn row_of(listing: &TestListingGuard, name: &str) -> usize {
-    let id = ListingId::new(listing.id());
+    let id = listing.id().clone();
     let rows = [true, false]
         .into_iter()
         .find_map(|hidden| {
@@ -56,7 +55,7 @@ fn names_of(session_id: &str) -> Vec<String> {
 }
 
 fn opened(listing: &TestListingGuard, hidden: bool, rows: &[usize]) -> Result<String, MultiRenameError> {
-    open_for_tags(listing.id(), hidden, Some(rows), 0).map(|opened| opened.session_id)
+    open_for_tags(listing.id().as_str(), hidden, Some(rows), 0).map(|opened| opened.session_id)
 }
 
 #[test]
@@ -97,7 +96,9 @@ fn plain_files_and_folders_mix_in_the_order_selected_and_a_file_reached_twice_co
 #[test]
 fn with_no_rows_named_every_row_is_taken_and_its_folders_open() {
     let (_dir, listing) = tree("tags-folder-all", "root", &["a.mp3", "Book/01.mp3"]);
-    let session = open_for_tags(listing.id(), true, None, 0).expect("opens").session_id;
+    let session = open_for_tags(listing.id().as_str(), true, None, 0)
+        .expect("opens")
+        .session_id;
     assert_eq!(names_of(&session), vec!["Book/01.mp3", "a.mp3"]);
     close(&session);
 }
@@ -284,7 +285,7 @@ fn a_link_to_a_track_already_taken_is_one_row_not_two() {
 #[test]
 fn a_walk_the_caller_gave_up_on_stops_and_leaves_no_session() {
     let (_dir, listing) = tree("tags-folder-cancel", "root", &["Book/01.mp3", "Book/02.mp3"]);
-    let plan = super::plan_for_tags(listing.id(), true, Some(&[row_of(&listing, "Book")]), 0).expect("plans");
+    let plan = super::plan_for_tags(listing.id().as_str(), true, Some(&[row_of(&listing, "Book")]), 0).expect("plans");
     assert!(plan.has_folder());
     let handshake = OpenHandshake::new();
     handshake.give_up();
@@ -298,7 +299,7 @@ fn a_caller_that_gives_up_after_the_session_was_stored_closes_it() {
     // The timer fires between the store and the caller taking the answer: the answer is dropped, so the
     // give-up must take the stored session with it.
     let (_dir, listing) = tree("tags-folder-cancel-late", "root", &["a.mp3"]);
-    let plan = super::plan_for_tags(listing.id(), true, Some(&[row_of(&listing, "a.mp3")]), 0).expect("plans");
+    let plan = super::plan_for_tags(listing.id().as_str(), true, Some(&[row_of(&listing, "a.mp3")]), 0).expect("plans");
     let handshake = OpenHandshake::new();
     let opened = plan.open(&handshake).expect("the walk won the race");
     assert_eq!(sessions_over(&listing), 1);
@@ -315,7 +316,7 @@ fn unreadable_folders_are_counted_and_the_rest_still_opens() {
     let locked = dir.join("Book/Locked");
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("chmod");
     let readable_anyway = std::fs::read_dir(&locked).is_ok(); // running as root
-    let opened = open_for_tags(listing.id(), true, Some(&[row_of(&listing, "Book")]), 0).expect("opens");
+    let opened = open_for_tags(listing.id().as_str(), true, Some(&[row_of(&listing, "Book")]), 0).expect("opens");
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("chmod back");
     if !readable_anyway {
         assert_eq!(opened.unreadable, 1);
@@ -325,7 +326,7 @@ fn unreadable_folders_are_counted_and_the_rest_still_opens() {
 }
 
 fn sessions_over(listing: &TestListingGuard) -> usize {
-    crate::multi_rename::app_host::app_multi_rename().sessions_over_listing(listing.id())
+    crate::multi_rename::app_host::app_multi_rename().sessions_over_listing(listing.id().as_str())
 }
 
 #[test]
@@ -372,7 +373,7 @@ fn a_non_utf8_name_counts_as_unreadable_only_when_it_could_be_a_track() {
             return; // this file system (APFS) refuses names that are not UTF-8
         }
     }
-    let opened = open_for_tags(listing.id(), true, Some(&[row_of(&listing, "Book")]), 0).expect("opens");
+    let opened = open_for_tags(listing.id().as_str(), true, Some(&[row_of(&listing, "Book")]), 0).expect("opens");
     assert_eq!(opened.unreadable, 1);
     close(&opened.session_id);
 }

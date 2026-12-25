@@ -41,8 +41,8 @@ use rusqlite::Connection;
 
 use super::store::fold_name;
 use super::store::{
-    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_inverse_op_ids,
-    join_leaf_text, map_item_row, map_operation_row, resolve_dir,
+    IS_HISTORY_SQL, ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow,
+    fill_beside_the_row, join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
 
@@ -115,6 +115,9 @@ pub struct OperationSearchFilters {
     pub execution_status: Option<ExecutionStatus>,
     /// Only operations in this rollback state.
     pub rollback_state: Option<RollbackState>,
+    /// Only operations credited to the agent with this id
+    /// ([`OperationAgent::id`](super::types::OperationAgent)).
+    pub agent_id: Option<String>,
 }
 
 /// An operation's header plus a page of its items, with dir prefixes resolved to
@@ -206,7 +209,52 @@ pub fn recent_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
+    Ok(out)
+}
+
+/// Operations one of `initiators` started, newest first by `(started_at, op_id)`, strictly before
+/// `before` when given (keyset paging, so a page doesn't shift when a new op lands). Leaves out
+/// every rollback, like [`recent_operations`]. The app's activity view reads the agents' file
+/// changes through it (`apps/desktop/src-tauri/src/agent/activity/`). An empty `before` id ranks
+/// below every op id, so `(t, "")` means "everything started before `t`".
+pub fn operations_started_by(
+    conn: &Connection,
+    initiators: &[Initiator],
+    before: Option<(i64, &str)>,
+    limit: u32,
+) -> Result<Vec<OperationRow>, OperationLogStoreError> {
+    if initiators.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (before_at, before_id) = before.unwrap_or((i64::MAX, ""));
+    let unbounded = before.is_none();
+    let placeholders: Vec<String> = (0..initiators.len()).map(|n| format!("?{}", n + 5)).collect();
+    let sql = format!(
+        "SELECT {OPERATION_COLUMNS} FROM operations WHERE rolls_back_op_id IS NULL \
+         AND (?1 OR started_at < ?2 OR (started_at = ?2 AND op_id < ?3)) \
+         AND initiator IN ({}) ORDER BY started_at DESC, op_id DESC LIMIT ?4",
+        placeholders.join(", ")
+    );
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![
+        Box::new(unbounded),
+        Box::new(before_at),
+        Box::new(before_id.to_string()),
+        Box::new(limit),
+    ];
+    for initiator in initiators {
+        params.push(Box::new(initiator.as_token().to_string()));
+    }
+    let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    let mut out = Vec::new();
+    {
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let mut rows = stmt.query(refs.as_slice())?;
+        while let Some(row) = rows.next()? {
+            out.push(map_operation_row(row)?);
+        }
+    }
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -228,18 +276,20 @@ pub fn get_operation(
                 None => return Ok(None),
             }
         };
-        fill_inverse_op_ids(conn, &mut header)?;
+        fill_beside_the_row(conn, &mut header)?;
         header.pop().expect("the header row was just mapped")
     };
 
     let total_items: u32 = conn.query_row(
-        "SELECT COUNT(*) FROM operation_items WHERE op_id = ?1",
+        &format!("SELECT COUNT(*) FROM operation_items WHERE op_id = ?1 AND {IS_HISTORY_SQL}"),
         rusqlite::params![op_id],
         |row| row.get::<_, i64>(0).map(|n| n as u32),
     )?;
 
-    let item_sql =
-        format!("SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 ORDER BY seq ASC LIMIT ?2 OFFSET ?3");
+    let item_sql = format!(
+        "SELECT {ITEM_COLUMNS} FROM operation_items WHERE op_id = ?1 AND {IS_HISTORY_SQL} \
+         ORDER BY seq ASC LIMIT ?2 OFFSET ?3"
+    );
     let rows = {
         let mut stmt = conn.prepare_cached(&item_sql)?;
         let mut q = stmt.query(rusqlite::params![op_id, item_limit, item_offset])?;
@@ -281,7 +331,7 @@ pub fn search_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -301,6 +351,7 @@ fn build_search_query(
     // Name predicate on the joined items (only present when a name filter is set).
     let joins_items = filters.name.is_some();
     if let Some(name) = &filters.name {
+        where_clauses.push(format!("i.{IS_HISTORY_SQL}"));
         let folded = fold_name(&name.text);
         match name.match_kind {
             NameMatch::Exact => {
@@ -348,6 +399,13 @@ fn build_search_query(
     if let Some(state) = filters.rollback_state {
         where_clauses.push(format!("o.rollback_state = ?{}", params.len() + 1));
         params.push(Box::new(state.as_token().to_string()));
+    }
+    if let Some(agent_id) = &filters.agent_id {
+        where_clauses.push(format!(
+            "o.op_id IN (SELECT op_id FROM operation_agents WHERE agent_id = ?{})",
+            params.len() + 1
+        ));
+        params.push(Box::new(agent_id.clone()));
     }
 
     // Prefix the shared column list with the `o` alias so the join can't make

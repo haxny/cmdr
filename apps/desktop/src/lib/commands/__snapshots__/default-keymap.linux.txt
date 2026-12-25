@@ -16,13 +16,20 @@ feedback.send
 log.operationLog	Ctrl+Shift+L
 edit.undo	Ctrl+Z
 suggestedOps.show	
+activity.show	
 askCmdr.toggle	Ctrl+Shift+K
 search.open	Ctrl+F, Alt+F7
+search.quickFind	Ctrl+Shift+F
 nav.goToPath	Ctrl+G, Ctrl+Shift+G
 favorites.add	
 favorites.open	Ctrl+D
 downloads.goToLatest	Ctrl+J
 view.showHidden	Ctrl+Shift+.
+view.toggleAutoColumnWidths	
+view.toggleColumnTags	
+view.toggleColumnSize	
+view.toggleColumnDate	
+view.toggleColumnAttributes	
 view.calculateFolderSizes	Alt+Shift+Enter
 view.briefMode	Ctrl+2, Ctrl+F1
 view.fullMode	Ctrl+1, Ctrl+F2
@@ -42,6 +49,8 @@ sort.byModified	Ctrl+5, Ctrl+F5
 sort.bySize	Ctrl+6, Ctrl+F6
 sort.byCreated	
 sort.byAdded	
+sort.byTags	
+sort.byAttributes	
 sort.ascending	
 sort.descending	
 sort.toggleOrder	
@@ -250,7 +259,7 @@ viewer.toggleSearchCase	Alt+C
 viewer.toggleSearchHex	Alt+X
 tags.close	Escape, Ctrl+W
 tags.switchPane	Tab
-tags.edit	F2, Enter
+tags.editValue	F2, Enter
 tags.editNumber	Shift+F2
 tags.play	F3
 tags.openInPlayer	Shift+F3

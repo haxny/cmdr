@@ -32,7 +32,10 @@ impl Disk {
     pub(crate) fn of(tag: &str, volume: InMemoryVolume) -> Self {
         let id = format!("sync-test-{tag}-{}", uuid::Uuid::new_v4());
         let volume = Arc::new(volume.with_space_info(10_000_000, 9_000_000).with_lane_key(&id));
-        crate::file_system::volume::manager::get_volume_manager().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
+        crate::volume_registry::get_volume_manager().register(
+            &cmdr_fs::testing::test_volume_id(&id),
+            Arc::clone(&volume) as Arc<dyn Volume>,
+        );
         Self { id, volume }
     }
 
@@ -80,13 +83,13 @@ impl Disk {
 
 impl Drop for Disk {
     fn drop(&mut self) {
-        crate::file_system::volume::manager::get_volume_manager().unregister(&self.id);
+        crate::volume_registry::get_volume_manager().unregister(&self.id);
     }
 }
 
 /// `text` as an app path.
 pub(crate) fn app(text: &str) -> AppPathBuf {
-    crate::commands::wire_path::read_on_volume(text).expect("an app path")
+    crate::wire_path::read_on_volume(text).expect("an app path")
 }
 
 /// The events a session sent.
@@ -120,9 +123,21 @@ pub(crate) async fn opened(
     mode: SyncMode,
     options: CompareOptions,
 ) -> (String, Result<SyncReady, SyncError>) {
+    opened_as(sessions, left, right, mode, options, None).await
+}
+
+/// [`opened`], under the proposal a dialog carries (`None` for a person's own).
+pub(crate) async fn opened_as(
+    sessions: &SyncSessions,
+    left: SyncLocation,
+    right: SyncLocation,
+    mode: SyncMode,
+    options: CompareOptions,
+    proposal: Option<&str>,
+) -> (String, Result<SyncReady, SyncError>) {
     let heard = Arc::new(Heard::default());
     let (left, right) = resolve_sides(&left, &right).await.expect("both sides resolve");
-    let id = sessions.open(left, right, mode, options, heard.emit());
+    let id = sessions.open(left, right, mode, options, proposal, heard.emit());
     let ready = sessions.wait_ready(&id, SyncSettings::default()).await;
     (id, ready)
 }

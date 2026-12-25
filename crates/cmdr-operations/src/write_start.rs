@@ -1,101 +1,27 @@
-//! The same-`root` move, delete, and trash starts every host calls: each asks
-//! the host whether `root` is its local disk and hands the operation to the
-//! local engine (`local_start.rs`) when it is, else to the volume engine. A
-//! host with no local disk (the browser demo, where `local_start.rs` isn't
-//! compiled) takes the volume path every time. Each is an [`Operations`] method.
+//! The same-`root` delete and trash starts every host calls: each asks the host
+//! whether `root` is its local disk and hands the operation to the local engine
+//! (`local_start.rs`) when it is, else to the volume engine. A host with no local
+//! disk (the browser demo, where `local_start.rs` isn't compiled) takes the volume
+//! path every time. Each is an [`Operations`] method. Move has no start here: every
+//! move goes through `start_volume_move` (`routing.rs`).
 
 use std::sync::Arc;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::Initiator;
 
-#[cfg(not(target_family = "wasm"))]
-use super::leaf_validation::validate_transfer_leaves;
-use super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::routed_writes::first_routed;
+use super::share_links::{WayIn, by_the_shares_name, way_into};
 use super::source_binding::ExpectedSources;
+use super::twin_names::refuse_shared_source_names;
 use super::types::{
-    HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationConfig, WriteOperationError,
-    WriteOperationStartResult,
+    HomeFolderAction, ReadOnlySide, WriteOperationConfig, WriteOperationError, WriteOperationStartResult,
 };
-use super::wire_paths::{distinct_sources, distinct_sources_with, start_key, start_native, start_natives};
-use super::{OperationEventSink, Operations, transfer_sides};
+use super::wire_paths::{distinct_sources, distinct_sources_with, start_key, start_natives};
+use super::{OperationEventSink, Operations};
 
 impl Operations {
-    /// Starts a move operation in the background: the same-`root` start. On the
-    /// local disk it validates the config's leaves before anything is admitted
-    /// (`leaf_validation::validate_transfer_leaves`), then runs the local move.
-    ///
-    /// `expected_sources` is the caller's source binding, or `None` for the ordinary
-    /// user-started case. `source_binding.rs`.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the manager's context alongside the op's own inputs"
-    )]
-    pub async fn move_files_start(
-        &self,
-        events: Arc<dyn OperationEventSink>,
-        sources: Vec<AppPathBuf>,
-        destination: AppPathBuf,
-        config: WriteOperationConfig,
-        volume_ids: Vec<String>,
-        lanes: Option<Vec<LaneKey>>,
-        initiator: Initiator,
-        expected_sources: Option<ExpectedSources>,
-        sides: Option<transfer_sides::TransferSides>,
-    ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        #[cfg(not(target_family = "wasm"))]
-        let mut clock = crate::StartClock::new("move start");
-        // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let sources = distinct_sources(sources);
-        let root = cmdr_fs::volume::DEFAULT_VOLUME_ID;
-        #[cfg(not(target_family = "wasm"))]
-        if self.host().volumes().local_disk(root).is_some() {
-            clock.lap(&format!("collapsing repeats of {} sources", sources.len()));
-            // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-            if let Some(refusal) = self.home_folder_guard(root, &sources, HomeFolderAction::Move) {
-                return Err(refusal);
-            }
-            clock.lap("the home-folder guard");
-            // The native engine's one crossing (`wire_paths::start_native`): `x/link/` names the
-            // link, ❌ never its target.
-            let sources = start_natives(&sources)?;
-            let destination = start_native(&destination)?;
-            validate_transfer_leaves(&config.leaves, &sources, &destination)?;
-            clock.lap("native paths and leaves");
-            return self
-                .local_move_start(
-                    clock,
-                    events,
-                    sources,
-                    destination,
-                    config,
-                    volume_ids,
-                    lanes,
-                    initiator,
-                    expected_sources,
-                    sides,
-                )
-                .await;
-        }
-        // A host with no local disk (the browser demo) has no `std::fs` engine to
-        // run this on: its `root` is a volume, so the move is a volume move, which
-        // runs the home-folder guard itself.
-        let _ = (volume_ids, lanes, sides);
-        self.start_volume_move(
-            events,
-            root.into(),
-            sources,
-            root.into(),
-            start_key(&destination).wire().into_owned(),
-            VolumeCopyConfig::from(&config),
-            initiator,
-            expected_sources,
-        )
-        .await
-    }
-
     /// Starts a delete operation in the background.
     ///
     /// Recursively deletes files and directories. When `volume_id` is provided and
@@ -113,8 +39,11 @@ impl Operations {
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
-        let typed_sources = distinct_sources(sources);
         let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
+        // Each one at the root its share answers at now (`serving_root.rs`).
+        let root = self.serving_root(&volume_id_str);
+        let typed_sources = distinct_sources(root.places(sources));
+        let expected_sources = root.bound(expected_sources);
 
         log::info!(
             "delete_files_start: sources={}, volume={}, dry_run={}",
@@ -146,6 +75,8 @@ impl Operations {
                     &volume_id_str,
                     config.progress_interval_ms,
                     config.preview_id.clone(),
+                    config.packed_by.clone(),
+                    initiator,
                 )
                 .await;
         }
@@ -153,12 +84,48 @@ impl Operations {
         // Anything else a route serves (a repo's `.git/<category>/` trees, or an in-zip
         // path behind a first source that isn't one) is read-only, and the drive
         // underneath would delete a real entry (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id_str, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), &volume_id_str, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
 
+        // Never the other of two files one name shows (`twin_names.rs`).
+        refuse_shared_source_names(self.host(), &volume_id_str, &typed_sources).await?;
+
+        // Never through a link a share hides: over its direct connection, or refused
+        // (`share_links.rs`). The run asks again once it has its lanes.
+        let keyed: Vec<_> = typed_sources.iter().map(|source| start_key(source)).collect();
+        // `~/nas/x` with `nas` a link to a share: only the share's own name for it goes over the
+        // connection. A caller's binding and a compress's record know the sources as they came.
+        let renamed = if expected_sources.is_none() && config.packed_by.is_none() {
+            by_the_shares_name(self.host(), &volume_id_str, &keyed).await
+        } else {
+            None
+        };
+        let by_its_name = renamed.is_some();
+        let (asked_on, asked) = renamed.unwrap_or_else(|| (volume_id_str.clone(), keyed.clone()));
+        let way = way_into(self.host(), &asked_on, &asked, config.accept_hidden_links).await?;
+        let (volume_id_str, keyed, typed_sources) = match way {
+            WayIn::AsAsked => {
+                // A compress's originals go over whatever it read them over.
+                if config.packed_by.is_none() && !config.accept_hidden_links {
+                    self.host().volumes().connect_share_soon(&asked_on).await;
+                }
+                let direct = |share: &str| (self.host().volumes().get(share)).is_some_and(|v| v.local_path().is_none());
+                match by_its_name && direct(&asked_on) {
+                    true => (asked_on, asked.clone(), asked),
+                    false => (volume_id_str, keyed, typed_sources),
+                }
+            }
+            WayIn::Direct { volume_id, .. } => (volume_id, asked.clone(), asked),
+        };
+
+        // Only the native engine's crossing below reads these, and the browser has none.
+        #[cfg(target_family = "wasm")]
+        let _ = typed_sources;
+        // A compress's originals always take the volume route, a local disk's too: the
+        // sweep that vouches for each file runs there (`delete/packed_sweep.rs`).
         #[cfg(not(target_family = "wasm"))]
-        if self.host().volumes().local_disk(&volume_id_str).is_some() {
+        if config.packed_by.is_none() && self.host().volumes().local_disk(&volume_id_str).is_some() {
             // The native engine's one crossing (`wire_paths::start_native`): `x/link/` names the
             // link, ❌ never its target, so the delete never empties it.
             let sources = start_natives(&typed_sources)?;
@@ -169,7 +136,6 @@ impl Operations {
         // Volume-aware delete: its body is async (the `Volume` trait's I/O is), so
         // it owns its own deferred start rather than riding `start_write_operation`.
         // `delete/volume_start.rs`.
-        let keyed = typed_sources.iter().map(|source| start_key(source)).collect();
         Ok(self.start_volume_delete(events, keyed, config, volume_id_str, initiator, expected_sources))
     }
 
@@ -221,9 +187,12 @@ impl Operations {
         }
 
         // A routed path is read-only, as for delete (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), cmdr_fs::volume::DEFAULT_VOLUME_ID, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), cmdr_fs::volume::DEFAULT_VOLUME_ID, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
+
+        // Never the other of two files one name shows (`twin_names.rs`).
+        refuse_shared_source_names(self.host(), cmdr_fs::volume::DEFAULT_VOLUME_ID, &typed_sources).await?;
 
         #[cfg(not(target_family = "wasm"))]
         if self

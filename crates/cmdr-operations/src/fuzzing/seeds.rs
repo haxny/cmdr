@@ -7,7 +7,9 @@
 //! move out that left its original at an aside, the move in whose dest-only
 //! entries rode that aside, the cross-type Overwrite whose folder aside the
 //! share couldn't classify, the move out whose skipped entries rode an
-//! archive's aside, and the entry headed onto its own archive, now refused),
+//! archive's aside, the entry headed onto its own archive, now refused, and
+//! the folder an Overwrite from a zip kept at its aside, whose files clauses
+//! 1 and 8 read as unreported),
 //! as `judge_tests.rs` pins them, and the Change attributes programs, whose
 //! bodies live in `seeds_attributes.rs`.
 
@@ -63,6 +65,7 @@ pub(crate) fn world(layout: Layout, pair: Pair, files: u8, seed: u16) -> World {
         zip: ZipOn::Neither,
         files,
         barriers: Barriers::EveryNote,
+        agent: false,
         seed,
     }
 }
@@ -110,6 +113,51 @@ fn copy_within(backend: Backend) -> Program {
     }
 }
 
+/// An agent's move of three picks from an SMB share to an SFTP server, in a mirrored world where
+/// every name meets one at the destination (`StartAnswers`: every clash is skipped, nothing parks
+/// on a person), with `interrupt` at call `k`. The harness drives the volume engine, and a move
+/// between two volumes copies and sweeps each file; a folder meeting a folder on a move that
+/// renames, and the local staged move's retraction, are the local engines' (`DETAILS.md` § "Scope").
+pub(crate) fn agent_move_onto_clashes(interrupt: Interrupt) -> Program {
+    let mut moved = step(StepKind::Move, Side::A, 0b0111, 0, ConflictResolution::Skip);
+    moved.interrupt = interrupt;
+    let mut world = world(Layout::Nested, two(Backend::Smb, Backend::Sftp), 5, 31);
+    world.agent = true;
+    Program {
+        world,
+        steps: vec![moved],
+    }
+}
+
+/// On one volume of `backend`, an agent copies `/album` into `/docs`, then moves it onto that copy:
+/// the folder clash an agent's move inside one volume skips whole. The move keeps both, so a merge would rename
+/// every file out of the folder; under a Skip each one meets its own copy, and a wrong merge would
+/// change nothing.
+pub(crate) fn agent_move_onto_its_copy(backend: Backend) -> Program {
+    let mut world = world(Layout::Mirrored, same(backend), 8, 767);
+    world.agent = true;
+    Program {
+        world,
+        steps: vec![
+            step(StepKind::Copy, Side::A, 0b10, 15, ConflictResolution::Skip),
+            step(StepKind::Move, Side::A, 0b10, 3, ConflictResolution::Rename),
+        ],
+    }
+}
+
+/// On one share, `/album` is copied into `/docs` and then moved onto that copy keeping both, so
+/// every file in it takes a new name. A colleague puts a file at the first of those names, right
+/// after Cmdr found it free.
+pub(crate) fn a_merge_whose_new_name_is_taken(backend: Backend) -> Program {
+    let mut program = agent_move_onto_its_copy(backend);
+    program.world.agent = false;
+    program.steps[1].interrupt = Interrupt {
+        kind: InterruptKind::NameTaken,
+        k: 0,
+    };
+    program
+}
+
 /// A phone's three top-level files copied into a share's inbox, with
 /// `interrupt` at call `k`: the step the interrupt seeds share. Uninterrupted,
 /// its first file's write is call 11 and its rename call 12
@@ -146,8 +194,9 @@ pub(crate) fn zip_program(
 /// A delete inside the zip on `backend` (side A) with `interrupt` at call
 /// `k`: the edit seeds that land a fault or a pause in each phase. On SMB
 /// (one-step replace) the edit's calls are the stale-temp reap's listing (0),
-/// the pull (1), the upload (2), its flush (3), and the swap (4); on SFTP the
-/// swap is the aside (4), the landing (5), and the aside's delete (6)
+/// the pull (2) between two looks at the archive (1, 3), the upload (4), its
+/// flush (5), one more look (6), and the swap (7); on SFTP the swap is the
+/// aside (7), the landing (8), and the aside's delete (9)
 /// (`zip_steps_tests.rs` pins each).
 pub(crate) fn zip_edit_phase(backend: Backend, kind: InterruptKind, k: u8) -> Program {
     let mut program = zip_program(
@@ -477,31 +526,31 @@ pub(crate) const SEEDS: &[Seed] = &[
     },
     Seed {
         name: "a zip edit whose pull fails leaves the zip as it was",
-        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::Io), 1),
+        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::Io), 2),
         routes: &[],
         refused_at: None,
     },
     Seed {
         name: "a zip edit paused while it applies holds on the gate, then cancelled keeps the zip",
-        program: || zip_edit_phase(Backend::Smb, InterruptKind::PauseThenCancel, 1),
+        program: || zip_edit_phase(Backend::Smb, InterruptKind::PauseThenCancel, 2),
         routes: &[],
         refused_at: None,
     },
     Seed {
         name: "a zip edit whose upload fails leaves the zip as it was",
-        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::StorageFull), 2),
+        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::StorageFull), 4),
         routes: &[],
         refused_at: None,
     },
     Seed {
         name: "a zip edit whose one-step swap is refused keeps the original",
-        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::PermissionDenied), 4),
+        program: || zip_edit_phase(Backend::Smb, InterruptKind::Fail(Fault::PermissionDenied), 7),
         routes: &[Route::ArchiveEdit],
         refused_at: None,
     },
     Seed {
         name: "a zip edit whose landing after the aside is refused puts the original back",
-        program: || zip_edit_phase(Backend::Sftp, InterruptKind::Fail(Fault::Io), 5),
+        program: || zip_edit_phase(Backend::Sftp, InterruptKind::Fail(Fault::Io), 8),
         routes: &[Route::ArchiveEdit, Route::SwapThroughAside],
         refused_at: None,
     },
@@ -551,7 +600,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of a zip whose refused swap meets a blip takes its temp away",
         program: || {
             Program::decode(&[
-                0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x1f,
+                0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x24,
             ])
         },
         routes: &[Route::ArchiveExtract, Route::Reconnect],
@@ -572,7 +621,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of an S3 zip whose session goes mid-swap names the original at its aside",
         program: || {
             Program::decode(&[
-                0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x28,
+                0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x2d,
             ])
         },
         routes: &[Route::ArchiveExtract, Route::SwapThroughAside],
@@ -582,9 +631,9 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move into a zip whose session goes mid-swap keeps its dest-only entries at the named aside",
         program: || {
             Program::decode(&[
-                0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x09, 0x04, 0x05, 0x0a,
+                0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x0a, 0x04, 0x05, 0x0a,
                 0x12, 0x00, 0x00, 0x25, 0x34, 0x46, 0x14, 0x00, 0x00, 0x40, 0x30, 0x5b, 0x02, 0x00, 0x00, 0xc2, 0x80,
-                0x1c, 0x00, 0x00, 0x00, 0x43, 0x81, 0x31, 0x10, 0x07, 0x1e,
+                0x1c, 0x00, 0x00, 0x00, 0x43, 0x81, 0x31, 0x10, 0x07, 0x21,
             ])
         },
         routes: &[Route::SwapThroughAside, Route::Reconnect],
@@ -604,7 +653,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of a zip whose session goes mid-swap keeps its skipped entries at the named aside",
         program: || {
             Program::decode(&[
-                0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x20,
+                0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x25,
             ])
         },
         routes: &[Route::ArchiveMoveOut, Route::Reconnect],
@@ -630,6 +679,50 @@ pub(crate) const SEEDS: &[Seed] = &[
             ])
         },
         routes: &[Route::StagedWrite, Route::CrossVolumeSweep],
+        refused_at: None,
+    },
+    Seed {
+        name: "an overwrite of a folder from a zip whose session blips names the folder at its aside",
+        program: || {
+            Program::decode(&[
+                0x01, 0x41, 0x00, 0x00, 0x00, 0x03, 0x00, 0x1d, 0x84, 0x50, 0x00, 0x01, 0x06, 0x1f,
+            ])
+        },
+        routes: &[Route::ArchiveExtract, Route::SwapThroughAside],
+        refused_at: None,
+    },
+    Seed {
+        name: "an agents move onto names that all clash skips them and leaves every source in place",
+        program: || {
+            agent_move_onto_clashes(Interrupt {
+                kind: InterruptKind::None,
+                k: 0,
+            })
+        },
+        routes: &[Route::CrossVolumeSweep],
+        refused_at: None,
+    },
+    Seed {
+        name: "a fault partway through an agents move leaves every source where it was or landed whole",
+        program: || {
+            agent_move_onto_clashes(Interrupt {
+                kind: InterruptKind::Fail(Fault::Io),
+                k: 9,
+            })
+        },
+        routes: &[Route::MergeIntoFolder],
+        refused_at: None,
+    },
+    Seed {
+        name: "an agents move of a folder onto its copy leaves the folder whole",
+        program: || agent_move_onto_its_copy(Backend::Smb),
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a merge that keeps both leaves a file alone that took the new name",
+        program: || a_merge_whose_new_name_is_taken(Backend::Smb),
+        routes: &[],
         refused_at: None,
     },
     Seed {

@@ -9,15 +9,14 @@
 use crate::ignore_poison::IgnorePoison;
 use crate::menu::page_bar::{self, BarPickOutcome, MenuBarAnswer, notify_bar_changed};
 use crate::menu::{
-    MenuState, RequestedSort, SELECT_SAME_KIND_ID, SameKindTarget, SettingsChanged, TrashUndoTarget, UNDO_TRASH_ID,
-    ViewMode, apply_menu_item_states, cloned_handle, rebuild_view_mode_items, same_kind_menu_label, set_menu_context,
+    MenuState, RequestedSort, SELECT_SAME_KIND_ID, SameKindTarget, TrashUndoTarget, UNDO_TRASH_ID, ViewMode,
+    apply_menu_item_states, cloned_handle, rebuild_view_mode_items, same_kind_menu_label, set_menu_context,
     sync_sort_check_states, sync_view_mode_check_states, undo_trash_menu_label,
 };
 #[cfg(target_os = "macos")]
 use crate::menu::{swap_to_main_menu, swap_to_viewer_menu};
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, Runtime};
-use tauri_specta::Event as _;
 
 /// Toggle hidden files visibility - updates menu checkbox and emits event.
 ///
@@ -35,25 +34,7 @@ use tauri_specta::Event as _;
 #[tauri::command]
 #[specta::specta]
 pub fn toggle_hidden_files<R: Runtime>(app: AppHandle<R>) -> Result<bool, String> {
-    let menu_state = app.state::<MenuState<R>>();
-    // The stored check is the truth on every platform; the native item, where one is built,
-    // follows it. A handle, ❌ not the guard: the MCP tool calls this off the main thread
-    // (`cloned_handle`).
-    let new_state = !menu_state.show_hidden_checked.load(Ordering::Relaxed);
-    if let Some(check_item) = cloned_handle(&menu_state.show_hidden_files) {
-        check_item.set_checked(new_state).map_err(|e| e.to_string())?;
-    }
-    menu_state.show_hidden_checked.store(new_state, Ordering::Relaxed);
-    notify_bar_changed(&app);
-
-    // Emit event to frontend with the new state
-    SettingsChanged {
-        show_hidden_files: new_state,
-    }
-    .emit(&app)
-    .map_err(|e| e.to_string())?;
-
-    Ok(new_state)
+    crate::menu::toggle_hidden_files(&app)
 }
 
 /// One-way sync of the native "Show hidden files" `CheckMenuItem` checked
@@ -83,6 +64,30 @@ pub fn sync_menu_show_hidden<R: Runtime>(app: AppHandle<R>, checked: bool) -> Re
 pub fn sync_menu_show_menu_bar<R: Runtime>(app: AppHandle<R>, checked: bool) {
     let menu_state = app.state::<MenuState<R>>();
     menu_state.show_menu_bar_checked.store(checked, Ordering::Relaxed);
+    notify_bar_changed(&app);
+}
+
+/// One-way push of the focused pane's "Automatic column widths" state onto View > Automatic column
+/// widths' check (`pane/full-columns-menu-sync.svelte.ts`, on every change of focus, tab, or
+/// state, deduped). Whether the row is enabled is the focused-pane gate's (`unavailable_here`).
+#[tauri::command]
+#[specta::specta]
+pub fn update_auto_column_widths_menu<R: Runtime>(app: AppHandle<R>, checked: bool) {
+    let menu_state = app.state::<MenuState<R>>();
+    menu_state.auto_column_widths_checked.store(checked, Ordering::Relaxed);
+    crate::menu::sync_auto_column_widths_check(&menu_state);
+    notify_bar_changed(&app);
+}
+
+/// One-way push of the focused pane's visible Full-view columns onto View > Columns' checks, from
+/// the same writer and with the same gate as [`update_auto_column_widths_menu`].
+#[tauri::command]
+#[specta::specta]
+pub fn update_visible_columns_menu<R: Runtime>(app: AppHandle<R>, columns: Vec<cmdr_menu::columns::FullColumn>) {
+    let menu_state = app.state::<MenuState<R>>();
+    let visible: cmdr_menu::columns::FullColumnSet = columns.into_iter().collect();
+    menu_state.visible_columns.store(visible.bits(), Ordering::Relaxed);
+    crate::menu::sync_visible_columns_checks(&menu_state);
     notify_bar_changed(&app);
 }
 

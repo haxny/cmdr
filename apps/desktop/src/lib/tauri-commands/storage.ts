@@ -163,6 +163,9 @@ export async function getVolumeSpace(path: string): Promise<TimedOut<SpaceInfo |
  * joins that eject and settles with its answer. A refusal throws an
  * `EjectFailure` carrying the typed `EjectError`; `asEjectError` gets it back,
  * and `renderEjectError` words it.
+ *
+ * `shownRoot` is the row's own `path`, as the control pressed shows it: a Windows share on two drive letters
+ * gives up that one.
  */
 export const ejectVolume = unwrapIpc(() => commands.ejectVolume, throwEjectError)
 
@@ -230,6 +233,12 @@ export const onVolumeRootChanged = listenEvent(() => events.volumeRootChanged)
  * `UnlistenFn` on destroy.
  */
 export const onServerPlaceMoved = listenEvent(() => events.serverPlaceMoved)
+
+/**
+ * Subscribes to a saved SMB server being forgotten: its places and share lists leave the
+ * panes' remembered paths. Call the returned `UnlistenFn` on destroy.
+ */
+export const onServerForgotten = listenEvent(() => events.serverForgotten)
 
 /**
  * Subscribes to session-health changes on a connecting volume: it went `connected`,
@@ -342,11 +351,11 @@ export async function setIndexPauseFreeSpacePercent(percent: number): Promise<vo
  * Checks if the app has full disk access.
  * On macOS, checks the actual FDA status. On Linux, always returns true (no sandboxing).
  *
- * Every platform registers the command and it answers a bare `bool`, so a rejection means the IPC
- * bridge itself broke. It reaches the caller rather than reading as "granted".
+ * Rejects when the OS doesn't answer within two seconds (its permission service can hang) or the IPC
+ * bridge broke. That reaches the caller rather than reading as "granted".
  * @returns True if the app has FDA, false otherwise
  */
-export const checkFullDiskAccess = forwardIpc(() => commands.checkFullDiskAccess)
+export const checkFullDiskAccess = unwrapIpc(() => commands.checkFullDiskAccess)
 
 /**
  * Polls full disk access status without TCC-registration side effects.
@@ -359,7 +368,7 @@ export const checkFullDiskAccess = forwardIpc(() => commands.checkFullDiskAccess
  * caller, like `checkFullDiskAccess`'s.
  * @returns True if the app has FDA, false otherwise
  */
-export const checkFullDiskAccessQuiet = forwardIpc(() => commands.checkFullDiskAccessQuiet)
+export const checkFullDiskAccessQuiet = unwrapIpc(() => commands.checkFullDiskAccessQuiet)
 
 /**
  * Returns the current set of TCC-restricted paths (sorted, absolute). Used by

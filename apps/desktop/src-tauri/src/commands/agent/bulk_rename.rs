@@ -7,7 +7,6 @@
 //! It reports progress and stops on `cancel_bulk_rename_check` (`propose/rename/check.rs`).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
@@ -203,6 +202,13 @@ pub async fn apply_bulk_rename(
         });
     }
 
+    // Before the claim, so a refusal leaves the group reviewable.
+    let events = crate::operations_host::event_sink().map_err(|not_installed| BulkRenameError::CouldntStart {
+        reason: cmdr_operations::RenameStartError::Engine {
+            error: crate::operations_host::refuse_not_installed(not_installed),
+        },
+    })?;
+
     // The claim is what makes this plan un-replayable: one conditional transaction moves the
     // group out of `pending`, and it refuses when the op set no longer matches what preflight
     // accepted (a revised name) or when somebody already answered. Last, so a refusal leaves
@@ -213,22 +219,23 @@ pub async fn apply_bulk_rename(
         return Err(review_again());
     };
 
-    let initiator = bulk_rename_initiator(&applied_rows);
+    let initiator = bulk_rename_initiator(claimed.group.proposer, &applied_rows);
     // A second connection, MOVED into the sink decorator: the operation outlives this call.
     let reporting = db.open_write_connection().map_err(store_hiccup)?;
     let memory = crate::agent::memory::store_for(&app);
     // Routed: where a rename copies (an S3 folder), the batch runs as one move.
-    let started = crate::agent::suggested_ops::bridge::start_reviewed_renames(
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    let started = Box::pin(crate::agent::suggested_ops::bridge::start_reviewed_renames(
         conn,
         reporting,
-        Arc::new(crate::operations_host::TauriEventSink::new(app)),
+        events,
         claimed,
         volume_id,
         rows,
         initiator,
         memory,
         now_secs(),
-    )
+    ))
     .await
     .map_err(|reason| BulkRenameError::CouldntStart { reason })?;
     Ok(BulkRenameStarted {
@@ -287,20 +294,17 @@ pub async fn revise_bulk_rename_row(
     .map_err(|e| BulkRenameError::Unexpected { detail: e.to_string() })?
 }
 
-/// Who the operation log credits for a batch. The agent proposed it, but a row the user
-/// retyped in the review was the user's own choice, so a batch carrying one is mixed
-/// provenance rather than the agent's work.
+/// Who the operation log credits for a batch: whoever proposed it (`proposer`: Ask Cmdr, or an
+/// outside client), unless the user retyped a row in the review. A row the user chose is their
+/// own, so a batch carrying one is mixed provenance rather than the proposer's work alone.
 fn bulk_rename_initiator(
+    proposer: cmdr_operation_log::types::Initiator,
     rows: &[&crate::tools::propose::rename::RenameProposalRow],
 ) -> cmdr_operation_log::types::Initiator {
     let user_edited = rows
         .iter()
         .any(|row| row.evidence.source == crate::tools::propose::evidence::EvidenceSource::UserEdited);
-    if user_edited {
-        cmdr_operation_log::types::Initiator::AgentEdited
-    } else {
-        cmdr_operation_log::types::Initiator::Agent
-    }
+    proposer.after_review(user_edited)
 }
 
 fn fingerprint_row_id(fingerprint: &RenameSourceFingerprint) -> &str {
@@ -406,30 +410,47 @@ mod tests {
         }
     }
 
-    /// Provenance has to stay honest. The agent proposed the batch, but a name the user
-    /// retyped in the review was not the agent's choice, so recording plain `Agent` for that
-    /// batch would credit the model for the user's correction — and would tell a later reader
-    /// of the log that a name they fixed themselves came from the model.
+    /// Provenance has to stay honest. The proposer proposed the batch, but a name the user
+    /// retyped in the review was not the proposer's choice, so recording the plain proposer for
+    /// that batch would credit the model for the user's correction (and tell a later reader of
+    /// the log that a name they fixed themselves came from it). An outside client's batch stays
+    /// the client's: Ask Cmdr never proposed it.
     #[test]
     fn a_batch_carrying_a_user_edited_name_records_mixed_provenance() {
         assert_eq!(
-            bulk_rename_initiator(&[&row_from(EvidenceSource::ImageText)]),
+            bulk_rename_initiator(Initiator::Agent, &[&row_from(EvidenceSource::ImageText)]),
             Initiator::Agent
         );
         assert_eq!(
-            bulk_rename_initiator(&[
-                &row_from(EvidenceSource::ImageText),
-                &row_from(EvidenceSource::Metadata),
-            ]),
+            bulk_rename_initiator(
+                Initiator::Agent,
+                &[
+                    &row_from(EvidenceSource::ImageText),
+                    &row_from(EvidenceSource::Metadata)
+                ]
+            ),
             Initiator::Agent
         );
         assert_eq!(
-            bulk_rename_initiator(&[
-                &row_from(EvidenceSource::ImageText),
-                &row_from(EvidenceSource::UserEdited),
-            ]),
+            bulk_rename_initiator(
+                Initiator::Agent,
+                &[
+                    &row_from(EvidenceSource::ImageText),
+                    &row_from(EvidenceSource::UserEdited)
+                ]
+            ),
             Initiator::AgentEdited,
             "one retyped name makes the whole batch mixed provenance"
+        );
+        assert_eq!(
+            bulk_rename_initiator(Initiator::AiClient, &[&row_from(EvidenceSource::ImageText)]),
+            Initiator::AiClient,
+            "an outside client's approved batch credits the client"
+        );
+        assert_eq!(
+            bulk_rename_initiator(Initiator::AiClient, &[&row_from(EvidenceSource::UserEdited)]),
+            Initiator::AiClient,
+            "a review edit doesn't turn an outside client's batch into Ask Cmdr's"
         );
     }
 

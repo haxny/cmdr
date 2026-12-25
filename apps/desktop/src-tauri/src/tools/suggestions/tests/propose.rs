@@ -2,10 +2,11 @@
 //! are in the loop rather than mocked away.
 
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 use serde_json::json;
 
-use super::{FakeIndex, apply, indexed, migrated_conn, selector_call, trash_call};
+use super::{FakeIndex, apply, apply_over, boot_disk_facts, indexed, migrated_conn, selector_call, trash_call};
 use crate::agent::store::proposals::{count_ops, get_group, page_ops};
 use crate::agent::suggested_ops::SelectorRefusal;
 use crate::agent::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
@@ -43,7 +44,7 @@ fn a_selector_resolves_once_at_creation_and_freezes_what_it_found() {
         indexed("/Users/someone/Downloads/a.dmg"),
         indexed("/Users/someone/Downloads/b.dmg"),
     ]);
-    let report = apply(&conn, &index, &selector_call()).expect("staged");
+    let report = apply_over(&conn, &index, &selector_call(), &boot_disk_facts()).expect("staged");
 
     assert_eq!(index.calls.get(), 1, "a selector is resolved exactly once");
     let group_id = report.groups[0].group_id;
@@ -71,7 +72,7 @@ fn a_selector_that_matches_nothing_stages_nothing_and_says_so() {
     // agent should relay rather than a group it should stage.
     let conn = migrated_conn();
     let index = FakeIndex::with(Vec::new());
-    let refusal = apply(&conn, &index, &selector_call()).expect_err("nothing matched");
+    let refusal = apply_over(&conn, &index, &selector_call(), &boot_disk_facts()).expect_err("nothing matched");
     assert!(matches!(refusal, ApplyRefusal::SelectorMatchedNothing { group: 0, .. }));
     assert_eq!(sweep_count(&conn), 0, "nothing was written");
 }
@@ -84,7 +85,7 @@ fn an_unreadable_index_refuses_differently_from_an_empty_one() {
     let index = FakeIndex::refusing(SelectorRefusal::NotIndexed {
         volume_id: "nas".to_string(),
     });
-    let refusal = apply(&conn, &index, &selector_call()).expect_err("no index");
+    let refusal = apply_over(&conn, &index, &selector_call(), &boot_disk_facts()).expect_err("no index");
     assert!(matches!(
         refusal,
         ApplyRefusal::Selector {
@@ -262,17 +263,35 @@ async fn a_named_source_freezes_what_its_volume_says_about_it() {
 
     let conn = migrated_conn();
     let index = FakeIndex::with(Vec::new());
-    let report = super::apply_planned_sweep(&conn, &index, planned, None, super::NOW).expect("staged");
+    let report =
+        super::apply_planned_sweep(&conn, &index, planned, None, Initiator::Agent, super::NOW).expect("staged");
     let ops = page_ops(&conn, report.groups[0].group_id, 10, 0).expect("ops");
     assert_eq!(ops[0].snapshot_size, Some(7));
     assert_eq!(ops[0].snapshot_mtime, Some(1_700_000_000));
     assert_eq!(ops[1].snapshot_size, None, "b.dmg isn't there, so nothing is frozen");
     assert_eq!(ops[1].snapshot_mtime, None);
 
-    let report = super::apply_planned_sweep(&conn, &index, unregistered, None, super::NOW).expect("staged");
+    let report =
+        super::apply_planned_sweep(&conn, &index, unregistered, None, Initiator::Agent, super::NOW).expect("staged");
     let ops = page_ops(&conn, report.groups[0].group_id, 10, 0).expect("ops");
     assert!(
         ops.iter()
             .all(|op| op.snapshot_size.is_none() && op.snapshot_mtime.is_none())
     );
+}
+
+/// A sweep an outside MCP client proposed is stored as the client's, so approving it credits
+/// the client and ❌ Ask Cmdr.
+#[test]
+fn a_sweep_is_stored_under_the_caller_that_proposed_it() {
+    for proposer in [Initiator::Agent, Initiator::AiClient] {
+        let planned = super::plan_sweep(&trash_call(), super::NOW, &super::local_facts()).expect("the call is valid");
+        let conn = migrated_conn();
+        let index = FakeIndex::with(Vec::new());
+        let report = super::apply_planned_sweep(&conn, &index, planned, None, proposer, super::NOW).expect("staged");
+        let group = get_group(&conn, report.groups[0].group_id)
+            .expect("read")
+            .expect("exists");
+        assert_eq!(group.proposer, proposer);
+    }
 }

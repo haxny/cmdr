@@ -8,7 +8,7 @@ import { CHANGES, PANEL_VIEW, applyReport, buttonNamed, press } from './apply-pa
 
 const ipc = vi.hoisted(() => ({
   openTagEditor: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
   runTagTool: vi.fn(),
   runTagTextTool: vi.fn(),
   getTagChanges: vi.fn(),

@@ -147,10 +147,10 @@ pub async fn approve_and_execute(
         .collect();
     // One typed path per op, in op order: what the starts take, what preflight reads, and what
     // the binding and the transfer names key by, so every key agrees. Read from the stored text
-    // through the door the review's live facts read it through (`wire_path::read_on_volume`), so
+    // through the door the review's live facts read it through (`app_text::read_on_volume`), so
     // preflight reads the very file the review showed
     // (`tests.rs::preflight_stats_the_path_the_live_facts_stat`).
-    let sources = match crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
+    let sources = match crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
         Ok(typed) => typed,
         Err(refused) => {
             return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(
@@ -268,7 +268,8 @@ pub(crate) async fn start_reviewed_renames(
         memory,
     ));
     let started = match operations() {
-        Ok(engine) => engine.start_renames(sink, volume_id, rows, initiator).await,
+        // No answers: the person who just approved the review is in the app to be asked.
+        Ok(engine) => engine.start_renames(sink, volume_id, rows, initiator, None).await,
         Err(not_installed) => Err(RenameStartError::Engine {
             error: refuse_not_installed(not_installed),
         }),
@@ -353,6 +354,9 @@ fn approved_runs_as(shown: Option<RunsAs>, now: Option<RunsAs>) -> Option<RunsAs
 /// Turn a claimed group into the executor call its verb describes, or into the fallback the
 /// user approved instead (`runs`).
 ///
+/// Every start credits the group's own proposer (`group.proposer`: Ask Cmdr's `agent`, or an
+/// outside client's `aiClient`), ❌ never a hard-coded one.
+///
 /// Every cross-volume verb goes through the ROUTED entry points, the same ones the transfer
 /// commands use, so an approved transfer resolves its volumes and its destination path the
 /// way a clicked one does. Extract needs no arm of its own: its sources resolve to an
@@ -376,7 +380,7 @@ async fn start_for(
                 sources,
                 WriteOperationConfig::default(),
                 Some(group.source_volume_id.clone()),
-                Initiator::Agent,
+                group.proposer,
                 Some(expected),
             )
             .await
@@ -394,7 +398,7 @@ async fn start_for(
                     volume,
                     path,
                     config,
-                    Initiator::Agent,
+                    group.proposer,
                     Some(expected),
                 )
                 .await
@@ -413,7 +417,7 @@ async fn start_for(
                     volume,
                     path,
                     config,
-                    Initiator::Agent,
+                    group.proposer,
                     Some(expected),
                 )
                 .await
@@ -431,7 +435,7 @@ async fn start_for(
                     VolumeCopyConfig::default(),
                     // An agent's suggestion never encrypts: a password is the person's to type.
                     None,
-                    Initiator::Agent,
+                    group.proposer,
                 )
                 .await
                 .map_err(ApprovalRefusal::Engine)
@@ -442,7 +446,7 @@ async fn start_for(
                 sources,
                 None,
                 WriteOperationConfig::default(),
-                Initiator::Agent,
+                group.proposer,
                 Some(expected),
             )
             .await
@@ -453,7 +457,7 @@ async fn start_for(
                 sources,
                 WriteOperationConfig::default(),
                 Some(group.source_volume_id.clone()),
-                Initiator::Agent,
+                group.proposer,
                 Some(expected),
             )
             .await
@@ -471,7 +475,7 @@ async fn start_for(
             let rows = rename_rows(&parent, ops, &sources, &expected)?;
             // Routed: where a rename copies (an S3 folder), the batch runs as one move.
             engine
-                .start_renames(events, group.source_volume_id.clone(), rows, Initiator::Agent)
+                .start_renames(events, group.source_volume_id.clone(), rows, group.proposer, None)
                 .await
                 .map(|started| started.operation)
                 .map_err(ApprovalRefusal::Rename)

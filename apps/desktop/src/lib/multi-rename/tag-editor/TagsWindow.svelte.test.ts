@@ -12,7 +12,7 @@ import { editCursorRow, typeInto, press } from './tag-cell.test-helper'
 const calls = vi.hoisted(() => [] as string[])
 const ipc = vi.hoisted(() => ({
   openTagEditor: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
   getTagChanges: vi.fn(),
   closeTagEditor: vi.fn((id: string) => {
     calls.push(`closeTagEditor ${id}`)
@@ -176,7 +176,7 @@ describe('TagsWindow', () => {
   it('in the Comment editor ⌥⏎ adds a line and ⏎ commits; Esc in an editor closes the editor, not the window', async () => {
     const base = { ...VIEW, shared: [{ field: 'comment', value: 'multiple', choices: [], choicesMore: 0 }] }
     ipc.openTagEditor.mockResolvedValue({ ok: true, value: base })
-    ipc.editTags.mockResolvedValue({ ok: true, value: { ...base, dirty: true } })
+    ipc.editAudioTags.mockResolvedValue({ ok: true, value: { ...base, dirty: true } })
     await mountWindow()
     const list = document.querySelector<HTMLElement>('[role="listbox"][aria-label="Album tags"]')
     if (!list) throw new Error('no Album pane')
@@ -186,10 +186,10 @@ describe('TagsWindow', () => {
     box.setSelectionRange(8, 8)
     const line = await press(box, 'Enter', { altKey: true })
     expect(line.defaultPrevented).toBe(true)
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
     await press(box, 'Enter')
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('multi-rename-5', [
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('multi-rename-5', [
       { kind: 'setAll', field: 'comment', values: ['Line one\n'] },
     ])
     expect(ipc.getTagChanges).not.toHaveBeenCalled()

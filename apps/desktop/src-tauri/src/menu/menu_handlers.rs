@@ -205,7 +205,10 @@ fn run_edit_road(app: &AppHandle<tauri::Wry>, road: EditRoad) {
     use tauri_specta::Event as _;
     match road {
         EditRoad::MainCommand(command_id) => {
-            let _ = crate::window_events::ExecuteCommand::relay(command_id).emit_to(app, "main");
+            // A page bar's click on an Edit row says `MenuBar` too, ❌ not its own `BarClick`: an open
+            // dialog's menu claim on Select all (`SyncDialog`, the operation log) hears only that road.
+            let _ = crate::window_events::ExecuteCommand::new(command_id, crate::window_events::CommandRoad::MenuBar)
+                .emit_to(app, "main");
         }
         // On macOS the queue's own keydown never sees ⌘A (the native accelerator fires first), so
         // this event is the key's only road there. Off macOS no bar wears the key, and the queue's
@@ -311,6 +314,10 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
 /// the main window; the blocks above it are the exceptions that need direct emits, per-pane
 /// state syncing, focus-routed clipboard handling, or native macOS panels.
 pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEvent) {
+    // The menu bar item's rows reach every menu handler; its own answers them (`background/tray.rs`).
+    if event.id().as_ref().starts_with(crate::background::tray::ID_PREFIX) {
+        return;
+    }
     handle_menu_pick(app, event.id().as_ref(), PickSource::NATIVE);
 }
 
@@ -318,8 +325,8 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
 /// which window a window-bound row (Edit, Close, the viewer's rows) acts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PickSource {
-    /// The road the command takes: `Relay` for a native menu and any key, `BarClick` for a page bar
-    /// row the person clicked.
+    /// The road the command takes: `MenuBar` for a native menu and any key, `BarClick` for a page
+    /// bar row the person clicked, `ContextMenu` for a page-drawn right-click menu.
     pub road: crate::window_events::CommandRoad,
     /// The window the pick is about.
     pub window: PickWindow,
@@ -341,7 +348,7 @@ pub(crate) enum PickWindow {
 impl PickSource {
     /// A native menu's click or accelerator.
     pub const NATIVE: Self = Self {
-        road: crate::window_events::CommandRoad::Relay,
+        road: crate::window_events::CommandRoad::MenuBar,
         window: PickWindow::Focused,
     };
 
@@ -394,11 +401,11 @@ pub(crate) fn windows_of_page(label: &str) -> FocusedWindows {
 /// item's own flip). `source` says how a plain command (the unified dispatch at the bottom) leaves.
 pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: PickSource) {
     // === A context-menu row's own lane: what it asks for comes off its id (`cmdr_menu::context::click`),
-    // the same answer the browser demo's context menu gets. A plain command falls through to the
-    // unified dispatch at the bottom, with the bar's.
+    // the same answer the browser demo's context menu gets. A bar id answers `None` and falls through.
     match context_click(id) {
-        Some(ContextClick::Command { .. }) | None => {}
-        // A row only the context menu carries: the main window hears it came from a right-click.
+        None => {}
+        // A context row's command (its id carries the right-click prefix): the main window hears it
+        // came from a right-click.
         Some(ContextClick::RowCommand { command_id, scope }) => {
             let source = PickSource {
                 road: crate::window_events::CommandRoad::ContextMenu,
@@ -447,6 +454,20 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
         }
         return;
     }
+    // The "Automatic column widths" check follows the focused tab, which only the frontend knows: muda
+    // has already toggled the item, so put it back to the last pushed state and let the command run.
+    // The frontend pushes the tab's new state once the toggle lands (`update_auto_column_widths_menu`),
+    // and a click the dialog gate refuses leaves the check where it was.
+    if id == cmdr_menu::ids::AUTO_COLUMN_WIDTHS_ID {
+        super::sync_auto_column_widths_check(&app.state::<MenuState<tauri::Wry>>());
+    }
+    // View > Columns' checks, the same way (`update_visible_columns_menu`).
+    if cmdr_menu::columns::FullColumn::ALL
+        .iter()
+        .any(|column| column.menu_id() == id)
+    {
+        super::sync_visible_columns_checks(&app.state::<MenuState<tauri::Wry>>());
+    }
     // What the bar's own rows ask for comes off the row (`cmdr_menu::click`), the same answer the
     // browser demo's bar gets.
     let bar = bar_click(id, Platform::current());
@@ -480,7 +501,8 @@ pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: Pi
     if id == CLOSE_TAB_ID {
         if source.is_from_main_window(app) {
             use tauri_specta::Event as _;
-            let _ = crate::window_events::ExecuteCommand::relay("tab.close").emit_to(app, "main");
+            let _ = crate::window_events::ExecuteCommand::new("tab.close", crate::window_events::CommandRoad::MenuBar)
+                .emit_to(app, "main");
         } else if let PickWindow::Page(label) = &source.window {
             // A bar-less window fired the row's chord (Ctrl+W): that window closes, whatever has focus.
             if let Some(window) = app.get_webview_window(label)
@@ -722,6 +744,13 @@ fn emit_command(app: &AppHandle<tauri::Wry>, command_id: &'static str, scope: Co
     .emit_to(app, "main");
 }
 
+/// "Add to favorites" on `path`.
+async fn add_to_favorites(path: String) {
+    if let Err(e) = crate::favorite_gate::add_favorite(path, None).await {
+        log::warn!(target: "favorites", "Add to favorites: {e}");
+    }
+}
+
 /// Runs a context-menu row's own lane. Every one acts on what the popup was opened over, which the
 /// `show_*` command stashed in `MenuState` (a path, a volume, a host row), or carries it in the id
 /// (a tab action, a date-sort pane).
@@ -730,8 +759,8 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
     let menu_state = app.state::<MenuState<tauri::Wry>>();
     let context_path = || menu_state.context.lock_ignore_poison().path.clone();
     match click {
-        // Handled by the caller: it shares the bar's unified dispatch.
-        ContextClick::Command { .. } | ContextClick::RowCommand { .. } => {}
+        // Handled by the caller, down the right-click's own road.
+        ContextClick::RowCommand { .. } => {}
         ContextClick::ShowSearchResultInFolder => {
             let path = search_result_reveal_path(&menu_state.context.lock_ignore_poison());
             if let Some(path) = path {
@@ -739,10 +768,10 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
             }
         }
         // Favorites the right-clicked path (the folder for a folder row, the parent dir for `..`),
-        // never the focused pane's folder. ❗ Through the `add_favorite` COMMAND rather than
-        // `favorites::store::add`, so this surface meets the same add gate as the palette and the
+        // never the focused pane's folder. ❗ Through the add gate (`favorite_gate`) rather than
+        // `favorites::store::add`, so this surface meets the same checks as the palette and the
         // MCP tool; a `store::add` here would let a right-click inside an archive or on a phone
-        // store a favorite nothing can ever show. The command also owns the blocking pool, the
+        // store a favorite nothing can ever show. The gate also owns the blocking pool, the
         // timeout, and the `volumes-changed` re-emit.
         ContextClick::AddFavorite => {
             let path = context_path();
@@ -750,11 +779,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 log::warn!(target: "favorites", "Add to favorites: empty context path, ignoring");
                 return;
             }
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
-                    log::warn!(target: "favorites", "Add to favorites: {e}");
-                }
-            });
+            tauri::async_runtime::spawn(add_to_favorites(path));
         }
         // The image-search pair act on the RIGHT-CLICKED folder and drive a frontend persist path
         // (the native menu can't write the frontend store): the frontend writes
@@ -797,6 +822,7 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
                 action: volume_action_kind(action),
                 volume_id: ctx.volume_id.clone(),
                 volume_name: ctx.volume_name.clone(),
+                volume_root: ctx.volume_root.clone(),
             }
             .emit_to(app, "main");
         }
@@ -818,6 +844,11 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, sour
         ContextClick::DateSort { pane, column } => {
             if let Err(e) = (super::DateSortMenuPick { pane, column }).emit_to(app, "main") {
                 log::warn!(target: "menu", "failed to emit date-sort-menu-pick: {e}");
+            }
+        }
+        ContextClick::FullColumns { pane, pick } => {
+            if let Err(e) = (super::FullColumnsPick { pane, pick }).emit_to(app, "main") {
+                log::warn!(target: "menu", "failed to emit full-columns-pick: {e}");
             }
         }
     }
@@ -1039,3 +1070,7 @@ mod search_result_reveal_tests {
         assert_eq!(search_result_reveal_path(&MenuContext::default()), None);
     }
 }
+
+#[cfg(test)]
+#[path = "add_to_favorites_test.rs"]
+mod add_to_favorites_tests;

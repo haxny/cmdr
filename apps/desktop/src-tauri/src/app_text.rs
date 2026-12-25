@@ -1,24 +1,15 @@
 //! App-path TEXT read as the app path it spells, for any layer: a pane's row, a stored path, a
-//! path the frontend sent. The command edge's door (`commands::wire_path`) reads through here,
+//! path the frontend sent. The door for a sent path (`crate::wire_path`) reads through here,
 //! and so do the subsystems below it that get rows as `String`s (the sync-status badges, a
 //! favorite's folder), so there's one reading of app text, ❌ never a `Path::new` of it.
 //!
-//! An escape in the text is LIVE: the lossless spelling of a native byte or unit that isn't
-//! Unicode text, which `to_native` decodes back. [`parse`](crate::app_text::parse) is
-//! `AppPathBuf::from_text`, whose pair `AppPath::to_text` is the text a value is written back as.
+//! [`parse`] and [`of_native`] live in `cmdr_fs::app_path::app_text`, shared with the Tauri-free crates
+//! (the agent tools' listing gate reads through them); the readings here build on them.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+pub(crate) use cmdr_fs::app_path::app_text::{of_native, parse};
 use cmdr_fs::app_path::{AppPathBuf, NotAnAppPath, PathFlavor};
-/// `text` as an app path, with this host's flavor, normalized (a trailing `/` and `.` names
-/// dropped).
-///
-/// # Errors
-///
-/// [`NotAnAppPath`]: relative or empty text, a `..` name, the other OS's shape.
-pub(crate) fn parse(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
-    AppPathBuf::from_text(text)
-}
 
 /// [`parse`] for the POSIX flavor, whatever the host: a volume-relative `/x` on Windows (a
 /// phone's or a share's path).
@@ -38,12 +29,6 @@ pub(crate) fn parse_posix(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
 /// As [`parse_posix`].
 pub(crate) fn parse_on_volume(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
     parse(text).or_else(|_| parse_posix(text))
-}
-
-/// Whether a ROUTE serves the place `text` names (inside an archive, a repo's `.git` trees, a
-/// snapshot), asked of its app path. Text that's no app path routes nowhere.
-pub(crate) fn routes_over_its_parent(text: &str) -> bool {
-    parse(text).is_ok_and(|path| crate::file_system::volume::manager::app_path_routes_over_its_parent(&path))
 }
 
 /// The last name of the app path `text` spells on any volume ([`parse_on_volume`]), `None` at
@@ -69,16 +54,6 @@ pub(crate) fn native(text: &str) -> Option<PathBuf> {
 pub(crate) fn native_plain(text: &str) -> Option<PathBuf> {
     let path = parse(text).ok()?;
     path.to_native_plain().or_else(|_| path.to_native()).ok()
-}
-
-/// The app text for a path the OS reported (a `realpath`, a resolved link), through
-/// `AppPathBuf::from_native`: the one way an OS answer becomes app text. ❌ Never
-/// `to_string_lossy` of one: on Windows `std::fs::canonicalize` answers the verbatim
-/// `\\?\C:\…`, which no index row, mount root, or pane path spells (#1430). `None` for a device
-/// path or one `from_native` refuses (relative, a `..`): the caller keeps the text it had. A
-/// name that isn't Unicode text crosses with its escape.
-pub(crate) fn of_native(native: &Path) -> Option<String> {
-    AppPathBuf::from_native(native).ok().map(|app| app.wire().into_owned())
 }
 
 /// App text `text` with every link resolved (`realpath`), as app text ([`of_native`]). `None`

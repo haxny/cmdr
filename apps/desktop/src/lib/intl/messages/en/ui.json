@@ -189,6 +189,32 @@
       "count": "the same number of files (drives the singular/plural form of the noun)"
     }
   },
+  "ui.loadingIcon.readingTags": "Reading tags…",
+  "@ui.loadingIcon.readingTags": {
+    "description": "Loading message shown centered in a pane, above a progress bar, while Cmdr reads every file’s Finder tags because the pane is sorted by tags: the list appears only once all tags are read, so the order is right from the first row. Also shown over the old rows when someone switches an open folder to the tags sort. Always followed by how far along it is and the time left."
+  },
+  "ui.loadingIcon.readingTagsAmount": "{doneText} of {totalText}",
+  "@ui.loadingIcon.readingTagsAmount": {
+    "description": "How many files’ tags have been read so far out of all of them, for example “1,234 of 200,000”. Shown under ui.loadingIcon.readingTags, beside the time left, and read by screen readers as the value of the progress bar.",
+    "placeholders": {
+      "doneText": "how many files have been read so far, already formatted for display (for example 1,234)",
+      "totalText": "how many files there are in all, already formatted for display (for example 200,000)"
+    },
+    "visibility": "screenReader"
+  },
+  "ui.loadingIcon.readingTagsWhy": "This happens because your files are sorted by tags.",
+  "@ui.loadingIcon.readingTagsWhy": {
+    "description": "A quiet explanatory line under the progress bar of ui.loadingIcon.readingTags, above the hint about pressing Esc to cancel. It tells people why they are waiting: Cmdr must read every file’s tags before it can show files in tag order, and other sorts don’t wait like this. Friendly and short; “files” may be “items”. Also read once by screen readers."
+  },
+  "ui.loadingIcon.readingTagsWhyFilter": "This happens because you’re filtering by tag.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "description": "Same place and purpose as ui.loadingIcon.readingTagsWhy, for the other reason people wait: they typed a tag into the pane's filter (like “tag:red”), and Cmdr must read every file’s tags before it can show the ones that match. Friendly and short. Also read once by screen readers."
+  },
+  "ui.loadingIcon.readingTagsAria": "Reading tags",
+  "@ui.loadingIcon.readingTagsAria": {
+    "description": "Screen-reader name of the progress bar shown while Cmdr reads every file’s tags for a pane sorted by tags (see ui.loadingIcon.readingTags). Never shown. A short phrase naming what the bar measures.",
+    "visibility": "screenReader"
+  },
   "ui.loadingIcon.loadingBackupIndex": "Loading the backup index: {amountText}",
   "@ui.loadingIcon.loadingBackupIndex": {
     "description": "Progress message shown centered in a pane, above a progress bar, while Cmdr reads a restic backup’s index before it can show the files in one of the backup’s snapshots. On a slow network drive this can take a while, so it counts up as the index loads. Use your language’s everyday word for a backup; “index” is the backup’s table of contents.",
@@ -227,6 +253,26 @@
   "ui.loadingIcon.unpackingArchiveAria": "Unpacking the archive",
   "@ui.loadingIcon.unpackingArchiveAria": {
     "description": "Screen-reader name of the progress bar shown while Cmdr unpacks an archive that sits inside another archive (see ui.loadingIcon.unpackingArchive). Never shown. A short phrase naming what the bar measures.",
+    "visibility": "screenReader"
+  },
+  "ui.loadingIcon.readingArchive": "Reading the archive: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "description": "Progress message shown centered in a pane, above a progress bar, while Cmdr reads an archive (like a .tar.gz or .zip) to find out what’s inside, before it can show the files. For a .tar.gz that means reading the whole file, so a big one can take a while and counts up. Nothing is unpacked: compare ui.loadingIcon.unpackingArchive, which can come right before it.",
+    "placeholders": {
+      "amountText": "how much of the archive has been read so far, already worded by ui.loadingIcon.readingArchiveAmount (for example 48 MB of 312 MB), or a size alone (12 MB) for an archive like a .zip, where only a small part gets read"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} of {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "description": "How much of an archive has been read, for example “48 MB of 312 MB”. Shown at the end of ui.loadingIcon.readingArchive, and read by screen readers as the value of the progress bar under it. Same wording as ui.loadingIcon.unpackingAmount.",
+    "placeholders": {
+      "doneText": "how much has been read so far, already formatted with its unit (e.g. 48 MB)",
+      "totalText": "the archive’s size, already formatted with its unit (e.g. 312 MB)"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAria": "Reading the archive",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "description": "Screen-reader name of the progress bar shown while Cmdr reads an archive to find out what’s inside (see ui.loadingIcon.readingArchive). Never shown. A short phrase naming what the bar measures.",
     "visibility": "screenReader"
   },
   "ui.loadingIcon.openingFolder": "Opening folder…",
@@ -270,11 +316,11 @@
   },
   "ui.confirmDialog.cancel": "Cancel",
   "@ui.confirmDialog.cancel": {
-    "description": "The cancelling button of a native confirmation alert that carries a checkbox (Forget server's \"Also forget the saved password\"). Use your language's standard word on a Cancel button, the one the OS's own dialogs show."
+    "description": "The cancelling button of every native confirmation alert (Reset all settings, Forget server), and of the question fileExplorer.openSelection.ask.title. Use your language's standard word on a Cancel button, the one the OS's own dialogs show."
   },
-  "ui.startedElsewhere.agent": "Ask Cmdr started this.",
+  "ui.startedElsewhere.agent": "An agent started this.",
   "@ui.startedElsewhere.agent": {
-    "description": "A line inside a confirmation dialog, or under the inline rename field, that Ask Cmdr (the app's built-in AI assistant) opened by itself. It tells the person the action wasn't theirs and that nothing happens until they confirm it. Keep the name Ask Cmdr untranslated.",
+    "description": "A line inside a confirmation dialog, or under the inline rename field, that an agent (Cmdr's built-in AI assistant, or an outside AI app) opened by itself. It tells the person the action wasn't theirs and that nothing happens until they confirm it.",
     "screenshot": "delete-confirmation-started-by-agent.png"
   },
   "ui.startedElsewhere.aiClient": "An AI client started this.",
@@ -453,8 +499,395 @@
     },
     "screenshot": "tool-ask-indexingForget.png"
   },
+  "ui.toolAsk.pathWrite.copy.title": "{count, plural, one {Copy this item?} other {Copy these items?}}",
+  "@ui.toolAsk.pathWrite.copy.title": {
+    "description": "Title of a dialog asking whether an AI assistant may copy one or more items (files or folders) to another folder. Nothing has been copied yet.",
+    "placeholders": {
+      "count": "how many items would be copied (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.copy.body": "This copies {countText} {count, plural, one {item} other {items}} to {destination}.",
+  "@ui.toolAsk.pathWrite.copy.body": {
+    "description": "Body of that dialog. It says how many items (files or folders) would be copied and where the copies would land. The items themselves are listed under it.",
+    "placeholders": {
+      "countText": "how many items, already formatted for display (for example 1,234)",
+      "count": "the same number of items (drives the singular/plural form)",
+      "destination": "the folder the copies would land in, as a path"
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.move.title": "{count, plural, one {Move this item?} other {Move these items?}}",
+  "@ui.toolAsk.pathWrite.move.title": {
+    "description": "Title of a dialog asking whether an AI assistant may move one or more items (files or folders) to another folder. Nothing has moved yet.",
+    "placeholders": {
+      "count": "how many items would be moved (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
+  },
+  "ui.toolAsk.pathWrite.move.body": "This moves {countText} {count, plural, one {item} other {items}} to {destination}.",
+  "@ui.toolAsk.pathWrite.move.body": {
+    "description": "Body of that dialog. It says how many items (files or folders) would be moved and where they would end up. The items themselves are listed under it.",
+    "placeholders": {
+      "countText": "how many items, already formatted for display (for example 1,234)",
+      "count": "the same number of items (drives the singular/plural form)",
+      "destination": "the folder the items would move to, as a path"
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
+  },
+  "ui.toolAsk.pathWrite.trash.title": "{platform, select, windows {Move to the Recycle Bin?} other {Move to the Trash?}}",
+  "@ui.toolAsk.pathWrite.trash.title": {
+    "description": "Title of a dialog asking whether an AI assistant may move items to the system’s trash (the Recycle Bin on Windows). The items can be taken back out until the trash is emptied. Use the platform’s own word for it.",
+    "screenshot": "tool-ask-pathWriteTrash.png"
+  },
+  "ui.toolAsk.pathWrite.trash.body": "{platform, select, windows {This moves {countText} {count, plural, one {item} other {items}} to the Recycle Bin.} other {This moves {countText} {count, plural, one {item} other {items}} to the Trash.}}",
+  "@ui.toolAsk.pathWrite.trash.body": {
+    "description": "Body of that dialog. It says how many items would go to the trash. The items themselves are listed under it. Use the platform’s own word for the trash.",
+    "placeholders": {
+      "countText": "how many items, already formatted for display (for example 1,234)",
+      "count": "the same number of items (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteTrash.png"
+  },
+  "ui.toolAsk.pathWrite.compress.title": "{count, plural, one {Compress this item?} other {Compress these items?}}",
+  "@ui.toolAsk.pathWrite.compress.title": {
+    "description": "Title of a dialog asking whether an AI assistant may pack one or more items (files or folders) into a new archive file, such as a zip.",
+    "placeholders": {
+      "count": "how many items would be compressed (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteCompress.png"
+  },
+  "ui.toolAsk.pathWrite.compress.body": "This compresses {countText} {count, plural, one {item} other {items}} into {destination}.",
+  "@ui.toolAsk.pathWrite.compress.body": {
+    "description": "Body of that dialog. It says how many items would be packed and which archive file would be made. The items themselves are listed under it.",
+    "placeholders": {
+      "countText": "how many items, already formatted for display (for example 1,234)",
+      "count": "the same number of items (drives the singular/plural form)",
+      "destination": "the archive file that would be created, as a path"
+    },
+    "screenshot": "tool-ask-pathWriteCompress.png"
+  },
+  "ui.toolAsk.pathWrite.rename.title": "{count, plural, one {Rename this item?} other {Rename these items?}}",
+  "@ui.toolAsk.pathWrite.rename.title": {
+    "description": "Title of a dialog asking whether an AI assistant may give one or more items (files or folders) new names. They stay in their folders.",
+    "placeholders": {
+      "count": "how many items would be renamed (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteRename.png"
+  },
+  "ui.toolAsk.pathWrite.rename.body": "This renames {countText} {count, plural, one {item} other {items}}.",
+  "@ui.toolAsk.pathWrite.rename.body": {
+    "description": "Body of that dialog. It says how many items would get new names. The items themselves are listed under it.",
+    "placeholders": {
+      "countText": "how many items, already formatted for display (for example 1,234)",
+      "count": "the same number of items (drives the singular/plural form)"
+    },
+    "screenshot": "tool-ask-pathWriteRename.png"
+  },
+  "ui.toolAsk.pathWrite.onVolume": "The destination is on {volume}.",
+  "@ui.toolAsk.pathWrite.onVolume": {
+    "description": "A smaller line under the body of a file-operation question. It tells which drive or share the destination folder is on, since the same path can exist on several.",
+    "placeholders": {
+      "volume": "the volume’s name, as the volume switcher shows it"
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.clashSkip": "If a folder meets a folder with the same name, they merge. A file whose name is already taken stays where it is.",
+  "@ui.toolAsk.pathWrite.clashSkip": {
+    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken is left where it is.",
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBoth": "If a folder meets a folder with the same name, they merge. A file whose name is already taken lands beside it with “(1)” after its name.",
+  "@ui.toolAsk.pathWrite.clashKeepBoth": {
+    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken gets a number added to its name instead. Keep “(1)” as it is, and quote it the way your language quotes.",
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
+  },
+  "ui.toolAsk.pathWrite.undoYes": "You can undo all of this afterward.",
+  "@ui.toolAsk.pathWrite.undoYes": {
+    "description": "A smaller line in a file-operation question: Cmdr can reverse everything the operation does. Undo is Cmdr’s feature of putting files back the way they were.",
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.undoYesButSent": "You can undo this afterward, but not what a synced or shared folder already sent somewhere else.",
+  "@ui.toolAsk.pathWrite.undoYesButSent": {
+    "description": "A smaller line in a file-operation question that also warns about private data or a place programs start from: Cmdr can put the files back afterward (undo), but if the destination is a synced or shared folder (Dropbox, iCloud, a network share), whatever it already uploaded or shared can't be taken back."
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": "{path} holds private data: {inside}{more, plural, =0 {} other { and {moreText} more}}. Moving it takes that along.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": {
+    "description": "A warning line in a file-operation question an AI agent asked: moving the item at {path} would take private data inside it along (keys, saved logins, mail). Cmdr names the first such item it found, and how many more.",
+    "placeholders": {
+      "path": {
+        "description": "The item the person is asked about. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "inside": {
+        "description": "The first protected item Cmdr found. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "moreText": {
+        "description": "How many more it found, as a formatted number."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostartInside": "{path} holds a place where programs start by themselves: {inside}{more, plural, =0 {} other { and {moreText} more}}. Moving it takes that along.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostartInside": {
+    "description": "A warning line in a file-operation question an AI agent asked: the item at {path} holds a place programs start from by themselves (launch agents, git hooks). Cmdr names the first such place it found, and how many more.",
+    "placeholders": {
+      "path": {
+        "description": "The item the person is asked about. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "inside": {
+        "description": "The first protected item Cmdr found. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "moreText": {
+        "description": "How many more it found, as a formatted number."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": "Moving this would put something in {inside}{more, plural, =0 {} other { and {moreText} more}}, among private data like a browser’s saved logins, mail, or keys.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": {
+    "description": "A warning line in a file-operation question an AI agent asked: the move would put something into a folder that already holds private data. Cmdr names the first such place, and how many more. {path} is the item's landing folder (not shown in English).",
+    "placeholders": {
+      "path": {
+        "description": "Where the item lands. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "inside": {
+        "description": "The first protected item Cmdr found. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "moreText": {
+        "description": "How many more it found, as a formatted number."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostartInside": "Moving this would put something in {inside}{more, plural, =0 {} other { and {moreText} more}}, where programs start by themselves, so it could run later.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
+    "description": "A warning line in a file-operation question an AI agent asked: the move would put something into a place that already exists and that programs start from by themselves (a git repository's hooks, launch agents), so it could run later without anyone opening it. Cmdr names the first such place, and how many more. {path} is the item's landing folder (not shown in English).",
+    "placeholders": {
+      "path": {
+        "description": "Where the item lands. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "inside": {
+        "description": "The first protected item Cmdr found. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "moreText": {
+        "description": "How many more it found, as a formatted number."
+      }
+    },
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
+  },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} stays where it is.} other {{first} and {moreText} more stay where they are.}} A move like this leaves private data, links, and some code that runs by itself behind.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "description": "A smaller line in the question an AI agent’s move raises (ui.toolAsk.pathWrite.move.title), when the move goes to another drive, server, or cloud folder. Cmdr copies there and then removes the originals, and for an agent it never copies private data (keys, saved logins), links, or some of the things that would start by themselves where they land (git hooks, launch agents). “Some”, because the hooks of a repository that’s new there do go along, and so does what the person allows in this same question. So part of a folder stays in its old place, and this names the first such item and counts the rest. It’s information, not a warning and not a choice: the person can’t say yes or no to this part. “By itself” means without anyone opening it. The singular branch has only one item, so it shows no number.",
+    "placeholders": {
+      "first": {
+        "description": "The first item that stays, a file or a folder. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "more": {
+        "description": "How many more items stay (drives the plural form; 0 when the first is the only one)."
+      },
+      "moreText": {
+        "description": "The same number, as a formatted number."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} stays where it is, and there may be more.} other {{first} and {moreText} more stay where they are, and there may be others.}} Cmdr couldn’t check everything up front. A move like this leaves private data, links, and some code that runs by itself behind.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "description": "The same line as ui.toolAsk.pathWrite.leavesBehind, when Cmdr didn’t look through the whole folder: it was too big or too slow to list while the person waits, or part of it couldn’t be read. So the number is only what Cmdr found so far, and more items may stay. “Up front” means before asking this question. Say it calmly: nothing is wrong. Keep the last sentence the same as in ui.toolAsk.pathWrite.leavesBehind.",
+    "placeholders": {
+      "first": {
+        "description": "The first item that stays, a file or a folder. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      },
+      "more": {
+        "description": "How many more items Cmdr found that stay (drives the plural form; 0 when it found only the first)."
+      },
+      "moreText": {
+        "description": "The same number, as a formatted number."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Some items may stay where they are. Cmdr couldn’t check everything up front, and a move like this leaves private data, links, and some code that runs by itself behind.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "description": "The same line as ui.toolAsk.pathWrite.leavesBehindMaybeMore, when Cmdr found nothing that stays in the part it looked at, and couldn’t look at the rest. So it doesn’t know whether anything will stay in the old place. Say it calmly: nothing is wrong. Name the three kinds the same way as in ui.toolAsk.pathWrite.leavesBehind."
+  },
+  "ui.toolAsk.pathWrite.clashSkipNoMerge": "A folder or file whose name is already taken there stays where it is.",
+  "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
+    "description": "A smaller line in a move question an AI agent asked: when the destination already has an item of the same name, folder or file, this item isn't moved and stays where it is (folders don't merge in this move).",
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBothNoMerge": "A folder whose name is already taken there stays where it is. A file whose name is taken lands beside it with “(1)” after its name.",
+  "@ui.toolAsk.pathWrite.clashKeepBothNoMerge": {
+    "description": "A smaller line in a move question an AI agent asked: a folder whose name is already taken at the destination isn't moved (folders don't merge in this move); a file whose name is taken lands next to it with “(1)” added to its name."
+  },
+  "ui.toolAsk.pathWrite.undoYesButSentOrRan": "You can undo this afterward, but not what a synced or shared folder already sent somewhere else, or anything that already ran.",
+  "@ui.toolAsk.pathWrite.undoYesButSentOrRan": {
+    "description": "A smaller line in a file-operation question that also warns about a place programs start from by themselves: Cmdr can put the files back afterward (undo), but it can't take back what a synced or shared folder (Dropbox, iCloud, a network share) already uploaded, or a program that already ran.",
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
+  },
+  "ui.toolAsk.pathWrite.undoNo": "Part of this can’t be undone.",
+  "@ui.toolAsk.pathWrite.undoNo": {
+    "description": "A smaller line in a file-operation question: at least one thing the operation does can’t be reversed by Cmdr’s undo, so the person should think twice.",
+    "screenshot": "tool-ask-pathWriteTrash.png"
+  },
+  "ui.toolAsk.pathWrite.undoUnknown": "Cmdr can’t tell yet whether this can be undone.",
+  "@ui.toolAsk.pathWrite.undoUnknown": {
+    "description": "A smaller line in a file-operation question: Cmdr couldn’t work out beforehand whether its undo can reverse the operation, so the person decides without knowing.",
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Create this folder?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "description": "Title of a dialog asking whether an AI agent may create one new, empty folder in a place it isn’t allowed to change by itself."
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "This creates a new folder, {name}, in {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "description": "Body of that dialog.",
+    "placeholders": {
+      "name": "the new folder’s name, as the agent wrote it",
+      "folder": "the existing folder it goes in, as a path"
+    }
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Create this file?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "description": "Title of a dialog asking whether an AI agent may create one new, empty file in a place it isn’t allowed to change by itself."
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "This creates a new, empty file, {name}, in {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "description": "Body of that dialog.",
+    "placeholders": {
+      "name": "the new file’s name, as the agent wrote it",
+      "folder": "the existing folder it goes in, as a path"
+    }
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Change this item’s tags?} other {Change these items’ tags?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "description": "Title of a dialog asking whether an AI agent may change the Finder tags on files in a place it isn’t allowed to change by itself. A tag is the colored label Finder lets people put on files. macOS only.",
+    "placeholders": {
+      "count": "how many files and folders it’s about; picks the plural form and isn’t shown"
+    }
+  },
+  "ui.toolAsk.lightWrite.tag.body": "This changes the tags on {countText} {count, plural, one {item} other {items}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "description": "Body of that dialog. Tags are the colored labels a person puts on files; don’t name Finder, since every OS shows this. The items are listed below it, each with the folder it’s in.",
+    "placeholders": {
+      "count": "how many files and folders it’s about; picks the plural form",
+      "countText": "the same number, formatted for the language"
+    }
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr checks this when you say yes.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "description": "A smaller line under the body of a question about creating or tagging something in a place an AI agent wasn’t given: Cmdr hasn’t looked there yet, so it can’t say whether the folder exists or the name is free. It looks only after the person allows it. “Say yes” means pressing the Allow button."
+  },
+  "ui.toolAsk.rollback.title": "Roll back an operation?",
+  "@ui.toolAsk.rollback.title": {
+    "description": "Title of a dialog asking whether an AI assistant may roll back (undo) an operation Cmdr already finished, such as a copy or a move. Rolling back puts things back the way they were."
+  },
+  "ui.toolAsk.rollback.body": "An agent wants to roll back this operation: {summary}",
+  "@ui.toolAsk.rollback.body": {
+    "description": "Body of that dialog. The agent is an AI assistant. summary is Cmdr’s one-line description of the operation in the past tense, such as “Copied 3 items”, worded by the operation log.",
+    "placeholders": {
+      "summary": {}
+    }
+  },
+  "ui.toolAsk.rollback.startedBy": "Started by: {who}",
+  "@ui.toolAsk.rollback.startedBy": {
+    "description": "A smaller line in that dialog saying who started the operation, so the person knows whether it was them, an outside AI client, or the agent. who is a short label such as “You” or “The agent”.",
+    "placeholders": {
+      "who": {}
+    }
+  },
+  "ui.toolAsk.rollback.rest": "Part of it was already rolled back, so this picks up the rest.",
+  "@ui.toolAsk.rollback.rest": {
+    "description": "A smaller line in that dialog, shown only when an earlier rollback of the same operation left some items alone: this one retries them."
+  },
+  "ui.toolAsk.tagRename.title": "Rename this tag everywhere?",
+  "@ui.toolAsk.tagRename.title": {
+    "description": "Title of a dialog asking whether an AI assistant may rename a Finder tag on every file of the disk. A tag is the colored label Finder lets people put on files."
+  },
+  "ui.toolAsk.tagRename.body": "This renames the tag “{from}” to “{to}” on every file that has it.",
+  "@ui.toolAsk.tagRename.body": {
+    "description": "Body of that dialog. The tag names are the person's own words and can be anything. The quotes are U+201C and U+201D, like the other tag-rename strings.",
+    "placeholders": {
+      "from": "the tag's current name",
+      "to": "the name it gets"
+    }
+  },
+  "ui.toolAsk.tagRename.reach": "Cmdr searches this whole disk for the tag, so this can reach files outside the folders you have open.",
+  "@ui.toolAsk.tagRename.reach": {
+    "description": "A smaller line in that dialog saying how far the rename reaches. The search is the system's file search."
+  },
+  "ui.toolAsk.rollback.safety": "Anything that changed since, or whose old place is taken, stays where it is. Nothing is overwritten.",
+  "@ui.toolAsk.rollback.safety": {
+    "description": "A smaller line in that dialog promising what a rollback never does: it checks each item first, leaves alone any that changed after the operation, and never replaces a file."
+  },
   "ui.dialogBoundary.closedToast": "That dialog ran into a problem, so we closed it. Please try again.",
   "@ui.dialogBoundary.closedToast": {
     "description": "Toast shown when any dialog in the app broke unexpectedly, while opening, in use, or while closing. The app has already closed the dialog and put keyboard focus back on the file list, so the person can simply open it again. \"That dialog\" is deliberately generic: the toast doesn't know the dialog's name."
+  },
+  "ui.toolAsk.pathWrite.item": "{name} in {folder}",
+  "@ui.toolAsk.pathWrite.item": {
+    "description": "One row in the list of items a file-operation question is about: an item’s own name, then the folder it sits in. The folder is shown so the person can tell two items with the same name apart.",
+    "placeholders": {
+      "name": "the item’s own name, a file or folder name",
+      "folder": "the folder the item is in, as a path"
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
+  },
+  "ui.toolAsk.pathWrite.itemRenamed": "{name} in {folder}, to be called {newName}",
+  "@ui.toolAsk.pathWrite.itemRenamed": {
+    "description": "One row in the list of items a rename question is about: an item’s current name, the folder it sits in, and the new name an agent wants to give it. Shown so the person sees exactly what each item becomes.",
+    "placeholders": {
+      "name": "the item’s current name, a file or folder name",
+      "folder": "the folder the item is in, as a path",
+      "newName": "the name the agent wants to give the item"
+    }
+  },
+  "ui.toolAsk.pathWrite.moreItems": "and {restText} more",
+  "@ui.toolAsk.pathWrite.moreItems": {
+    "description": "Last row of the list of items in a file-operation question, when there are more items than the list shows.",
+    "placeholders": {
+      "restText": "how many items are not listed, already formatted for display (for example 1,234)"
+    },
+    "screenshot": "tool-ask-pathWriteTrash.png"
+  },
+  "ui.toolAsk.pathWrite.resolvesTo": "That folder is really {path}.",
+  "@ui.toolAsk.pathWrite.resolvesTo": {
+    "description": "A smaller line in a file-operation question. The destination the assistant named is a shortcut (a symbolic link) or another spelling of a different place, so this says where it really is.",
+    "placeholders": {
+      "path": "the folder the destination really is, as a path"
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateData": "{path} holds private data, like a browser’s saved logins, mail, or keys. Moving it takes all of that along.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateData": {
+    "description": "A warning line in a file-operation question an AI agent asked: the item at {path} holds private data (browser profiles, saved logins, mail, keys), or is that data itself. Moving, trashing, or renaming it moves all of that too, and the private data then loses the protection its location gave it.",
+    "placeholders": {
+      "path": {
+        "description": "The item the warning is about. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostart": "{path} holds a place where programs start by themselves. Moving it takes that along.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostart": {
+    "description": "A warning line in a file-operation question an AI agent asked: the item at {path} holds a place that programs start from by themselves (launch agents, startup folders, git hooks).",
+    "placeholders": {
+      "path": {
+        "description": "The item the warning is about. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateData": "Something would land in {path}, among private data like a browser’s saved logins, mail, or keys.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateData": {
+    "description": "A warning line in a file-operation question an AI agent asked: copying or moving would put something into {path}, a place that holds private data (browser profiles, saved logins, mail, keys).",
+    "placeholders": {
+      "path": {
+        "description": "Where something would land. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      }
+    }
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostart": "Something would land in {path}, where programs start by themselves, so it could run later.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostart": {
+    "description": "A warning line in a file-operation question an AI agent asked: copying or moving would put something into {path}, a place programs start from by themselves (launch agents, startup folders, git hooks), so it could run later without anyone opening it.",
+    "placeholders": {
+      "path": {
+        "description": "Where something would land. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
+      }
+    }
   }
 }

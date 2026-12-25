@@ -20,7 +20,7 @@
 //!   and the post-commit source deletion.
 //! - [`remote`]: the REMOTE leg of existing-archive mutation (pull, apply
 //!   locally, upload to a temp name, swap).
-//! - `fresh_plan` + `fresh_compress` + `fresh_zip` + `fresh_validate`: fresh-source
+//! - `fresh_plan` + `fresh_openable` + `fresh_compress` + `fresh_zip` + `fresh_validate`: fresh-source
 //!   planning and identity checks, the managed seedless driver, its bounded
 //!   producer, and the staged-ZIP validation that gates publication.
 //! - [`edit_error`]: `EditError`, the cancel-vs-fault split every stage returns.
@@ -53,13 +53,22 @@ mod edit_error;
 mod engine;
 mod fresh_7z;
 mod fresh_compress;
+mod fresh_listing;
+mod fresh_openable;
 mod fresh_pipeline;
 mod fresh_plan;
 mod fresh_publish;
 mod fresh_rows;
+mod fresh_sidecar_room;
+mod fresh_sidecars;
+mod fresh_spool;
 mod fresh_validate;
 mod fresh_zip;
+mod fresh_zip_error;
+mod left_out;
 mod move_out;
+mod off_thread;
+mod opened_zip;
 mod outage_wait;
 mod own_archive;
 mod remote;
@@ -69,7 +78,7 @@ mod routing;
 pub use driver::ArchiveEditRequest;
 pub(crate) use own_archive::refuse_landing_on_its_own_archive;
 pub use routing::archive_inner_exists;
-pub(crate) use routing::{archive_and_inner, ensure_zip_writable, join_inner_path, normalize_inner_path};
+pub(crate) use routing::{archive_and_inner, ensure_archive_writable, join_inner_path, normalize_inner_path};
 // The remote edit, exposed for the live-SMB / MTP integration suites one level up.
 #[cfg(any(test, feature = "testing"))]
 pub use {edit_error::EditError, remote::pull_apply_upload_swap};
@@ -78,13 +87,23 @@ pub use {edit_error::EditError, remote::pull_apply_upload_swap};
 mod test_support;
 
 #[cfg(test)]
+mod backslash_zip_tests;
+#[cfg(test)]
 mod compress_7z_tests;
 #[cfg(test)]
 mod compress_encrypted_tests;
 #[cfg(test)]
 mod compress_remote_tests;
 #[cfg(test)]
+mod compress_source_changed_tests;
+#[cfg(test)]
 mod compress_tests;
+#[cfg(test)]
+mod compress_too_big_tests;
+#[cfg(test)]
+mod compress_undo_tests;
+#[cfg(test)]
+mod copy_into_attributes_tests;
 #[cfg(test)]
 mod copy_into_clash_tests;
 #[cfg(test)]
@@ -94,14 +113,30 @@ mod copy_into_interactive_tests;
 #[cfg(test)]
 mod copy_into_remote_tests;
 #[cfg(test)]
+mod copy_into_stop_tests;
+#[cfg(test)]
 mod copy_into_tests;
+#[cfg(test)]
+mod copy_into_twins_tests;
+#[cfg(test)]
+mod copy_into_unchanged_tests;
 #[cfg(test)]
 mod driver_tests;
 #[cfg(test)]
 mod entry_names_tests;
+#[cfg(test)]
+mod move_into_stop_tests;
+#[cfg(test)]
+mod move_out_links_tests;
 #[cfg(test)]
 mod move_out_tests;
 #[cfg(test)]
 mod own_archive_tests;
 #[cfg(test)]
 mod routing_tests;
+#[cfg(test)]
+mod unlisted_files_tests;
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod windows_literal_name_tests;
+#[cfg(test)]
+mod zip_changed_meanwhile_tests;

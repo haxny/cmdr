@@ -5,7 +5,8 @@
 //! say the file is (the viewer's classifier, never the extension alone), and a typed
 //! `content` per kind:
 //!
-//! - **text**: a line window (`startLine` + `maxLines`, capped in chars) read through the
+//! - **text**: a line window (`startLine` + `maxLines`, capped in chars per line and in
+//!   all; `startChar` reads on in a line that was cut) read through the
 //!   viewer's own line backends and encoding detection, so a UTF-16 or Windows-1252 file
 //!   reads as text, exactly as the viewer shows it. Every cut is named. With `find`, the
 //!   matching lines take the window's place (`find.rs`), found with the viewer's search.
@@ -17,12 +18,17 @@
 //! - **archive**: the immediate children of a `.zip` / tar / 7z / rar, or of a directory inside
 //!   one, listed through the same volume routing the pane browses with; a FILE inside an
 //!   archive is extracted to the viewer's bounded temp and read as its own kind
-//!   (`archive.rs`). With `photoDates`, when every photo and video under it was taken, from
-//!   names and from a bounded prefix of each photo's bytes (`photo_dates.rs`).
+//!   (`archive.rs`). With `find`, the entries at any depth whose names match take the
+//!   listing's place (`archive_entries.rs`). With `photoDates`, when every photo and video
+//!   under it was taken, from names and from a bounded prefix of each photo's bytes
+//!   (`photo_dates.rs`).
 //! - **pdf**: the header version, the exact page count, title and author, and the text of
 //!   a page range (`pageStart` + `maxPages`, default three), or with `find` the matching
 //!   lines with their page (`pdf.rs`). A scan says `hasTextLayer: false`; an encrypted or
 //!   damaged file says why its text is missing.
+//! - **spreadsheet** (`.xlsx` and its twins): the sheet names, and one sheet's rows as text from
+//!   `startLine` on (`sheet` picks it), or with `find` the matching rows of every sheet
+//!   (`spreadsheet/`). Stored values only.
 //! - **empty** / **binary**: metadata only.
 //!
 //! Every path gets a typed status (`ok` / `folder` / `missing` / `noVolumeAtPath` /
@@ -46,6 +52,9 @@
 //! The members of one solid or compressed archive share one decode (`one_pass`).
 
 mod archive;
+mod archive_entries;
+#[cfg(test)]
+mod archive_entries_tests;
 #[cfg(test)]
 mod archive_tests;
 mod exif;
@@ -72,6 +81,7 @@ mod restic_snapshot_tests;
 mod runner;
 #[cfg(test)]
 mod sensitive_tests;
+mod spreadsheet;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -91,7 +101,6 @@ use tauri::{AppHandle, Runtime};
 
 use cmdr_media_meta::PHOTO_HEAD_LEN;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::content_kind::{
     CLASSIFY_HEAD_LEN, ViewerContentKind, classify_viewer_content, looks_binary, media_mime,
 };
@@ -103,21 +112,24 @@ use crate::search::{format_local_date, format_local_datetime, format_size};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
+use crate::volume_registry::get_volume_manager;
 
-pub use archive::{ArchiveContent, ArchiveEntry};
+pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
+pub use archive_entries::{ArchiveEntries, ArchiveEntry, EntryFacts, EntryPage, NameMatch, NameMatches};
 use exif::ExifFields;
 pub use exif::{Degrees, ExifFacts, GpsCoordinates, Orientation};
 pub use find::{FindHits, FindLine};
 pub use params::inspect_file_schema;
+use params::parse_params;
 pub(crate) use params::{Ask, MediaAsk, TextAsk, WindowOpts};
-use params::{Params, parse_params};
 pub use pdf::{PdfContent, PdfPage, PdfTextUnavailable, PdfWindow};
 pub use photo_dates::{DateSource, DayCount, PhotoDates, PhotoEntry, StopReason, Stopped, Unread};
 pub use place::InspectRow;
 use place::{PlacedRows, needs_facts, place_rows, registry_owner};
 use runner::{InspectFn, RunnerConfig};
-pub use text::TextWindow;
+pub use spreadsheet::{SheetWindow, SpreadsheetContent, SpreadsheetTextUnavailable, StoppedBy};
+pub use text::{TextPosition, TextWindow};
 
 /// The most paths one call accepts; over it is `INVALID_PARAMS`, never a silent cut
 /// (mirrors `image_facts::MAX_PATHS`). The answer's SIZE is bounded separately, by
@@ -131,9 +143,13 @@ const MAX_MAX_LINES: usize = 2_000;
 /// The most text one row returns, in chars, whatever the line count. The outer
 /// `fit_to_result_budget` still decides how many rows fit.
 pub(crate) const MAX_WINDOW_CHARS: usize = 16_000;
-/// A single line longer than this is cut and the row says so (`linesCut`). A minified
-/// bundle is one line of 4 MB; the model needs to know it IS one line, not read it.
-pub(crate) const MAX_LINE_CHARS: usize = 2_000;
+/// A single line longer than this is cut and the row says so (`linesCut`, `cutAt`). A minified
+/// bundle or a data export is one line of 4 MB; its first 1,000 chars say what it is, and
+/// whatever personal data the rest holds stays home until the model asks to read on. A prose
+/// paragraph kept on one line almost always fits.
+pub(crate) const MAX_LINE_CHARS: usize = 1_000;
+/// How much of a line one call reads when the model reads on in it (`startChar`).
+pub(crate) const MAX_READ_ON_CHARS: usize = 4_000;
 /// Bytes read once from the head: 64 KB is what `encoding::detect_from_head` wants, and
 /// the classifier takes the first [`CLASSIFY_HEAD_LEN`] of the same buffer.
 const HEAD_LEN: usize = 64 * 1024;
@@ -165,12 +181,16 @@ pub enum UnreadableReason {
     /// A password-protected archive, or an encrypted entry inside one. The tool has no
     /// password path (the viewer prompts the user; the agent can't).
     Encrypted,
-    /// An archive whose parse found a damaged structure (the archive layer's `IoError`).
+    /// An archive whose parse found a damaged structure (the archive layer's `ArchiveDamaged`).
     Corrupt,
-    /// An archive the archive layer can't or won't serve: an unsupported codec, a file
-    /// that isn't the archive its name claims, or a tree past its DoS cap (its
-    /// `NotSupported`). Not a damaged file, so never reported as one.
+    /// An archive the archive layer can't serve: an unsupported codec, or a file that
+    /// isn't the archive its name claims (its `NotSupported`), or a link inside one, which
+    /// has no contents. Not a damaged file, so
+    /// never reported as one.
     Unsupported,
+    /// An archive past what Cmdr spends on reading one (its `ArchiveTooLarge`): it may be
+    /// perfectly fine, and another app may open it. `list_dir` says the same.
+    TooLargeToBrowse,
     /// A file inside an archive over the viewer's 256 MiB extraction cap
     /// (`materialize::PREVIEW_CAP_BYTES`), refused before any byte was extracted.
     TooLargeToExtract,
@@ -228,6 +248,7 @@ pub enum Content {
     Image(ImageContent),
     Archive(ArchiveContent),
     Pdf(PdfContent),
+    Spreadsheet(SpreadsheetContent),
 }
 
 /// A file that was read: its metadata and per-kind content. Boxed inside [`FileRow::Ok`]
@@ -400,8 +421,8 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     if owning_volume.is_none() && is_virtual_path(path) {
         return FileRow::UnsupportedVolume { path: owned };
     }
-    let volume_id = owning_volume.unwrap_or_else(|| "root".to_string());
-    if let Routed::Row(row) = archive::route_archive_path(path, &volume_id, ask, cancel, extract) {
+    let volume_id = owning_volume.unwrap_or_else(cmdr_fs::volume::root_volume_id);
+    if let Routed::Row(row) = archive::route_archive_path(path, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
 
@@ -409,10 +430,10 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     let Ok(at) = crate::app_text::parse_on_volume(path) else {
         return status_for(owned, ReadFailure::Io(ErrorKind::NotFound.into()));
     };
-    if let Some(row) = inspect_routed_path(&owned, &at, &volume_id, ask, cancel, extract) {
+    if let Some(row) = inspect_routed_path(&owned, &at, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
-    match materialize_for_inspect(&at, &volume_id, cancel) {
+    match materialize_for_inspect(&at, volume_id.as_str(), cancel) {
         Ok(Some(materialized)) => return inspect_materialized(&owned, &at, ask, cancel, materialized),
         Ok(None) => {}
         Err(e) => return status_for(owned, ReadFailure::Viewer(e)),
@@ -457,7 +478,7 @@ fn inspect_routed_path(
     cancel: &AtomicBool,
     extract: ExtractFn,
 ) -> Option<FileRow> {
-    use crate::file_system::volume::manager::app_path_routes_over_its_parent;
+    use crate::volume_registry::app_path_routes_over_its_parent;
 
     if !app_path_routes_over_its_parent(at) {
         return None;
@@ -545,11 +566,18 @@ fn status_for(path: String, failure: ReadFailure) -> FileRow {
         },
         ReadFailure::Viewer(ViewerError::Cancelled) => FileRow::Unreachable { path },
         ReadFailure::Viewer(ViewerError::Archive {
-            failure: ArchiveFailureKind::Unsupported,
+            failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Link,
             ..
         }) => FileRow::Unreadable {
             path,
             reason: UnreadableReason::Unsupported,
+        },
+        ReadFailure::Viewer(ViewerError::Archive {
+            failure: ArchiveFailureKind::TooLarge,
+            ..
+        }) => FileRow::Unreadable {
+            path,
+            reason: UnreadableReason::TooLargeToBrowse,
         },
         // An encrypted entry normally never gets here (`archive.rs` refuses it from the
         // index before extracting), but a pull that meets one says so.
@@ -595,8 +623,16 @@ fn read_content(p: &Path, size: u64, ask: &Ask, cancel: &AtomicBool) -> Result<C
                 return Ok(Content::Image(image_content(p, format, ask.media.fields)));
             }
             let encoding = detect_from_head(&head);
-            if looks_binary(&head, encoding) {
-                return Ok(Content::Binary {});
+            let binary = looks_binary(&head, encoding);
+            // The classifier takes a PDF by its first bytes; readers accept one a little further in.
+            if let Some(content) = pdf::read_pdf_behind_preamble(p, size, &head, !binary, &ask.text, cancel)? {
+                return Ok(Content::Pdf(content));
+            }
+            if binary {
+                return Ok(match spreadsheet::read_plain(p, &head, ask, cancel)? {
+                    Some(content) => Content::Spreadsheet(content),
+                    None => Content::Binary {},
+                });
             }
             Ok(Content::Text(text::read_text(p, encoding, &ask.text, cancel)?))
         }
@@ -668,8 +704,9 @@ pub(crate) fn shape_ok(paths: &[String], placed: PlacedRows) -> InspectResult {
 /// path and per call; the members of one sequential archive share one decode,
 /// `one_pass.rs`), shape.
 pub(crate) async fn run(params: &Value) -> Result<InspectResult, ToolError> {
-    let Params { paths, ask, media } = parse_params(params)?;
-    let ask = Ask { text: ask, media };
+    let params = parse_params(params)?;
+    let paths = params.paths.clone();
+    let ask = params.into_ask();
     let passes = one_pass::passes(&paths, ask.clone());
     let inspect: InspectFn = Arc::new(move |path, cancel| inspect_path_asking(path, &ask, cancel));
     let rows = runner::run_paths(&paths, &RUNNER, inspect, passes).await;
@@ -681,7 +718,7 @@ pub(crate) async fn run(params: &Value) -> Result<InspectResult, ToolError> {
     // Facts only for a `missing` row to classify, so a call that found every file
     // pays nothing for placement.
     let facts = match needs_facts(&rows) {
-        true => Some(crate::location::resolve::VolumeFacts::now().await),
+        true => Some(crate::location::facts::now().await),
         false => None,
     };
     Ok(shape_ok(&paths, place_rows(rows, facts.as_ref(), &registry_owner)))

@@ -157,6 +157,7 @@ rename file.rename@file 1 0 0 1
 multi_rename file.multiRename@file 1 0 1 1
 change_attributes file.changeAttributes@file 1 0 1 0
 edit_tags file.editTags@file 1 0 1 1
+tags_edit tags.edit@file 1 0 1 1
 synchronize_folders file.synchronizeFolders@file 1 0 1 1
 show_in_finder file.showInFinder@file 1 0 1 1
 open_terminal_here file.openTerminalHere@file 1 0 1 0
@@ -172,6 +173,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 select_all_files selection.selectAll@file 1 0 1 1
 deselect_all selection.deselectAll@file 1 0 1 1
 select_same_kind selection.selectSameKind@file 1 0 1 1
@@ -186,6 +188,12 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+submenu:menu.view.columns - 1 1 1 1
+column_tags view.toggleColumnTags@file 1 0 1 1
+column_size view.toggleColumnSize@file 1 0 1 1
+column_date view.toggleColumnDate@file 1 0 1 1
+column_attributes view.toggleColumnAttributes@file 1 0 1 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1
@@ -193,8 +201,11 @@ sort_by_modified sort.byModified@file 1 0 1 1
 sort_by_size sort.bySize@file 1 0 1 1
 sort_by_created - 1 1 1 1
 sort_by_added - 1 1 1 1
+sort_by_tags - 1 1 1 1
+sort_by_attributes - 1 1 1 1
 sort_ascending - 1 1 1 1
 sort_descending - 1 1 1 1
+filter_by_tag pane.filterByTag@file 1 0 1 1
 submenu:menu.view.zoom - 1 1 1 1
 view_zoom_75 view.zoom.set75@app 1 1 1 1
 view_zoom_100 view.zoom.set100@app 1 1 0 1
@@ -210,6 +221,7 @@ command_palette app.commandPalette@file 1 0 1 1
 queue_show queue.show@app 1 1 1 1
 operation_log log.operationLog@app 1 1 1 1
 suggested_ops suggestedOps.show@app 1 1 1 1
+ai_activity activity.show@app 1 1 1 1
 ask_cmdr askCmdr.toggle@app 1 1 1 1
 go_back nav.back@file 1 0 1 1
 go_forward nav.forward@file 1 0 1 1
@@ -267,6 +279,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 settings app.settings@app 1 1 0 1
 enter_license_key app.licenseKey@app 1 1 0 1
 check_for_updates app.checkForUpdates@app 1 1 1 1
@@ -285,6 +298,12 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+submenu:menu.view.columns - 1 1 1 1
+column_tags view.toggleColumnTags@file 1 0 1 1
+column_size view.toggleColumnSize@file 1 0 1 1
+column_date view.toggleColumnDate@file 1 0 1 1
+column_attributes view.toggleColumnAttributes@file 1 0 1 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1
@@ -292,6 +311,8 @@ sort_by_modified sort.byModified@file 1 0 1 1
 sort_by_size sort.bySize@file 1 0 1 1
 sort_by_created - 1 1 1 1
 sort_by_added - 1 1 1 1
+sort_by_tags - 1 1 1 1
+sort_by_attributes - 1 1 1 1
 sort_ascending - 1 1 1 1
 sort_descending - 1 1 1 1
 submenu:menu.view.zoom - 1 1 1 1
@@ -311,6 +332,7 @@ command_palette app.commandPalette@file 1 0 1 1
 queue_show queue.show@app 1 1 1 1
 operation_log log.operationLog@app 1 1 1 1
 suggested_ops suggestedOps.show@app 1 1 1 1
+ai_activity activity.show@app 1 1 1 1
 ask_cmdr askCmdr.toggle@app 1 1 1 1
 go_back nav.back@file 1 0 1 1
 go_forward nav.forward@file 1 0 1 1
@@ -372,6 +394,7 @@ edit_paste_move edit.pasteAsMove@file 1 0 0 1
 copy_path file.copyPath@file 1 0 1 1
 copy_filename file.copyFilename@file 1 0 1 1
 search_files search.open@file 1 0 1 1
+quick_find search.quickFind@file 1 0 1 1
 settings app.settings@app 1 1 0 1
 enter_license_key app.licenseKey@app 1 1 0 1
 check_for_updates app.checkForUpdates@app 1 1 1 1
@@ -390,6 +413,12 @@ submenu:menu.view.rightPane - 1 0 0 1
 view_mode_full_right - 1 0 0 1
 view_mode_brief_right - 1 0 0 1
 show_hidden_files - 1 0 0 1
+submenu:menu.view.columns - 1 1 1 1
+column_tags view.toggleColumnTags@file 1 0 1 1
+column_size view.toggleColumnSize@file 1 0 1 1
+column_date view.toggleColumnDate@file 1 0 1 1
+column_attributes view.toggleColumnAttributes@file 1 0 1 1
+auto_column_widths view.toggleAutoColumnWidths@file 1 0 1 1
 submenu:menu.view.sortBy - 1 0 1 1
 sort_by_name sort.byName@file 1 0 0 1
 sort_by_extension sort.byExtension@file 1 0 1 1
@@ -397,6 +426,8 @@ sort_by_modified sort.byModified@file 1 0 1 1
 sort_by_size sort.bySize@file 1 0 1 1
 sort_by_created - 1 1 1 1
 sort_by_added - 1 1 1 1
+sort_by_tags - 1 1 1 1
+sort_by_attributes - 1 1 1 1
 sort_ascending - 1 1 1 1
 sort_descending - 1 1 1 1
 submenu:menu.view.zoom - 1 1 1 1
@@ -416,6 +447,7 @@ command_palette app.commandPalette@file 1 0 1 1
 queue_show queue.show@app 1 1 1 1
 operation_log log.operationLog@app 1 1 1 1
 suggested_ops suggestedOps.show@app 1 1 1 1
+ai_activity activity.show@app 1 1 1 1
 ask_cmdr askCmdr.toggle@app 1 1 1 1
 go_back nav.back@file 1 0 1 1
 go_forward nav.forward@file 1 0 1 1

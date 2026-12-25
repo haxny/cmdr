@@ -28,19 +28,38 @@ use sevenz_rust2::{ArchiveReader, EncoderMethod, EntryDecision, Password};
 
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
-use super::raw::{MAX_TREE_NODES, RawEntry};
+use super::link_target::LinkTarget;
+use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceReader};
+
+/// The memory reading a 7z's header may take, in KiB, everything parsed from it
+/// included: `sevenz-rust2` checks it before it allocates, and refuses past it
+/// (`TooLarge`). A header is usually compressed itself, so its names have no
+/// bound in the file's size.
+///
+/// 1 GiB is about what [`MAX_TREE_NODES`] files need, so an ordinary archive meets
+/// that limit first, and one of long paths this one (Compress checks both): a file
+/// with a 125-byte path takes some 545 bytes in a solid archive (its path counts three times: UTF-16 in the header, then decoded) and
+/// some 820 in one that isn't, which reaches this limit at 1.3 million files
+/// (7-Zip 7z archives of 20,000 files, sevenz-rust2 0.28.0, 2026-12-23).
+///
+/// While a compressed header decodes, its dictionary is checked against the same
+/// number apart, so a crafted one can take up to twice this before it's refused.
+///
+/// ❌ Not on a read's re-open: there the same number would also cap the dictionary
+/// the content decodes with, and real archives name big ones.
+pub(super) const HEADER_MEMORY_LIMIT_KIB: usize = 1024 * 1024;
 
 /// The 7z entry store: each readable path's index in the 7z's own entry list,
 /// the entry the tree kept for it (the later of two duplicates). A read re-opens
 /// the archive over a fresh byte source and decodes to that entry.
 pub(super) struct SevenZStore {
-    members: HashMap<String, usize>,
+    members: HashMap<Arc<str>, usize>,
 }
 
 impl SevenZStore {
-    pub(super) fn new(_meta: (), members: HashMap<String, usize>) -> Self {
+    pub(super) fn new(_meta: (), members: HashMap<Arc<str>, usize>) -> Self {
         Self { members }
     }
 
@@ -63,7 +82,7 @@ impl SevenZStore {
     ) {
         let members: Result<Vec<(usize, SubtreeMember)>, ArchiveError> = wanted
             .into_iter()
-            .map(|(path, member)| match self.members.get(&path) {
+            .map(|(path, member)| match self.members.get(path.as_str()) {
                 Some(index) => Ok((*index, member)),
                 None => Err(ArchiveError::NotFound(path)),
             })
@@ -114,14 +133,24 @@ pub(super) fn parse(
     source: Arc<dyn ArchiveByteSource>,
     password: Option<&str>,
 ) -> Result<(Vec<(RawEntry, usize)>, ()), ArchiveError> {
+    parse_within(source, password, HEADER_MEMORY_LIMIT_KIB)
+}
+
+/// [`parse`] with the header's memory limit spelled out, so a test can scale it.
+pub(super) fn parse_within(
+    source: Arc<dyn ArchiveByteSource>,
+    password: Option<&str>,
+    header_limit_kib: usize,
+) -> Result<(Vec<(RawEntry, usize)>, ()), ArchiveError> {
     let reader = SourceReader::new(source);
-    let archive =
-        ArchiveReader::new(reader, to_password(password)).map_err(|e| map_sevenz_err_pw(e, password.is_some()))?;
+    let archive = ArchiveReader::new_with_memory_limit(reader, to_password(password), header_limit_kib)
+        .map_err(|e| map_sevenz_err_pw(e, password.is_some()))?;
     let archive = archive.archive();
 
     // Each entry's handle is its index in the 7z's entry list, so a read finds
     // exactly the entry the tree kept, even under a duplicated name.
     let mut out: Vec<(RawEntry, usize)> = Vec::with_capacity(archive.files.len());
+    let mut paths = PathBudget::new(MAX_PATH_BYTES);
     for (file_index, entry) in archive.files.iter().enumerate() {
         let is_dir = entry.is_directory();
         // Encryption in 7z is a property of the entry's compression block (an
@@ -140,31 +169,42 @@ pub(super) fn parse(
                     .iter()
                     .any(|coder| coder.encoder_method_id() == EncoderMethod::ID_AES256_SHA256)
             });
+        let name = held_name(entry.name());
+        paths.take(name.len())?;
         out.push((
             RawEntry {
-                name: entry.name().to_string(),
+                name: name.to_string(),
                 is_dir,
-                // 7z symlinks are rare and not distinguished by this API surface;
-                // treat every non-dir as a regular file.
-                is_symlink: false,
+                link: (!is_dir && is_unix_link(entry)).then_some(LinkTarget::InData),
                 size: Some(if is_dir { 0 } else { entry.size() }),
                 compressed_size: if is_dir { 0 } else { entry.size() },
                 modified: unix_seconds(entry),
                 encrypted,
                 mode: recorded_permission_bits(entry),
                 xattrs: Vec::new(),
-                sidecar_bytes: None,
+                sidecar_xattrs: None,
             },
             file_index,
         ));
         if out.len() > MAX_TREE_NODES {
-            return Err(ArchiveError::TooLarge(format!(
-                "7z exceeds the {MAX_TREE_NODES}-entry limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: MAX_TREE_NODES });
         }
     }
 
     Ok((out, ()))
+}
+
+/// How many entries the 7z lists, with `memory_kib` for reading its header and no other limit
+/// (`count.rs`, which says when that's all right).
+pub(super) fn count_entries(
+    source: Arc<dyn ArchiveByteSource>,
+    password: Option<&str>,
+    memory_kib: usize,
+) -> Result<u64, ArchiveError> {
+    let reader = SourceReader::new(source);
+    let archive = ArchiveReader::new_with_memory_limit(reader, to_password(password), memory_kib)
+        .map_err(|e| map_sevenz_err_pw(e, password.is_some()))?;
+    Ok(archive.archive().files.len() as u64)
 }
 
 /// FILE_ATTRIBUTE_UNIX_EXTENSION: p7zip's marker in the Windows attribute word
@@ -191,6 +231,17 @@ fn recorded_permission_bits(entry: &sevenz_rust2::ArchiveEntry) -> Option<u32> {
     }
     let bits = (attributes >> 16) & 0o777;
     (bits != 0).then_some(bits)
+}
+
+/// Whether the unix mode in the attributes says symlink, which is how p7zip and
+/// 7-Zip's `-snl` keep one, its target being the data (UTF-8). ❗ Not Windows'
+/// reparse-point attribute: a file kept online by a cloud drive wears it too, and
+/// its data is the file.
+fn is_unix_link(entry: &sevenz_rust2::ArchiveEntry) -> bool {
+    const S_IFMT: u32 = 0o170_000;
+    const S_IFLNK: u32 = 0o120_000;
+    let attributes = entry.windows_attributes();
+    attributes & UNIX_EXTENSION_ATTRIBUTE != 0 && (attributes >> 16) & S_IFMT == S_IFLNK
 }
 
 /// Best-effort last-modified time as Unix seconds, or `None` when the entry

@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colorea los tamaños de archivo en la lista por nivel. Arcoíris usa verde, amarillo, naranja, rojo y morado. App usa tonos del color de la app.",
+  "settings.appearance.sizeColors.description": "Colorea los tamaños de archivo por nivel en todo Cmdr. Arcoíris usa verde, amarillo, naranja, rojo y morado. App usa tonos del color de la app.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Ninguno",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colorea las fechas de modificación en la lista por antigüedad. App atenúa las fechas más antiguas hacia el color de texto por omisión. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
+  "settings.appearance.dateColors.description": "Colorea las fechas por antigüedad en todo Cmdr. App atenúa las fechas más antiguas hacia el color de texto por omisión. Marchitamiento va de verde para archivos recientes a amarillo para los que envejecen y marrón para los antiguos.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Ninguno",
   "@settings.appearance.dateColors.opt.none": {
@@ -735,6 +735,30 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Usar la Papelera de reciclaje} other {Usar la papelera}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Si está activado, Eliminar mueve los elementos a la Papelera de reciclaje, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre y nada los recupera, ni siquiera Deshacer. El diálogo de eliminación siempre te pregunta antes.} other {Si está activado, Eliminar mueve los elementos a la papelera, para que puedas recuperarlos. Si está desactivado, Eliminar los elimina para siempre y nada los recupera, ni siquiera Deshacer. El diálogo de eliminación siempre te pregunta antes.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "50740dd"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmTitle": "{platform, select, windows {¿Desactivar la Papelera de reciclaje?} other {¿Desactivar la papelera?}}",
+  "@settings.fileOperations.useTrash.turnOffConfirmTitle": {
+    "sourceHash": "0d1e19f"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirm": "{platform, select, windows {Con la Papelera de reciclaje desactivada, Eliminar elimina los archivos para siempre. No podrás recuperarlos: ni Deshacer ni Revertir pueden restaurarlos. Cmdr te sigue preguntando antes de cada eliminación.} other {Con la papelera desactivada, Eliminar elimina los archivos para siempre. No podrás recuperarlos: ni Deshacer ni Revertir pueden restaurarlos. Cmdr te sigue preguntando antes de cada eliminación.}}",
+  "@settings.fileOperations.useTrash.turnOffConfirm": {
+    "sourceHash": "0ab07d1"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmButton": "Desactivar",
+  "@settings.fileOperations.useTrash.turnOffConfirmButton": {
+    "sourceHash": "06f0e21"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {reciclaje, eliminar, borrar, permanente, permanentemente, para siempre, deshacer, recuperar, restaurar} other {basura, eliminar, borrar, permanente, permanentemente, para siempre, deshacer, recuperar, restaurar}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Cuando los archivos ya existen",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"
@@ -787,6 +811,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Abrir todos los archivos seleccionados",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Con varios archivos seleccionados, Intro los abre todos y le pasa a cada app sus archivos de una vez. Si esto está desactivado, o si también hay una carpeta seleccionada, Intro actúa sobre el elemento bajo el cursor.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "varios, múltiples, selección, lanzar, juntos, a la vez, de golpe, lista de reproducción, enter, retorno",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archivos comprimidos",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -795,9 +831,9 @@
   "@settings.behavior.archiveEnter.zip.keywords": {
     "sourceHash": "493848e"
   },
-  "settings.archives.zip.enterDescription": "Qué hace pulsar Intro en un archivo comprimido: {extensions}.",
+  "settings.archives.zip.enterDescription": "Qué hace pulsar Intro en un archivo comprimido.",
   "@settings.archives.zip.enterDescription": {
-    "sourceHash": "1d89619"
+    "sourceHash": "e9ca85b"
   },
   "settings.archives.ooxml.label": "Documentos y paquetes",
   "@settings.archives.ooxml.label": {
@@ -807,9 +843,9 @@
   "@settings.behavior.archiveEnter.ooxml.keywords": {
     "sourceHash": "19e7eca"
   },
-  "settings.archives.ooxml.enterDescription": "Qué hace pulsar Intro en un documento o paquete de app: {extensions}.",
+  "settings.archives.ooxml.enterDescription": "Qué hace pulsar Intro en un documento o paquete de app.",
   "@settings.archives.ooxml.enterDescription": {
-    "sourceHash": "49b687f"
+    "sourceHash": "e4b3ec4"
   },
   "settings.archives.bundle.label": "Paquetes de apps",
   "@settings.archives.bundle.label": {
@@ -819,9 +855,61 @@
   "@settings.behavior.archiveEnter.bundle.keywords": {
     "sourceHash": "fa1c3b6"
   },
-  "settings.archives.bundle.enterDescription": "Qué hace pulsar Intro en un paquete de app: {extensions}.",
+  "settings.archives.bundle.enterDescription": "Qué hace pulsar Intro en un paquete de app.",
   "@settings.archives.bundle.enterDescription": {
-    "sourceHash": "f09889d"
+    "sourceHash": "8c5054f"
+  },
+  "settings.archiveExtensions.zip.label": "Extensiones de archivos comprimidos",
+  "@settings.archiveExtensions.zip.label": {
+    "sourceHash": "aa65054"
+  },
+  "settings.archiveExtensions.zip.description": "Los archivos con estas extensiones son archivos comprimidos que puedes explorar. Separa las extensiones con comas.",
+  "@settings.archiveExtensions.zip.description": {
+    "sourceHash": "e8ae8ee"
+  },
+  "settings.behavior.archiveExtensions.zip.keywords": "extensión de archivo, tipo de archivo, terminación, sufijo, formato, añadir, quitar, borrar, lista, comprimido",
+  "@settings.behavior.archiveExtensions.zip.keywords": {
+    "sourceHash": "1e6144f"
+  },
+  "settings.archiveExtensions.ooxml.label": "Extensiones de documentos y paquetes",
+  "@settings.archiveExtensions.ooxml.label": {
+    "sourceHash": "ee4c9a4"
+  },
+  "settings.archiveExtensions.ooxml.description": "Los archivos con estas extensiones se consideran documentos y paquetes. Separa las extensiones con comas.",
+  "@settings.archiveExtensions.ooxml.description": {
+    "sourceHash": "eedbaa3"
+  },
+  "settings.behavior.archiveExtensions.ooxml.keywords": "extensión de archivo, tipo de archivo, terminación, sufijo, formato, añadir, quitar, borrar, lista, ofimática, libro electrónico, cómic",
+  "@settings.behavior.archiveExtensions.ooxml.keywords": {
+    "sourceHash": "b3524a6"
+  },
+  "settings.archiveExtensions.bundle.label": "Extensiones de paquetes de apps",
+  "@settings.archiveExtensions.bundle.label": {
+    "sourceHash": "9f4dc0b"
+  },
+  "settings.archiveExtensions.bundle.description": "Las carpetas con estas extensiones se consideran paquetes de apps. Separa las extensiones con comas.",
+  "@settings.archiveExtensions.bundle.description": {
+    "sourceHash": "eb3f972"
+  },
+  "settings.behavior.archiveExtensions.bundle.keywords": "extensión, terminación, sufijo, añadir, quitar, borrar, lista, paquete, aplicación, programa",
+  "@settings.behavior.archiveExtensions.bundle.keywords": {
+    "sourceHash": "28dace7"
+  },
+  "settings.archiveExtensions.problem.duplicate": "La extensión {extension} también está en la lista “{list}”. Deja la extensión en una sola lista.",
+  "@settings.archiveExtensions.problem.duplicate": {
+    "sourceHash": "51a3d3d"
+  },
+  "settings.archiveExtensions.problem.reserved": "La extensión {extension} no se puede añadir aquí. Cmdr ya explora por dentro los archivos .exe que contienen un archivo comprimido.",
+  "@settings.archiveExtensions.problem.reserved": {
+    "sourceHash": "f5c5c18"
+  },
+  "settings.archiveExtensions.problem.invalid": "“{text}” no puede ser una extensión. Quita los espacios, las barras y los puntos de más.",
+  "@settings.archiveExtensions.problem.invalid": {
+    "sourceHash": "0b8609a"
+  },
+  "settings.archiveExtensions.problem.onlyDots": "Un punto solo no es una extensión. Añade detrás el resto de la extensión o quita el punto.",
+  "@settings.archiveExtensions.problem.onlyDots": {
+    "sourceHash": "bd325bc"
   },
   "settings.archives.hint.openInstead": "Pulsa <openKey></openKey> si prefieres abrir uno en su app.",
   "@settings.archives.hint.openInstead": {
@@ -891,9 +979,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu ordenador y no interviene ningún proveedor de IA ni clave de API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Esto se ejecuta por completo en tu Mac usando el framework Vision integrado de Apple. Tus imágenes nunca salen de tu ordenador y no interviene ningún proveedor de IA ni clave de API.} windows {Esto se ejecuta por completo en tu PC. Tus imágenes nunca salen de él y no interviene ningún proveedor de IA ni clave de API.} other {Esto se ejecuta por completo en tu ordenador. Tus imágenes nunca salen de él y no interviene ningún proveedor de IA ni clave de API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Búsqueda semántica",
   "@settings.mediaIndex.clip.title": {
@@ -1578,13 +1666,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para el Finder y otras apps.} windows {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. La conexión del sistema se mantiene para el Explorador de archivos y otras apps.} other {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para tu gestor de archivos y otras apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para el Finder y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.} windows {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. La conexión del sistema se mantiene para el Explorador de archivos y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.} other {Cuando está activado, Cmdr establece una conexión directa a los recursos compartidos SMB para acelerar las operaciones de archivos. El montaje del sistema se mantiene para tu gestor de archivos y otras apps. Al desactivarlo, las conexiones directas se cierran de inmediato, incluso durante una transferencia.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "directo, rápido, conexión, red, rendimiento, velocidad",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.smbInAppOnly.label": "Mantener los recursos compartidos SMB solo dentro de Cmdr",
+  "@settings.network.smbInAppOnly.label": {
+    "sourceHash": "919d3c8"
+  },
+  "settings.network.smbInAppOnly.description": "{platform, select, macos {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu Mac: no se montan en el Finder y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos que tu Mac ha montado por su cuenta siguen como están.} windows {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu PC: no hay ninguna conexión en el Explorador de archivos y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos a los que tu PC se ha conectado por su cuenta siguen como están.} other {Cuando está activado, los recursos compartidos a los que se conecta Cmdr nunca aparecen en tu ordenador: no se montan en tu gestor de archivos y sus archivos solo se abren dentro de Cmdr. Los recursos compartidos que tu ordenador ha montado por su cuenta siguen como están.}}",
+  "@settings.network.smbInAppOnly.description": {
+    "sourceHash": "584068a"
+  },
+  "settings.network.smbInAppOnly.keywords": "en la app, interno, privado, oculto, montar, montaje, sin montaje, montaje del sistema, solo en la app",
+  "@settings.network.smbInAppOnly.keywords": {
+    "sourceHash": "98691ca"
   },
   "settings.network.requireSmbEncryption.label": "Requerir siempre cifrado SMB",
   "@settings.network.requireSmbEncryption.label": {
@@ -1817,6 +1917,18 @@
   "settings.viewer.searchCaseSensitive.label": "Distinguir mayúsculas y minúsculas al buscar en el visor",
   "@settings.viewer.searchCaseSensitive.label": {
     "sourceHash": "76e3ed3"
+  },
+  "settings.agents.enabled.label": "Permitir que los agentes usen Cmdr",
+  "@settings.agents.enabled.label": {
+    "sourceHash": "34ccef1"
+  },
+  "settings.agents.enabled.description": "{platform, select, macos {Los agentes se conectan con el comando `cmdr mcp`. Mientras esto esté activado, al cerrar la ventana Cmdr se queda en la barra de menús, así que los agentes siguen conectados.} windows {Los agentes se conectan con el comando `cmdr mcp`. Mientras esto esté activado, al cerrar la ventana Cmdr se queda en el área de notificación, así que los agentes siguen conectados.} other {Los agentes se conectan con el comando `cmdr mcp`. Mientras esto esté activado, al cerrar la ventana Cmdr se queda en la bandeja del sistema, así que los agentes siguen conectados.}}",
+  "@settings.agents.enabled.description": {
+    "sourceHash": "8339c37"
+  },
+  "settings.agents.enabled.keywords": "IA, inteligencia artificial, asistente, asistente de código, automatización, automatizar, conectar, conexión, acceso, permitir, controlar, control remoto",
+  "@settings.agents.enabled.keywords": {
+    "sourceHash": "fdd75e5"
   },
   "settings.developer.mcpEnabled.label": "{platform, select, windows {Activar el servidor MCP} other {Activar el servidor MCP}}",
   "@settings.developer.mcpEnabled.label": {
@@ -2731,6 +2843,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Has instalado Cmdr con Homebrew, así que desactiva esto antes de ejecutar “brew uninstall”.</lead> macOS sigue enviando “Mostrar en el Finder” aquí, y sin Cmdr esos clics no hacen nada, sin avisar.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Mueve Cmdr a tu carpeta Aplicaciones para poder activar esto. Desde donde se ejecuta ahora, mover o eliminar Cmdr dejaría cada clic en “Mostrar en el Finder” apuntando a la nada.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2891,6 +3007,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "recursos, servidor, carpeta superior, raíz, notificación, consejo, explicación",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Ocultar el aviso de “Abrir todos los archivos seleccionados”",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "La primera vez que pulsas Intro con varios archivos seleccionados, Cmdr te indica el ajuste que los abre todos. Desactiva esto para volver a ver el aviso.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "consejo, sugerencia, notificación, varios, múltiples, selección, enter, retorno",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "servidor, servidores, fijar, desfijar, red, selector, lista, aviso",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3102,9 +3230,9 @@
   "@settings.askCmdr.spendPause.label": {
     "sourceHash": "0d0fa3b"
   },
-  "settings.askCmdr.spendPause.description": "Una respuesta puede hacer muchas consultas. Cuando supera este coste estimado, Cmdr la pausa y te pregunta antes de gastar más. Las estimaciones usan precios de tarifa, así que la caché suele hacer que el coste real sea menor.",
+  "settings.askCmdr.spendPause.description": "Una respuesta puede hacer muchas consultas. Cuando supera este coste estimado, Cmdr la pausa y te pregunta antes de continuar. Las estimaciones usan precios de lista, con los tokens en caché calculados a su precio más bajo.",
   "@settings.askCmdr.spendPause.description": {
-    "sourceHash": "089be96"
+    "sourceHash": "b38127e"
   },
   "settings.askCmdr.spendPause.opt.never": "Nunca",
   "@settings.askCmdr.spendPause.opt.never": {
@@ -3404,6 +3532,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Copiar enlace a este ajuste",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Se ha copiado el enlace a este ajuste.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "El portapapeles no ha aceptado el enlace. ¿Lo intentas de nuevo?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Requiere reinicio",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3454,6 +3594,14 @@
   },
   "settings.managed.summary.usageStatsOff": "Desactivadas",
   "@settings.managed.summary.usageStatsOff": {
+    "sourceHash": "ca7981b"
+  },
+  "settings.managed.summary.agentAccess": "Acceso de agentes",
+  "@settings.managed.summary.agentAccess": {
+    "sourceHash": "f504d02"
+  },
+  "settings.managed.summary.agentAccessOff": "Desactivado",
+  "@settings.managed.summary.agentAccessOff": {
     "sourceHash": "ca7981b"
   },
   "settings.managed.summary.reports": "Informes de fallos y de error",
@@ -3621,9 +3769,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Ejecuta un modelo de lenguaje pequeño completamente en tu dispositivo. Privacidad máxima: nada sale de tu ordenador. Funciona sin conexión. Usa ~2 GB de espacio en disco y ~400 MB de memoria (varía según el tamaño del contexto). Requiere Apple silicon (M1 o posterior) y macOS 14 o posterior.",
+  "settings.ai.tooltipLocal": "Ejecuta un modelo de lenguaje pequeño completamente en tu dispositivo. Privacidad máxima: nada sale de tu ordenador. Funciona sin conexión. Usa ~2 GB de espacio en disco y ~7 GB de memoria (varía según el tamaño del contexto). Requiere Apple silicon (M1 o posterior) y macOS 14 o posterior.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "La IA local requiere Apple silicon (M1 o posterior). Usa la IA en la nube.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -3673,9 +3821,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Coloreado de la lista",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Colores y franjas",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Fecha y hora",
   "@settings.appearance.card.dateAndTime": {
@@ -3906,6 +4054,10 @@
   "settings.mcp.runningOnPort": "El servidor se está ejecutando en el puerto {runningPort}",
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
+  },
+  "settings.mcp.listeningForAgents": "Los agentes se conectan con el comando `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
   },
   "settings.mcp.ephemeral": "(efímero)",
   "@settings.mcp.ephemeral": {
@@ -4322,5 +4474,57 @@
   "settings.servers.smbLinkConsents.confirm": "La próxima vez que un enlace en {server} lleve a {target}, Cmdr volverá a preguntar.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "En segundo plano",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Mantener Cmdr en marcha con la ventana cerrada y abrirlo al iniciar sesión.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Mantener Cmdr en marcha al cerrar la ventana",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Las transferencias y la indexación continúan, y Cmdr se queda en la barra de menús. Para salir, elige Salir de Cmdr ahí o pulsa ⌘Q.} windows {Las transferencias y la indexación continúan, y Cmdr se queda en el área de notificación. Para salir, elige Salir de Cmdr ahí.} other {Las transferencias y la indexación continúan, y Cmdr se queda en la bandeja del sistema. Para salir, elige Salir de Cmdr ahí.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "73af373"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "fondo, bandeja, icono, minimizar, ocultar, cerrar ventana, seguir abierto, dejar abierto, salir",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Abrir Cmdr al iniciar sesión",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr se inicia en la barra de menús, sin ninguna ventana.} windows {Cmdr se inicia en el área de notificación, sin ninguna ventana.} other {Cmdr se inicia en la bandeja del sistema, sin ninguna ventana.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "inicio, arranque, arrancar, abrir automáticamente, iniciar automáticamente, encender, ítems de inicio, login",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Para terminar, permite que Cmdr se abra al iniciar sesión en Ajustes del Sistema > General > Ítems de inicio y extensiones.} other {Para terminar, permite que Cmdr se abra al iniciar sesión en los ajustes del sistema.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Solo la app instalada puede abrirse al iniciar sesión.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Ocultar la nota “sigue en marcha”",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "La primera vez que cierras la ventana mientras Cmdr sigue en marcha en segundo plano, Cmdr te dice dónde ha ido. Desactiva esto para volver a ver la nota.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "segundo plano, cerrar ventana, barra de menús, bandeja, aviso, mensaje, consejo",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

@@ -15,6 +15,12 @@ pub enum CommandScope {
     FileScoped,
 }
 
+/// What a context-menu row's id starts with when the row runs a command the bar also carries: the
+/// row gets its own id (`ctx:file_copy` beside the bar's `file_copy`), so a pick says it came from a
+/// right-click. A native menu event carries only the id, so a shared one couldn't say which menu
+/// sent it. `context::row_id` adds it, `context::click::context_click` strips it.
+pub const CONTEXT_ROW_PREFIX: &str = "ctx:";
+
 /// IDs for the menus themselves, as opposed to the items inside them. Submenus fire no events, so
 /// these exist purely so the macOS post-construction passes (`cleanup_macos_menus`,
 /// `set_macos_menu_icons`) can find a menu without knowing what it's called: AppKit indexes menus by
@@ -44,6 +50,21 @@ pub const VIEW_SET_MODE_COMMAND_ID: &str = "view.setMode";
 
 /// Menu item IDs for file actions.
 pub const SHOW_HIDDEN_FILES_ID: &str = "show_hidden_files";
+/// View > Automatic column widths: checked while the focused pane's tab lets Full view size its
+/// columns. Its pick runs `view.toggleAutoColumnWidths`; the frontend's push moves the check
+/// (`update_auto_column_widths_menu`), and the focused-pane gate greys it outside Full view.
+pub const AUTO_COLUMN_WIDTHS_ID: &str = "auto_column_widths";
+/// View > Filter by tag…, macOS only: opens the focused pane's tag popover (`pane.filterByTag`). The
+/// focused-pane gate greys it where the volume can't store tags.
+pub const FILTER_BY_TAG_ID: &str = "filter_by_tag";
+/// View > Columns' four checks (`crate::columns::FullColumn`), checked while the focused pane's tab
+/// shows that Full-view column. Each pick runs its `view.toggleColumn…` command; the frontend's push
+/// moves the checks (`update_visible_columns_menu`), and the focused-pane gate greys them outside
+/// Full view.
+pub const COLUMN_TAGS_ID: &str = "column_tags";
+pub const COLUMN_SIZE_ID: &str = "column_size";
+pub const COLUMN_DATE_ID: &str = "column_date";
+pub const COLUMN_ATTRIBUTES_ID: &str = "column_attributes";
 /// View mode CheckMenuItems, one pair per pane, nested under per-pane submenus
 /// (View > Left pane > Full view / Brief view, and the same for Right pane).
 /// The keyboard shortcut (⌘1/⌘2 by default) only attaches to the items belonging
@@ -95,9 +116,6 @@ pub const UNDO_TRASH_ID: &str = "undo_trash";
 pub const GET_INFO_ID: &str = "get_info";
 /// File > Tell me about this: Cmdr's own card about the item under the cursor, on every OS.
 pub const TELL_ME_ABOUT_ID: &str = "tell_me_about";
-/// The file context menu's "Tell me about this": its own id, so a pick says it came from a
-/// right-click and never from the bar (`context_click` answers `ContextClick::RowCommand`).
-pub const TELL_ME_ABOUT_CONTEXT_ID: &str = "tell_me_about_context";
 pub const QUICK_LOOK_ID: &str = "quick_look";
 pub const RENAME_ID: &str = "rename";
 
@@ -108,6 +126,9 @@ pub const EDIT_TAGS_ID: &str = "edit_tags";
 
 /// Menu item ID for Change attributes (File menu, ⌃A; Alt+Shift+A off macOS).
 pub const CHANGE_ATTRIBUTES_ID: &str = "change_attributes";
+
+/// Menu item ID for the tag editor (File menu and the file right-click menu, ⌃T; macOS only).
+pub const TAGS_EDIT_ID: &str = "tags_edit";
 
 /// Menu item ID for Synchronize folders (File menu, ⌥⇧F5).
 pub const SYNCHRONIZE_FOLDERS_ID: &str = "synchronize_folders";
@@ -209,6 +230,9 @@ pub const SHOW_MENU_BAR_ID: &str = "show_menu_bar";
 /// Menu item ID for Search files.
 pub const SEARCH_FILES_ID: &str = "search_files";
 
+/// Menu item ID for Quick find (search this folder and its subfolders for what was typed in the pane).
+pub const QUICK_FIND_ID: &str = "quick_find";
+
 /// Menu item ID for Switch Pane.
 pub const SWITCH_PANE_ID: &str = "switch_pane";
 
@@ -265,6 +289,8 @@ pub const SORT_BY_SIZE_ID: &str = "sort_by_size";
 pub const SORT_BY_MODIFIED_ID: &str = "sort_by_modified";
 pub const SORT_BY_CREATED_ID: &str = "sort_by_created";
 pub const SORT_BY_ADDED_ID: &str = "sort_by_added";
+pub const SORT_BY_TAGS_ID: &str = "sort_by_tags";
+pub const SORT_BY_ATTRIBUTES_ID: &str = "sort_by_attributes";
 pub const SORT_ASCENDING_ID: &str = "sort_ascending";
 pub const SORT_DESCENDING_ID: &str = "sort_descending";
 
@@ -375,6 +401,10 @@ pub const OPERATION_LOG_ID: &str = "operation_log";
 /// suggested, under the View menu, next to "Operation log").
 pub const SUGGESTED_OPS_ID: &str = "suggested_ops";
 
+/// Menu item ID for "AI activity" (opens the AI activity window, under the View menu, next to
+/// "AI suggestions").
+pub const AI_ACTIVITY_ID: &str = "ai_activity";
+
 /// Menu item ID for "Ask Cmdr" (toggles the alpha chat rail, under the View menu).
 pub const ASK_CMDR_ID: &str = "ask_cmdr";
 
@@ -412,6 +442,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         SETTINGS_ID => Some(("app.settings", CommandScope::App)),
         COMMAND_PALETTE_ID => Some(("app.commandPalette", CommandScope::FileScoped)),
         SEARCH_FILES_ID => Some(("search.open", CommandScope::FileScoped)),
+        QUICK_FIND_ID => Some(("search.quickFind", CommandScope::FileScoped)),
         HELP_SHORTCUTS_ID => Some(("help.openShortcuts", CommandScope::App)),
         HELP_ACCESSIBILITY_ID => Some(("help.accessibility", CommandScope::App)),
         HELP_DEBUG_LOG_ID => Some(("help.viewDebugLog", CommandScope::App)),
@@ -423,6 +454,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         CHANGELOG_ID => Some(("help.whatsNew", CommandScope::App)),
         OPERATION_LOG_ID => Some(("log.operationLog", CommandScope::App)),
         SUGGESTED_OPS_ID => Some(("suggestedOps.show", CommandScope::App)),
+        AI_ACTIVITY_ID => Some(("activity.show", CommandScope::App)),
         ASK_CMDR_ID => Some(("askCmdr.toggle", CommandScope::App)),
         HELP_SEND_ERROR_REPORT_ID => Some(("help.sendErrorReport", CommandScope::App)),
         HELP_SEND_FEEDBACK_ID => Some(("feedback.send", CommandScope::App)),
@@ -436,6 +468,12 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         // Pane commands (file-scoped)
         SWITCH_PANE_ID => Some(("pane.switch", CommandScope::FileScoped)),
         SWAP_PANES_ID => Some(("pane.swap", CommandScope::FileScoped)),
+        FILTER_BY_TAG_ID => Some(("pane.filterByTag", CommandScope::FileScoped)),
+        AUTO_COLUMN_WIDTHS_ID => Some(("view.toggleAutoColumnWidths", CommandScope::FileScoped)),
+        COLUMN_TAGS_ID => Some(("view.toggleColumnTags", CommandScope::FileScoped)),
+        COLUMN_SIZE_ID => Some(("view.toggleColumnSize", CommandScope::FileScoped)),
+        COLUMN_DATE_ID => Some(("view.toggleColumnDate", CommandScope::FileScoped)),
+        COLUMN_ATTRIBUTES_ID => Some(("view.toggleColumnAttributes", CommandScope::FileScoped)),
         CLONE_PANE_ID => Some(("pane.clone", CommandScope::FileScoped)),
         VIEW_FULL_SCREEN_ID => Some(("view.toggleFullScreen", CommandScope::FileScoped)),
         SHOW_MENU_BAR_ID => Some(("view.toggleMenuBar", CommandScope::App)),
@@ -482,6 +520,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         RENAME_ID => Some(("file.rename", CommandScope::FileScoped)),
         MULTI_RENAME_ID => Some(("file.multiRename", CommandScope::FileScoped)),
         CHANGE_ATTRIBUTES_ID => Some(("file.changeAttributes", CommandScope::FileScoped)),
+        TAGS_EDIT_ID => Some(("tags.edit", CommandScope::FileScoped)),
         EDIT_TAGS_ID => Some(("file.editTags", CommandScope::FileScoped)),
         SYNCHRONIZE_FOLDERS_ID => Some(("file.synchronizeFolders", CommandScope::FileScoped)),
         EDIT_ID => Some(("file.edit", CommandScope::FileScoped)),
@@ -561,6 +600,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "app.settings" => Some(SETTINGS_ID),
         "app.commandPalette" => Some(COMMAND_PALETTE_ID),
         "search.open" => Some(SEARCH_FILES_ID),
+        "search.quickFind" => Some(QUICK_FIND_ID),
         "help.openShortcuts" => Some(HELP_SHORTCUTS_ID),
         "help.accessibility" => Some(HELP_ACCESSIBILITY_ID),
         "help.viewDebugLog" => Some(HELP_DEBUG_LOG_ID),
@@ -568,6 +608,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "help.whatsNew" => Some(HELP_WHATS_NEW_ID),
         "log.operationLog" => Some(OPERATION_LOG_ID),
         "suggestedOps.show" => Some(SUGGESTED_OPS_ID),
+        "activity.show" => Some(AI_ACTIVITY_ID),
         "askCmdr.toggle" => Some(ASK_CMDR_ID),
         "help.sendErrorReport" => Some(HELP_SEND_ERROR_REPORT_ID),
         "feedback.send" => Some(HELP_SEND_FEEDBACK_ID),
@@ -579,6 +620,12 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "view.toggleMenuBar" => Some(SHOW_MENU_BAR_ID),
         "pane.switch" => Some(SWITCH_PANE_ID),
         "pane.swap" => Some(SWAP_PANES_ID),
+        "pane.filterByTag" => Some(FILTER_BY_TAG_ID),
+        "view.toggleAutoColumnWidths" => Some(AUTO_COLUMN_WIDTHS_ID),
+        "view.toggleColumnTags" => Some(COLUMN_TAGS_ID),
+        "view.toggleColumnSize" => Some(COLUMN_SIZE_ID),
+        "view.toggleColumnDate" => Some(COLUMN_DATE_ID),
+        "view.toggleColumnAttributes" => Some(COLUMN_ATTRIBUTES_ID),
         "pane.clone" => Some(CLONE_PANE_ID),
         "view.calculateFolderSizes" => Some(CALCULATE_FOLDER_SIZES_ID),
         "nav.back" => Some(GO_BACK_ID),
@@ -602,6 +649,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "file.rename" => Some(RENAME_ID),
         "file.multiRename" => Some(MULTI_RENAME_ID),
         "file.changeAttributes" => Some(CHANGE_ATTRIBUTES_ID),
+        "tags.edit" => Some(TAGS_EDIT_ID),
         "file.editTags" => Some(EDIT_TAGS_ID),
         "file.synchronizeFolders" => Some(SYNCHRONIZE_FOLDERS_ID),
         "file.edit" => Some(EDIT_ID),

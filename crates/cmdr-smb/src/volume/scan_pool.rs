@@ -59,7 +59,7 @@ use super::{SmbConnectionParams, SmbVolume};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{Volume, VolumeError, VolumeId, VolumeReadStream};
 use smb2::client::tree::Tree;
 use smb2::types::SessionId;
 use smb2::{DirectoryReader, SmbClient};
@@ -81,7 +81,7 @@ const POOL_MEMBER_RECONNECT_BACKOFF: [Duration; 3] =
     [Duration::from_secs(1), Duration::from_secs(3), Duration::from_secs(10)];
 
 /// One extra smb2 session dedicated to scan listings.
-struct MemberSession {
+pub(super) struct MemberSession {
     /// Owns the `Connection`. Cloning the `Connection` needs `&mut` (hence the
     /// per-member `Mutex` around this), then all clones multiplex over this
     /// member's TCP session.
@@ -187,7 +187,7 @@ pub(super) struct ScanPool {
     /// main session refreshes credentials mid-scan (password change), members
     /// failing auth just give up and listings fall back to the main session.
     params: SmbConnectionParams,
-    volume_id: String,
+    volume_id: VolumeId,
     /// The runtime member reconnects spawn onto, taken from the share's host.
     /// ❌ Never `tokio::spawn`: a pool can be opened from a context with no
     /// ambient reactor.
@@ -201,10 +201,10 @@ impl ScanPool {
     /// Build the pool from per-slot sessions (`Some` = opened, `None` = failed to
     /// open). Kicks a background reconnect for any slot that started dead so a
     /// transient open failure self-heals.
-    fn from_slots(
+    pub(super) fn from_slots(
         slots_sessions: Vec<Option<MemberSession>>,
         params: SmbConnectionParams,
-        volume_id: String,
+        volume_id: VolumeId,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         let n = slots_sessions.len();
@@ -236,14 +236,22 @@ impl ScanPool {
         pool
     }
 
-    fn member_count(&self) -> usize {
+    pub(super) fn member_count(&self) -> usize {
         self.members.len()
+    }
+
+    /// Test seam: the member's session is gone and stays gone (no reconnect), as after a
+    /// death the reconnect hasn't mended yet.
+    #[cfg(test)]
+    pub(super) async fn kill_member_for_test(&self, idx: usize) {
+        self.slots.mark_dead(idx);
+        *self.members[idx].session.lock().await = None;
     }
 
     /// Pick a live member and clone out `(index, tree, connection)` to drive a
     /// listing on, without holding any lock across the listing. `None` when no
     /// member is currently alive (the caller falls back to the main session).
-    async fn acquire(self: &Arc<Self>) -> Option<(usize, Arc<Tree>, smb2::client::Connection)> {
+    pub(super) async fn acquire(self: &Arc<Self>) -> Option<(usize, Arc<Tree>, smb2::client::Connection)> {
         for _ in 0..self.slots.len() {
             let idx = self.slots.next_alive()?;
             // Held only long enough to clone the Connection (microseconds); a
@@ -292,7 +300,7 @@ impl ScanPool {
     /// the session and kick a single-flight reconnect. Does NOT touch the main
     /// volume's connection state — a dead pool member says nothing about the pane's
     /// session.
-    fn mark_member_dead(self: &Arc<Self>, idx: usize) {
+    pub(super) fn mark_member_dead(self: &Arc<Self>, idx: usize) {
         self.slots.mark_dead(idx);
         {
             // Clear the slot so acquire() skips it; a best-effort try_lock keeps
@@ -374,17 +382,28 @@ impl ScanPool {
     /// Stop reconnect loops (sync): flip `closed` so any in-flight or future
     /// reconnect bails. Sessions close when the last `Arc<ScanPool>` (this one plus
     /// any reconnect task holding a clone) drops.
-    fn mark_closed(&self) {
+    pub(super) fn mark_closed(&self) {
         self.closed.store(true, Ordering::Relaxed);
     }
 
     /// Tear the pool down: stop reconnects and drop every member session (each
     /// `SmbClient` drop closes its TCP connection).
-    async fn close(&self) {
+    pub(super) async fn close(&self) {
         self.closed.store(true, Ordering::Relaxed);
         for member in &self.members {
             let mut guard = member.session.lock().await;
             *guard = None;
+        }
+    }
+
+    /// [`close`](Self::close), hanging up on whatever still holds a member's
+    /// connection too: the share's connection was switched off (`switched_off.rs`).
+    pub(super) async fn hang_up(&self) {
+        self.mark_closed();
+        for member in &self.members {
+            if let Some(session) = member.session.lock().await.take() {
+                session.client.connection().mark_dead();
+            }
         }
     }
 }
@@ -399,7 +418,11 @@ impl ScanPool {
 /// one of them hangs 30 s and fails. The `Cargo.toml` floor is what keeps this
 /// safe, so don't lower it, and don't reintroduce a delay between logins to
 /// work around a hang that a version bump fixes properly.
-async fn open_slots(params: &SmbConnectionParams, n: usize, volume_id: &str) -> Vec<Option<MemberSession>> {
+pub(super) async fn open_slots(
+    params: &SmbConnectionParams,
+    n: usize,
+    volume_id: &VolumeId,
+) -> Vec<Option<MemberSession>> {
     let mut futs = FuturesUnordered::new();
     for i in 0..n {
         let params = params.clone();
@@ -433,7 +456,7 @@ async fn open_slots(params: &SmbConnectionParams, n: usize, volume_id: &str) -> 
 /// listing should retry on a sibling and the member should reconnect. The same
 /// question the main session's funnel asks ([`ends_the_session`]), answered for a
 /// member, which ❌ never moves the main session's state.
-fn is_pool_member_dead(err: &smb2::Error) -> bool {
+pub(super) fn is_pool_member_dead(err: &smb2::Error) -> bool {
     ends_the_session(err)
 }
 
@@ -471,6 +494,8 @@ impl SmbVolume {
         }
         let pool = ScanPool::from_slots(slots, params, volume_id.clone(), self.inner.host().runtime());
         *self.inner.scan_pool.write().await = Some(pool);
+        // One login budget: a tag sweep's own pool gives way to the scan's (`tag_pool.rs`).
+        self.close_tag_pool().await;
         log::info!("smb scan pool: opened {live}/{SCAN_POOL_SIZE} extra connections for '{volume_id}'");
     }
 

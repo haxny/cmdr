@@ -120,6 +120,7 @@ impl StepContext<'_> {
             policy: step.policy,
             answer: step.answer,
             rewrites: Some(ZIP.to_owned()),
+            skips_folder_merges: false,
         });
         let (source_id, dest_id) = (self.sides.id(from), self.sides.id(zip_side));
         self.start_transfer(
@@ -167,6 +168,7 @@ impl StepContext<'_> {
             policy: step.policy,
             answer: step.answer,
             rewrites: is_move.then(|| ZIP.to_owned()),
+            skips_folder_merges: false,
         });
         let (source_id, dest_id) = (self.sides.id(zip_side), self.sides.id(to));
         self.start_transfer(
@@ -297,6 +299,8 @@ impl StepContext<'_> {
                 summary: OperationSummaryText::default(),
                 skipped_count: 0,
                 preview_id: None,
+                packed_by: None,
+                initiator: Initiator::User,
             };
             crate::testing::archive_edit_start(self.engine, events, request, 0).await
         };

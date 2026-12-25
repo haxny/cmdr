@@ -20,6 +20,8 @@ themselves; the index subsystems are the reverse, since they can't carry `tauri:
   session takes `deadline::io_budget` instead (at least 10 s): a busy NAS holds one `stat` for seconds while healthy.
   New folder, new file, rename, and paste-as-file answer `StillRunning` at their deadline and settle later, ❌ never `TimedOut`: the
   work lands after a timeout said it didn't (`crates/cmdr-operations/src/mutation_reply.rs`).
+- **A native popup menu is always shown through `menu.rs`'s `on_main_thread` from an `async` command**, ❌ never from a
+  sync one: its tracking loop would hold the IPC dispatch (the main thread) while the menu is up.
 - **Time out through `cmdr_fs::deadline`, ❌ never a bare `tokio::time::timeout`** (it drops the future and wedges an MTP
   phone mid-transaction). Multi-leg commands share ONE `Deadline`. ❌ Don't wrap `sync_status`: it carries its own.
 - **❌ Every command's `Err` is its own typed enum, never a shared message-carrying struct**, or typed refusals flatten
@@ -29,14 +31,16 @@ themselves; the index subsystems are the reverse, since they can't carry `tauri:
 - **A command the FRONTEND can re-issue faster than it completes needs a `BlockingBudget` (`util.rs`)**, one `static`
   per family, SHARED across the commands contending for one resource. One unbounded command once took all 512 pool
   threads and froze the app.
+- **A command's future crosses the main thread by value: 8 KB at most** (`ipc_dispatch_stack_tests.rs`). `Box::pin` a
+  big one's work.
 - **`expand_tilde` is conditional**: gated on `volume_id == "root"` for listing, always applied for writes. ❌ Never
   tilde-expand an MTP or network path.
 - **A path from the transfer dialog is VOLUME-RELATIVE and must be anchored where its volume is still known**
   (`cmdr_operations::resolve_dest_path`, `path_exists`): handing `/photos` to a share unanchored breaks the write
   before any I/O. `../file_system/volume/CLAUDE.md`.
-- **A sent path is read at `wire_path.rs`** (`from_wire`): a trailing `/` goes (`x/link/` names the link), and a `..`
+- **A sent path is read at `../wire_path.rs`** (`from_wire`): a trailing `/` goes (`x/link/` names the link), and a `..`
   from a pane or row is refused typed and logged as a bug. The transfer box's text is person-typed: it anchors, and a
-  `..` in it resolves on its volume (`destination`) for every probe and start alike, never refused as a bug.
+  `..` in it resolves on its volume (`wire_path.rs::destination`) for every probe and start alike, never refused as a bug.
   `DETAILS.md` § "Sent paths".
 - **The create core errors on an unregistered volume; ❌ NO `std::fs` fallback** (it would carry no timeout). An
   unregistered id means an unmount race. Unit tests use `ensure_root_volume()`, ❌ never `init_volume_manager`.

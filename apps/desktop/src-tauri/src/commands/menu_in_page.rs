@@ -7,7 +7,7 @@
 
 use cmdr_menu::context::ContextMenuShortcuts;
 use cmdr_menu::context::file::{FileMenuFacts, TargetFacts, file_menu};
-use cmdr_menu::context::popups::{date_sort_menu, function_key_bar_menu, queue_row_menu, tab_menu, viewer_text_menu};
+use cmdr_menu::context::popups::{function_key_bar_menu, header_sort_menu, queue_row_menu, tab_menu, viewer_text_menu};
 use cmdr_menu::spec::Platform;
 use tauri::{AppHandle, Manager, Window};
 
@@ -40,6 +40,7 @@ pub enum InPageContextMenuRequest {
         shortcuts: ContextMenuShortcuts,
         eject_volume_id: Option<String>,
         eject_volume_name: Option<String>,
+        eject_volume_root: Option<String>,
         offer_eject_all: bool,
     },
     /// `show_parent_row_context_menu`'s.
@@ -53,10 +54,11 @@ pub enum InPageContextMenuRequest {
         can_close: bool,
         has_other_unpinned_tabs: bool,
     },
-    /// `show_date_sort_menu`'s.
-    DateSort {
+    /// `show_header_sort_menu`'s.
+    HeaderSort {
         pane: crate::menu::PaneSide,
         requested: Option<cmdr_listing::SortColumn>,
+        columns: Option<crate::menu::HeaderColumns>,
         anchor: Option<MenuAnchor>,
     },
     /// `show_function_key_bar_context_menu`'s (none).
@@ -122,7 +124,7 @@ pub async fn open_context_menu_in_page(
         } => {
             let context_paths = if paths.is_empty() { vec![path.clone()] } else { paths };
             let count = context_paths.len();
-            stash_file_context(&state, &path, &filename, context_paths, &pane.listing_id);
+            stash_file_context(&state, &path, &filename, context_paths, pane.listing());
             let is_archive = !is_directory && cmdr_fs::archive_format::has_supported_archive_extension(&filename);
             let rule_app_name = if is_archive {
                 crate::file_system::open_rules::host::rule_app_name_for(&filename)
@@ -150,9 +152,16 @@ pub async fn open_context_menu_in_page(
             shortcuts,
             eject_volume_id,
             eject_volume_name,
+            eject_volume_root,
             offer_eject_all,
         } => (
-            breadcrumb_rows(&state, eject_volume_id, eject_volume_name, offer_eject_all),
+            breadcrumb_rows(
+                &state,
+                eject_volume_id,
+                eject_volume_name,
+                eject_volume_root,
+                offer_eject_all,
+            ),
             shortcuts,
             None,
         ),
@@ -164,11 +173,12 @@ pub async fn open_context_menu_in_page(
             can_close,
             has_other_unpinned_tabs,
         } => (tab_menu(is_pinned, can_close, has_other_unpinned_tabs), none(), None),
-        InPageContextMenuRequest::DateSort {
+        InPageContextMenuRequest::HeaderSort {
             pane,
             requested,
+            columns,
             anchor,
-        } => (date_sort_menu(pane, requested), none(), anchor),
+        } => (header_sort_menu(pane, requested, columns), none(), anchor),
         InPageContextMenuRequest::FunctionKeyBar => (function_key_bar_menu(), none(), None),
         InPageContextMenuRequest::Viewer { has_selection } => {
             (viewer_text_menu(has_selection, Platform::current()), none(), None)

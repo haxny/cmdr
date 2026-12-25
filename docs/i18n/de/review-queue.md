@@ -27,6 +27,13 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 
 ## Terms
 
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): `Folgendes` and a singular `es` head a list of one
+  or many files. The reference pile was absent, so `lassen sich nur einzeln öffnen` and
+  `Vielleicht wird Folgendes trotzdem noch geöffnet` are tentative. Confirm they read natural in a small toast.
+- **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
+  its heading (`Was Cmdr sendet`), never `Bedingungen`; confirm the titles'
+  `weil sich ein bisschen geändert hat, was Cmdr sendet` sounds natural, and that `Blattnamen` is clear for a
+  spreadsheet's sheet names.
 - **listing → `Dateiliste`** (tentative): no canonical source; confirm against plain `Liste`.
 - **The stall wording** (`fileOperations.transferProgress.stallNotice`, `.stallInFlight`): no source names a stalled
   transfer, so `Kein Fortschritt seit {duration}` and `Die Übertragung kommt nicht mehr voran.` are constructions.
@@ -71,6 +78,15 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 - **security advisory → `Sicherheitshinweis`** (`updates.toast.readAdvisory`, `whatsNew.securityNotice.*`): Microsoft
   says `Sicherheitsempfehlung`; no macOS term. **security issue → `Sicherheitsproblem`**: Microsoft has
   `Sicherheitsrisiko`.
+- **Linux tray → `Systemabschnitt der Kontrollleiste`** (`main.backgroundClose.*`,
+  `settings.behavior.keepRunningInBackground.description`, `settings.behavior.openAtLogin.description`, `other`
+  branches): KDE's phrase, the only desktop evidence in the pile (GNOME has no tray). Long for a dialog title; a Linux
+  reviewer may prefer a shorter neutral word.
+- **„Quiet checks“ → `Prüfungen ohne Vorschlag`** (`activity.filter.quietWakes`, and the entry title
+  `activity.quietWake.title` „Umgesehen und nichts zum Vorschlagen gefunden“): spelled out, since `Stille Prüfungen`
+  reads as silent exams. Confirm it fits as a chip.
+- **„Approved“ status → `Zugestimmt`** (`activity.proposal.approved`): follows the approve ruling and
+  `Du hast zugestimmt`, but reads stiff as a bare tag; `Genehmigt` is the alternative.
 
 ## Overflow checks
 

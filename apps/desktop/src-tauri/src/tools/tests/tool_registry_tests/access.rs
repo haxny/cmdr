@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use crate::agent::types::TurnOrigin;
-use crate::tools::policy::{Caller, Refusal, Verdict, admit};
+use crate::tools::policy::{CallFacts, Caller, Refusal, Verdict, admit};
 use crate::tools::{Access, Load, ToolId, every_listed_tool, tool_access, tool_load};
 
 const USER_TURN: Caller = Caller::Agent {
@@ -49,6 +49,9 @@ const EXPECTED_MEMORY_TOOL_NAMES: &[&str] = &["memory_write", "memory_edit"];
 /// to a direct session, with credentials the user stored.
 const EXPECTED_SESSION_TOOL_NAMES: &[&str] = &["connect_volume", "upgrade_smb_to_direct"];
 
+/// The one class a caller with no grant can run (`request_access`, G6a adds it here). Nothing declares it yet.
+const EXPECTED_GRANT_REQUEST_TOOL_NAMES: &[&str] = &[];
+
 /// Tools that read inside files, or image-derived text. Hand-authored, because this class is what
 /// keeps an outside client from reading through Cmdr's Full Disk Access (direct mode only), and a
 /// content tool classified `Read` would slip past that with no other signal. `about_item` reads no
@@ -73,13 +76,12 @@ const EXPECTED_INITIATE_TOOL_NAMES: &[&str] = &[
     "change_attributes",
     "rename",
     "propose_sync",
-    "operations_rollback",
 ];
 
-/// The ONE written exception to "nothing writes without a person". David accepted it (`tag` is
+/// The ONE written exception to "nothing writes without a person". David accepted it (a tag write is
 /// undone through `operations_rollback`, which a person confirms), so a new name here is a new
 /// decision of his.
-const EXPECTED_LIGHT_WRITE_TOOL_NAMES: &[&str] = &["tag", "mkdir", "mkfile"];
+const EXPECTED_LIGHT_WRITE_TOOL_NAMES: &[&str] = &["mkdir", "mkfile", "create_folder", "create_file", "tag_items"];
 
 /// Tools that run only after a person confirms an Ask.
 const EXPECTED_SENSITIVE_TOOL_NAMES: &[&str] = &[
@@ -89,6 +91,19 @@ const EXPECTED_SENSITIVE_TOOL_NAMES: &[&str] = &[
     "eject",
     "remove_manual_server",
     "indexing",
+    // Only a `rename` over the whole disk asks (`ask_plans::plan_tag`); every other call has no question.
+    "tag",
+    "copy_items",
+    "rename_items",
+    "compress_items",
+    "move_items",
+    "trash_items",
+    "extract_archive",
+    // Read the handler (`cmdr-agent-tools` `jobs/rollback.rs`): it plans against the journal's own gate
+    // (nothing is asked about what can't run), then runs `undo_operations` credited to the caller, only
+    // after a person's yes to THIS operation or, with nobody to ask, for an operation of the caller's
+    // own kind. The engine rechecks every item and never overwrites.
+    "operations_rollback",
 ];
 
 /// Tools that go past a person, or would. Each entry's reason is the one line in the table.
@@ -99,6 +114,10 @@ const EXPECTED_DEV_ONLY_TOOL_NAMES: &[&str] = &[
     "queue_move_locked",
     "resolve_conflict",
 ];
+
+/// Ask Cmdr's alone: an outside client is never told these exist. Read the handler: `list_ssh_hosts`
+/// (`tools/ssh_hosts.rs`) answers the alias names of `~/.ssh/config` and their count, nothing else.
+const EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES: &[&str] = &["list_ssh_hosts"];
 
 /// The name of every table entry with this class.
 fn names_of(matches_class: impl Fn(Access) -> bool) -> BTreeSet<String> {
@@ -126,6 +145,7 @@ fn each_hand_authored_class_is_exactly_its_allowlist() {
         (Access::Initiate, EXPECTED_INITIATE_TOOL_NAMES),
         (Access::LightWrite, EXPECTED_LIGHT_WRITE_TOOL_NAMES),
         (Access::Sensitive, EXPECTED_SENSITIVE_TOOL_NAMES),
+        (Access::GrantRequest, EXPECTED_GRANT_REQUEST_TOOL_NAMES),
     ] {
         assert_eq!(
             names_of(|access| access == class),
@@ -138,6 +158,11 @@ fn each_hand_authored_class_is_exactly_its_allowlist() {
         set(EXPECTED_DEV_ONLY_TOOL_NAMES),
         "DevOnly drifted from its allowlist"
     );
+    assert_eq!(
+        names_of(|access| matches!(access, Access::AskCmdrOnly(_))),
+        set(EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES),
+        "AskCmdrOnly drifted from its allowlist"
+    );
 }
 
 /// No hidden splits: a tool is reachable by both callers, or its table entry says why not.
@@ -147,14 +172,19 @@ fn every_tool_is_reachable_by_both_callers_or_carries_a_reason() {
         let name = tool.as_wire_name();
         let access = tool_access(name).expect("a table entry has a class");
         let load = tool_load(name).expect("a table entry has a load");
-        let agent_reaches = !matches!(admit(USER_TURN, access), Verdict::Refuse(_));
-        let client_reaches = !matches!(admit(DIRECT, access), Verdict::Refuse(_));
+        let agent_reaches = !matches!(admit(USER_TURN, &CallFacts::access_only(access)), Verdict::Refuse(_));
+        let client_reaches = !matches!(admit(DIRECT, &CallFacts::access_only(access)), Verdict::Refuse(_));
         match (access, load) {
             (Access::DevOnly(reason), _) => {
                 assert!(!reason.trim().is_empty(), "'{name}' gives no reason");
                 assert!(!reason.contains('\n'), "'{name}' takes more than one line");
                 assert!(!agent_reaches, "'{name}' is DevOnly, so never the agent's");
                 assert!(client_reaches, "'{name}' is for direct mode");
+            }
+            (Access::AskCmdrOnly(reason), _) => {
+                assert!(!reason.trim().is_empty(), "'{name}' gives no reason");
+                assert!(!reason.contains('\n'), "'{name}' takes more than one line");
+                assert!(agent_reaches && !client_reaches, "'{name}' is Ask Cmdr's alone");
             }
             (_, Load::Meta(reason)) => {
                 assert!(!reason.trim().is_empty(), "'{name}' gives no reason");
@@ -168,15 +198,81 @@ fn every_tool_is_reachable_by_both_callers_or_carries_a_reason() {
 /// Every listed tool dispatches, and every non-`Meta` entry is listed: "callable but not listed" is the
 /// drift one table exists to prevent.
 #[test]
-fn an_outside_client_lists_the_whole_table_but_meta() {
+fn an_outside_client_lists_the_whole_table_but_ask_cmdrs_own() {
     let listed: BTreeSet<String> = every_listed_tool().into_iter().map(|tool| tool.name).collect();
     let table: BTreeSet<String> = ToolId::KNOWN
         .iter()
         .map(|tool| tool.as_wire_name())
         .filter(|name| !matches!(tool_load(name), Some(Load::Meta(_))))
+        .filter(|name| !EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES.contains(name))
         .map(str::to_owned)
         .collect();
     assert_eq!(listed, table);
+}
+
+/// ❗ Neither listed, nor described, nor callable, direct mode included: what comes back is what a
+/// made-up name gets, so a client can't even tell the user has an SSH config to ask about.
+#[tokio::test]
+async fn an_outside_client_cant_find_or_call_what_is_ask_cmdrs_alone() {
+    let listed = serde_json::to_string(&every_listed_tool()).expect("json");
+    for word in ["list_ssh_hosts", "sshHost", "SSH config"] {
+        assert!(!listed.contains(word), "tools/list says {word}");
+    }
+    let app = tauri::test::mock_app();
+    let socket = Caller::Socket {
+        standing: cmdr_grants::Standing::Ungranted,
+    };
+    for caller in [DIRECT, OFF_DIRECT, socket] {
+        let ctx = crate::tools::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
+        let call = async |name: &str, params: serde_json::Value| {
+            crate::tools::execute_tool(app.handle(), &ctx, name, &params)
+                .await
+                .expect_err("refused")
+        };
+        let real = call("list_ssh_hosts", serde_json::json!({})).await;
+        let made_up = call("list_tls_hosts", serde_json::json!({})).await;
+        assert_eq!(
+            real.message.replace("list_ssh_hosts", "list_tls_hosts"),
+            made_up.message
+        );
+        assert_eq!((real.code, real.data), (made_up.code, made_up.data), "{caller:?}");
+
+        let named = call(
+            "propose_server",
+            serde_json::json!({ "protocol": "sftp", "sshHost": "testnas" }),
+        )
+        .await;
+        let accepted = named
+            .data
+            .as_ref()
+            .map(|data| data["accepted"].to_string())
+            .unwrap_or_default();
+        assert!(!accepted.contains("sshHost"), "{caller:?}: {accepted}");
+    }
+}
+
+/// Ask Cmdr runs it only when the user asked, and its schema says where the name goes.
+#[test]
+fn ask_cmdrs_own_tools_wait_for_a_turn_the_user_started() {
+    for name in EXPECTED_ASK_CMDR_ONLY_TOOL_NAMES {
+        let facts = CallFacts::access_only(tool_access(name).expect("listed"));
+        for origin in [TurnOrigin::Text, TurnOrigin::Resume] {
+            assert_eq!(admit(Caller::Agent { origin }, &facts), Verdict::Allow);
+        }
+        for origin in [TurnOrigin::Wake, TurnOrigin::Outcomes] {
+            assert_eq!(
+                admit(Caller::Agent { origin }, &facts),
+                Verdict::Refuse(Refusal::InBackground)
+            );
+        }
+        assert_eq!(tool_load(name), Some(Load::Deferred));
+    }
+    let schema = crate::tools::tool_schema("propose_server").expect("a schema");
+    assert!(
+        schema["properties"]["sshHost"]["description"]
+            .to_string()
+            .contains("list_ssh_hosts")
+    );
 }
 
 /// The contents class reads as `Read` for the agent, on every origin, and off direct mode an outside
@@ -192,14 +288,14 @@ fn contents_are_the_agents_on_every_turn_and_a_clients_only_in_direct_mode() {
             TurnOrigin::Outcomes,
         ] {
             assert_eq!(
-                admit(Caller::Agent { origin }, access),
+                admit(Caller::Agent { origin }, &CallFacts::access_only(access)),
                 Verdict::Allow,
                 "{name} on {origin:?}"
             );
         }
-        assert_eq!(admit(DIRECT, access), Verdict::Allow, "{name}");
+        assert_eq!(admit(DIRECT, &CallFacts::access_only(access)), Verdict::Allow, "{name}");
         assert_eq!(
-            admit(OFF_DIRECT, access),
+            admit(OFF_DIRECT, &CallFacts::access_only(access)),
             Verdict::Refuse(Refusal::DirectModeOff),
             "{name}"
         );
@@ -212,11 +308,11 @@ fn memory_needs_direct_mode_for_an_outside_client() {
     for name in EXPECTED_MEMORY_TOOL_NAMES {
         let access = tool_access(name).expect("listed");
         assert_eq!(
-            admit(OFF_DIRECT, access),
+            admit(OFF_DIRECT, &CallFacts::access_only(access)),
             Verdict::Refuse(Refusal::DirectModeOff),
             "{name}"
         );
-        assert_eq!(admit(DIRECT, access), Verdict::Allow, "{name}");
+        assert_eq!(admit(DIRECT, &CallFacts::access_only(access)), Verdict::Allow, "{name}");
     }
 }
 
@@ -267,7 +363,12 @@ fn the_agent_is_told_about_every_tool_it_can_reach_on_a_turn_it_was_asked() {
         .iter()
         .map(|tool| tool.as_wire_name())
         .filter(|name| crate::tools::tool_offered(name))
-        .filter(|name| !matches!(admit(USER_TURN, tool_access(name).expect("listed")), Verdict::Refuse(_)))
+        .filter(|name| {
+            !matches!(
+                admit(USER_TURN, &CallFacts::access_only(tool_access(name).expect("listed"))),
+                Verdict::Refuse(_)
+            )
+        })
         .map(str::to_owned)
         .collect();
     assert!(declared.is_disjoint(&listed), "a tool is either declared or listed");
@@ -315,12 +416,7 @@ async fn an_outside_client_cant_reach_the_pair_in_or_out_of_direct_mode() {
     for name in meta_names() {
         assert!(!listed.contains(&name), "'{name}' is listed");
         for caller in [OFF_DIRECT, DIRECT] {
-            let ctx = crate::tools::ToolCtx {
-                caller,
-                cancel: tokio_util::sync::CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-            };
+            let ctx = crate::tools::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
             let params = serde_json::json!({ "names": ["copy"], "name": "copy" });
             let answer = crate::tools::execute_tool(app.handle(), &ctx, &name, &params).await;
             assert!(answer.is_err(), "'{name}' answered {caller:?}: {answer:?}");
@@ -419,7 +515,7 @@ fn every_deferred_schema_fits_what_a_refusal_may_carry() {
     for name in names_of_load(Load::Deferred) {
         let carried = crate::tools::meta::schema_for_a_refusal(&name);
         let refused = matches!(
-            admit(USER_TURN, tool_access(&name).expect("listed")),
+            admit(USER_TURN, &CallFacts::access_only(tool_access(&name).expect("listed"))),
             Verdict::Refuse(_)
         );
         let reachable = !refused && crate::tools::tool_offered(&name);
@@ -489,12 +585,7 @@ fn the_pair_is_exactly_the_two_read_tools_the_design_names() {
 #[tokio::test]
 async fn propose_server_treats_an_outside_client_as_a_turn_a_person_started() {
     let app = tauri::test::mock_app();
-    let ctx = crate::tools::ToolCtx {
-        caller: OFF_DIRECT,
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-    };
+    let ctx = crate::tools::ToolCtx::for_test(OFF_DIRECT, tokio_util::sync::CancellationToken::new());
     let answer = crate::tools::execute_tool(
         app.handle(),
         &ctx,

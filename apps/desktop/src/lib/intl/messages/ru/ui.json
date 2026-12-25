@@ -144,6 +144,26 @@
   "@ui.loadingIcon.loaded": {
     "sourceHash": "69d2b22"
   },
+  "ui.loadingIcon.readingTags": "Чтение тегов…",
+  "@ui.loadingIcon.readingTags": {
+    "sourceHash": "c4a8191"
+  },
+  "ui.loadingIcon.readingTagsAmount": "{doneText} из {totalText}",
+  "@ui.loadingIcon.readingTagsAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingTagsWhy": "Это потому, что файлы отсортированы по тегам.",
+  "@ui.loadingIcon.readingTagsWhy": {
+    "sourceHash": "10241fe"
+  },
+  "ui.loadingIcon.readingTagsWhyFilter": "Это потому, что вы фильтруете файлы по тегам.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
+  "ui.loadingIcon.readingTagsAria": "Чтение тегов",
+  "@ui.loadingIcon.readingTagsAria": {
+    "sourceHash": "42e0dd1"
+  },
   "ui.loadingIcon.loadingBackupIndex": "Загрузка индекса резервной копии: {amountText}",
   "@ui.loadingIcon.loadingBackupIndex": {
     "sourceHash": "965d284"
@@ -167,6 +187,18 @@
   "ui.loadingIcon.unpackingArchiveAria": "Распаковка архива",
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
+  },
+  "ui.loadingIcon.readingArchive": "Чтение архива: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} из {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Чтение архива",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
   },
   "ui.loadingIcon.openingFolder": "Открытие папки…",
   "@ui.loadingIcon.openingFolder": {
@@ -192,9 +224,9 @@
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
   },
-  "ui.startedElsewhere.agent": "Это запустил Ask Cmdr.",
+  "ui.startedElsewhere.agent": "Это запустил агент.",
   "@ui.startedElsewhere.agent": {
-    "sourceHash": "ca967be"
+    "sourceHash": "539708e"
   },
   "ui.startedElsewhere.aiClient": "Это запустил клиент ИИ.",
   "@ui.startedElsewhere.aiClient": {
@@ -312,8 +344,208 @@
   "@ui.toolAsk.indexing.forget.body": {
     "sourceHash": "f9c5160"
   },
+  "ui.toolAsk.pathWrite.copy.title": "{count, plural, =1 {Скопировать этот объект?} one {Скопировать эти объекты?} few {Скопировать эти объекты?} many {Скопировать эти объекты?} other {Скопировать эти объекты?}}",
+  "@ui.toolAsk.pathWrite.copy.title": {
+    "sourceHash": "06b1edb"
+  },
+  "ui.toolAsk.pathWrite.copy.body": "{count, plural, one {В папку {destination} будет скопирован {countText} объект.} few {В папку {destination} будут скопированы {countText} объекта.} many {В папку {destination} будет скопировано {countText} объектов.} other {В папку {destination} будет скопировано {countText} объекта.}}",
+  "@ui.toolAsk.pathWrite.copy.body": {
+    "sourceHash": "9cc1a45"
+  },
+  "ui.toolAsk.pathWrite.move.title": "{count, plural, =1 {Переместить этот объект?} one {Переместить эти объекты?} few {Переместить эти объекты?} many {Переместить эти объекты?} other {Переместить эти объекты?}}",
+  "@ui.toolAsk.pathWrite.move.title": {
+    "sourceHash": "7906778"
+  },
+  "ui.toolAsk.pathWrite.move.body": "{count, plural, one {В папку {destination} будет перемещен {countText} объект.} few {В папку {destination} будут перемещены {countText} объекта.} many {В папку {destination} будет перемещено {countText} объектов.} other {В папку {destination} будет перемещено {countText} объекта.}}",
+  "@ui.toolAsk.pathWrite.move.body": {
+    "sourceHash": "5cf0d81"
+  },
+  "ui.toolAsk.pathWrite.trash.title": "{platform, select, windows {Переместить в Корзину?} other {Переместить в Корзину?}}",
+  "@ui.toolAsk.pathWrite.trash.title": {
+    "sourceHash": "b4b9649"
+  },
+  "ui.toolAsk.pathWrite.trash.body": "{platform, select, windows {{count, plural, one {В Корзину будет перемещен {countText} объект.} few {В Корзину будут перемещены {countText} объекта.} many {В Корзину будет перемещено {countText} объектов.} other {В Корзину будет перемещено {countText} объекта.}}} other {{count, plural, one {В Корзину будет перемещен {countText} объект.} few {В Корзину будут перемещены {countText} объекта.} many {В Корзину будет перемещено {countText} объектов.} other {В Корзину будет перемещено {countText} объекта.}}}}",
+  "@ui.toolAsk.pathWrite.trash.body": {
+    "sourceHash": "0acbb25"
+  },
+  "ui.toolAsk.pathWrite.compress.title": "{count, plural, =1 {Сжать этот объект?} one {Сжать эти объекты?} few {Сжать эти объекты?} many {Сжать эти объекты?} other {Сжать эти объекты?}}",
+  "@ui.toolAsk.pathWrite.compress.title": {
+    "sourceHash": "1bbbc24"
+  },
+  "ui.toolAsk.pathWrite.compress.body": "{count, plural, one {В архив {destination} будет сжат {countText} объект.} few {В архив {destination} будут сжаты {countText} объекта.} many {В архив {destination} будет сжато {countText} объектов.} other {В архив {destination} будет сжато {countText} объекта.}}",
+  "@ui.toolAsk.pathWrite.compress.body": {
+    "sourceHash": "388dc28"
+  },
+  "ui.toolAsk.pathWrite.rename.title": "{count, plural, =1 {Переименовать этот объект?} one {Переименовать эти объекты?} few {Переименовать эти объекты?} many {Переименовать эти объекты?} other {Переименовать эти объекты?}}",
+  "@ui.toolAsk.pathWrite.rename.title": {
+    "sourceHash": "af1db83"
+  },
+  "ui.toolAsk.pathWrite.rename.body": "{count, plural, one {Будет переименован {countText} объект.} few {Будут переименованы {countText} объекта.} many {Будет переименовано {countText} объектов.} other {Будет переименовано {countText} объекта.}}",
+  "@ui.toolAsk.pathWrite.rename.body": {
+    "sourceHash": "846de43"
+  },
+  "ui.toolAsk.pathWrite.onVolume": "Место назначения находится на томе «{volume}».",
+  "@ui.toolAsk.pathWrite.onVolume": {
+    "sourceHash": "9db78c7"
+  },
+  "ui.toolAsk.pathWrite.clashSkip": "Если папка встретит папку с тем же именем, они объединятся. Файл, имя которого уже занято, останется на месте.",
+  "@ui.toolAsk.pathWrite.clashSkip": {
+    "sourceHash": "c937abb"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBoth": "Если папка встретит папку с тем же именем, они объединятся. Файл, имя которого уже занято, ляжет рядом, а к его имени добавится «(1)».",
+  "@ui.toolAsk.pathWrite.clashKeepBoth": {
+    "sourceHash": "e46f11b"
+  },
+  "ui.toolAsk.pathWrite.undoYes": "Потом это можно будет полностью отменить.",
+  "@ui.toolAsk.pathWrite.undoYes": {
+    "sourceHash": "384949f"
+  },
+  "ui.toolAsk.pathWrite.undoYesButSent": "Потом это можно будет отменить, но не то, что синхронизируемая или общая папка уже куда-то отправила.",
+  "@ui.toolAsk.pathWrite.undoYesButSent": {
+    "sourceHash": "b856ce7"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": "{path} содержит личные данные: {inside}{more, plural, =0 {} one { и еще {moreText}} few { и еще {moreText}} many { и еще {moreText}} other { и еще {moreText}}}. Если переместить объект, эти данные переместятся вместе с ним.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": {
+    "sourceHash": "3d5dade"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostartInside": "{path} содержит места, откуда программы запускаются сами: {inside}{more, plural, =0 {} one { и еще {moreText}} few { и еще {moreText}} many { и еще {moreText}} other { и еще {moreText}}}. Если переместить объект, это тоже переместится вместе с ним.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostartInside": {
+    "sourceHash": "25becc8"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": "При перемещении что-то окажется среди личных данных, например сохраненных паролей браузера, почты или ключей: {inside}{more, plural, =0 {} one { и еще {moreText}} few { и еще {moreText}} many { и еще {moreText}} other { и еще {moreText}}}.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": {
+    "sourceHash": "9dde7d6"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostartInside": "При перемещении что-то окажется там, откуда программы запускаются сами, и позже может запуститься: {inside}{more, plural, =0 {} one { и еще {moreText}} few { и еще {moreText}} many { и еще {moreText}} other { и еще {moreText}}}.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
+    "sourceHash": "ca92375"
+  },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} останется на месте.} one {{first} и еще {moreText} останутся на месте.} few {{first} и еще {moreText} останутся на месте.} many {{first} и еще {moreText} останутся на месте.} other {{first} и еще {moreText} останутся на месте.}} При таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} останется на месте, но таких объектов может быть больше.} one {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} few {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} many {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} other {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.}} Cmdr не удалось заранее проверить все. При таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Некоторые объекты могут остаться на месте. Cmdr не удалось заранее проверить все, а при таком перемещении личные данные, ссылки и часть кода, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
+  "ui.toolAsk.pathWrite.clashSkipNoMerge": "Если имя папки или файла там уже занято, объект останется на месте.",
+  "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
+    "sourceHash": "11506ec"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBothNoMerge": "Если имя папки там уже занято, она останется на месте. Если занято имя файла, он ляжет рядом, а к его имени добавится «(1)».",
+  "@ui.toolAsk.pathWrite.clashKeepBothNoMerge": {
+    "sourceHash": "525314b"
+  },
+  "ui.toolAsk.pathWrite.undoYesButSentOrRan": "Потом это можно будет отменить, но не то, что синхронизируемая или общая папка уже куда-то отправила, и не то, что уже успело запуститься.",
+  "@ui.toolAsk.pathWrite.undoYesButSentOrRan": {
+    "sourceHash": "f12a2f1"
+  },
+  "ui.toolAsk.pathWrite.undoNo": "Часть этого нельзя будет отменить.",
+  "@ui.toolAsk.pathWrite.undoNo": {
+    "sourceHash": "0dc6850"
+  },
+  "ui.toolAsk.pathWrite.undoUnknown": "Cmdr пока не знает, можно ли будет это отменить.",
+  "@ui.toolAsk.pathWrite.undoUnknown": {
+    "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Создать эту папку?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "В папке {folder} будет создана новая папка {name}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Создать этот файл?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "В папке {folder} будет создан новый пустой файл {name}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {Изменить теги этого объекта?} one {Изменить теги этих объектов?} few {Изменить теги этих объектов?} many {Изменить теги этих объектов?} other {Изменить теги этих объектов?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Теги изменятся у {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr проверит это, когда вы разрешите.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
+  "ui.toolAsk.rollback.title": "Откатить операцию?",
+  "@ui.toolAsk.rollback.title": {
+    "sourceHash": "40593b0"
+  },
+  "ui.toolAsk.rollback.body": "Агент хочет откатить эту операцию: {summary}",
+  "@ui.toolAsk.rollback.body": {
+    "sourceHash": "142b7c9"
+  },
+  "ui.toolAsk.rollback.startedBy": "Кто запустил: {who}",
+  "@ui.toolAsk.rollback.startedBy": {
+    "sourceHash": "2445d8d"
+  },
+  "ui.toolAsk.rollback.rest": "Часть уже откатили, поэтому теперь откатывается остальное.",
+  "@ui.toolAsk.rollback.rest": {
+    "sourceHash": "efdc78f"
+  },
+  "ui.toolAsk.tagRename.title": "Переименовать этот тег везде?",
+  "@ui.toolAsk.tagRename.title": {
+    "sourceHash": "3006409"
+  },
+  "ui.toolAsk.tagRename.body": "Тег «{from}» получит новое имя «{to}» у всех файлов, где он есть.",
+  "@ui.toolAsk.tagRename.body": {
+    "sourceHash": "b79de40"
+  },
+  "ui.toolAsk.tagRename.reach": "Cmdr ищет этот тег по всему диску, поэтому переименование может затронуть файлы за пределами открытых у вас папок.",
+  "@ui.toolAsk.tagRename.reach": {
+    "sourceHash": "7123ac0"
+  },
+  "ui.toolAsk.rollback.safety": "Все, что с тех пор изменилось или чье прежнее место занято, остается на месте. Ничего не перезаписывается.",
+  "@ui.toolAsk.rollback.safety": {
+    "sourceHash": "a103b39"
+  },
   "ui.dialogBoundary.closedToast": "В диалоговом окне возникла проблема, поэтому мы его закрыли. Попробуйте еще раз.",
   "@ui.dialogBoundary.closedToast": {
     "sourceHash": "b735ae2"
+  },
+  "ui.toolAsk.pathWrite.item": "{name} в папке {folder}",
+  "@ui.toolAsk.pathWrite.item": {
+    "sourceHash": "c8ba3a5"
+  },
+  "ui.toolAsk.pathWrite.itemRenamed": "{name} в папке {folder}, новое имя: {newName}",
+  "@ui.toolAsk.pathWrite.itemRenamed": {
+    "sourceHash": "7cc2ba9"
+  },
+  "ui.toolAsk.pathWrite.moreItems": "и еще {restText}",
+  "@ui.toolAsk.pathWrite.moreItems": {
+    "sourceHash": "3189599"
+  },
+  "ui.toolAsk.pathWrite.resolvesTo": "На самом деле это папка {path}.",
+  "@ui.toolAsk.pathWrite.resolvesTo": {
+    "sourceHash": "addc919"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateData": "{path} содержит личные данные, например сохраненные пароли браузера, почту или ключи. Если переместить объект, все эти данные переместятся вместе с ним.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateData": {
+    "sourceHash": "0e0e000"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostart": "{path} содержит место, откуда программы запускаются сами. Если переместить объект, это место переместится вместе с ним.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostart": {
+    "sourceHash": "178272d"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateData": "Что-то окажется в папке {path}, среди личных данных, например сохраненных паролей браузера, почты или ключей.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateData": {
+    "sourceHash": "89a9f3f"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostart": "Что-то окажется в папке {path}, откуда программы запускаются сами, и позже может запуститься.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostart": {
+    "sourceHash": "a6c74bc"
   }
 }

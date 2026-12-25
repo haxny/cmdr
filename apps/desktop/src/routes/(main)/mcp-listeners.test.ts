@@ -12,6 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { emit } from '@tauri-apps/api/event'
+import { TypedRefusal } from '#lib/file-explorer/pane/file-operations/typed-refusal.js'
 import {
   parsePane,
   parseSortColumn,
@@ -22,8 +23,7 @@ import {
   parseConfirmDialogType,
   parseInitiator,
   parseStartedBy,
-  parseToolRollbackFacts,
-  parseSelectCount,
+  parseSelectRows,
   parseCursorTarget,
   setupMcpListeners,
   type CommandDispatch,
@@ -138,42 +138,6 @@ describe('who a tool event says asked', () => {
   })
 })
 
-describe('parseToolRollbackFacts', () => {
-  it('reads both questions, and names the outside client as who asked', () => {
-    expect(parseToolRollbackFacts({ operationId: 'op-1', target: 'live' })).toEqual({
-      target: 'live',
-      operationId: 'op-1',
-      initiator: 'aiClient',
-      guard: true,
-    })
-    expect(parseToolRollbackFacts({ operationId: 'op-1', target: 'logged', kind: 'trash', rest: true })).toEqual({
-      target: 'logged',
-      operationId: 'op-1',
-      kind: 'trash',
-      rest: true,
-      initiator: 'aiClient',
-      guard: true,
-    })
-  })
-  it('carries who asked, so what a person confirms records them', () => {
-    expect(
-      parseToolRollbackFacts({ operationId: 'op-1', target: 'live', initiator: 'agent', guard: false }),
-    ).toMatchObject({ initiator: 'agent', guard: false })
-  })
-  it('rejects anything it would have to guess the wording of', () => {
-    for (const bad of [
-      {},
-      { operationId: '', target: 'live' },
-      { operationId: 'op-1' },
-      { operationId: 'op-1', target: 'logged', rest: false },
-      { operationId: 'op-1', target: 'logged', kind: 'nonsense', rest: false },
-      { operationId: 'op-1', target: 'logged', kind: 'copy' },
-    ]) {
-      expect(parseToolRollbackFacts(bad)).toBeUndefined()
-    }
-  })
-})
-
 describe('parseConfirmDialogType', () => {
   it('accepts the dialog kinds', () => {
     expect(parseConfirmDialogType('transfer-confirmation')).toBe('transfer-confirmation')
@@ -187,27 +151,32 @@ describe('parseConfirmDialogType', () => {
   })
 })
 
-describe('parseSelectCount', () => {
-  it('accepts the `all` sentinel and any number (including 0)', () => {
-    expect(parseSelectCount('all')).toBe('all')
-    expect(parseSelectCount(0)).toBe(0)
-    expect(parseSelectCount(7)).toBe(7)
+describe('parseSelectRows', () => {
+  it('reads everything, nothing, and a range with the revision it was read at', () => {
+    expect(parseSelectRows({ start: 0, count: 'all' })).toBe('all')
+    expect(parseSelectRows({ start: 0, count: 0 })).toBe('none')
+    expect(parseSelectRows({ start: 2, count: 3, rowRevision: 7 })).toEqual({ start: 2, count: 3, rowRevision: 7 })
   })
-  it('rejects non-number, non-`all` values', () => {
-    for (const bad of ['7', '', null, undefined, {}]) {
-      expect(parseSelectCount(bad)).toBeUndefined()
+  it('takes no range without its revision, and nothing malformed', () => {
+    for (const bad of [
+      { start: 2, count: 3 },
+      { start: 2, count: 3, rowRevision: '7' },
+      { count: 3, rowRevision: 7 },
+      { count: 'some' },
+      {},
+    ]) {
+      expect(parseSelectRows(bad)).toBeUndefined()
     }
   })
 })
 
 describe('parseCursorTarget', () => {
-  it('accepts a numeric index or a name string', () => {
-    expect(parseCursorTarget(3)).toBe(3)
-    expect(parseCursorTarget('README.md')).toBe('README.md')
-    expect(parseCursorTarget('')).toBe('')
+  it('reads a name, or a row with the revision it was read at', () => {
+    expect(parseCursorTarget({ to: 'file.txt' })).toBe('file.txt')
+    expect(parseCursorTarget({ to: 3, rowRevision: 7 })).toEqual({ index: 3, rowRevision: 7 })
   })
-  it('rejects other types', () => {
-    for (const bad of [null, undefined, {}, true]) {
+  it('takes no row without its revision, and nothing malformed', () => {
+    for (const bad of [{ to: 3 }, { to: 3, rowRevision: '7' }, { to: null }, { to: {} }, {}]) {
       expect(parseCursorTarget(bad)).toBeUndefined()
     }
   })
@@ -276,6 +245,102 @@ describe('mcp-refresh listener (round-trip)', () => {
     resolveDispatch()
     await flushAsyncWork()
     expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', { requestId: 'req-7', ok: true })
+  })
+
+  it('a create refused as the pane moved replies with the typed token beside its words', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const createFolderDirect = vi.fn(() => Promise.reject(new TypedRefusal('paneMoved', 'The pane moved.')))
+    const handlers = await setupWithHandlers(dispatch, { createFolderDirect })
+
+    getHandler(handlers, 'mcp-mkdir')({ payload: { name: 'x', pane: 'left', requestId: 'req-9', folder: '/a' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', {
+      requestId: 'req-9',
+      ok: false,
+      error: 'The pane moved.',
+      refusal: 'paneMoved',
+    })
+  })
+
+  it('answers a state flush the pane could not vouch for with an error', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const syncPaneStateToMcp = vi.fn(() => Promise.resolve(false))
+    const handlers = await setupWithHandlers(dispatch, { syncPaneStateToMcp })
+
+    getHandler(handlers, 'mcp-sync-state')({ payload: { pane: 'left', requestId: 'req-10' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-10', ok: false, refusal: 'rowsUnsettled' }),
+    )
+  })
+
+  it.each([
+    ['mcp-select', { pane: 'left', start: 0, count: 1, rowRevision: 7, mode: 'replace' }],
+    ['mcp-select-names', { pane: 'left', names: ['a.txt'], mode: 'replace' }],
+    ['mcp-move-cursor', { pane: 'left', to: 'a.txt' }],
+  ])('%s answers a pane that never settled with its token', async (event, payload) => {
+    const dispatch = vi.fn(() => Promise.reject(new TypedRefusal('rowsUnsettled', 'It kept changing.')))
+    const handlers = await setupWithHandlers(dispatch, { setFocusedPane: vi.fn() })
+
+    getHandler(handlers, event)({ payload: { ...payload, requestId: 'req-11' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', {
+      requestId: 'req-11',
+      ok: false,
+      error: 'It kept changing.',
+      refusal: 'rowsUnsettled',
+    })
+  })
+
+  it.each([
+    ['mcp-select', { pane: 'left', start: 4, count: 2, rowRevision: 7, mode: 'add' }],
+    ['mcp-move-cursor', { pane: 'left', to: 4, rowRevision: 7 }],
+    // Scrolling moves the cursor, and a rename without a name acts on the cursor's file.
+    ['mcp-scroll-to', { pane: 'left', to: 4, rowRevision: 7 }],
+  ])('%s leaves focus to the call itself, so a refused row number moves none', async (event, payload) => {
+    const dispatch = vi.fn(() => Promise.reject(new TypedRefusal('rowsChanged', 'The rows changed.')))
+    const setFocusedPane = vi.fn()
+    const handlers = await setupWithHandlers(dispatch, { setFocusedPane })
+
+    getHandler(handlers, event)({ payload: { ...payload, requestId: 'req-12' } })
+    await flushAsyncWork()
+
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(setFocusedPane).not.toHaveBeenCalled()
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-12', ok: false, refusal: 'rowsChanged' }),
+    )
+  })
+
+  it('answers which results have the names a tool asked about', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const found = [{ total: 2, paths: ['/a/x', '/b/x'] }]
+    const findResultPaths = vi.fn(() => found)
+    const handlers = await setupWithHandlers(dispatch, { findResultPaths })
+
+    getHandler(handlers, 'mcp-find-results')({ payload: { pane: 'left', names: ['x'], requestId: 'req-13' } })
+    await flushAsyncWork()
+
+    expect(findResultPaths).toHaveBeenCalledExactlyOnceWith('left', ['x'])
+    expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', { requestId: 'req-13', ok: true, found })
+  })
+
+  it('says so when the pane left its search results before a tool asked', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch, { findResultPaths: vi.fn(() => null) })
+
+    getHandler(handlers, 'mcp-find-results')({ payload: { pane: 'left', names: ['x'], requestId: 'req-14' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-14', ok: false }),
+    )
   })
 
   it('forwards a dispatch failure as the mcp-response error', async () => {
@@ -479,9 +544,18 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
     const createFolderDirect = vi.fn(() => Promise.resolve())
     const handlers = await setupWithHandlers(dispatch, { createFolderDirect })
 
-    getHandler(handlers, 'mcp-mkdir')({ payload: { name: 'made', pane: 'right', requestId: 'r-1' } })
+    getHandler(
+      handlers,
+      'mcp-mkdir',
+    )({ payload: { name: 'made', pane: 'right', requestId: 'r-1', folder: '/checked' } })
     await vi.waitFor(() => {
-      expect(createFolderDirect).toHaveBeenCalledExactlyOnceWith('made', 'right', 'aiClient')
+      // The folder the backend's write-target gate looked at rides along, so the pane can refuse a move.
+      expect(createFolderDirect).toHaveBeenCalledExactlyOnceWith({
+        name: 'made',
+        pane: 'right',
+        initiator: 'aiClient',
+        checkedFolder: '/checked',
+      })
     })
 
     expect(dispatch).not.toHaveBeenCalled()
@@ -492,9 +566,17 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
     const createFileDirect = vi.fn(() => Promise.resolve())
     const handlers = await setupWithHandlers(dispatch, { createFileDirect })
 
-    getHandler(handlers, 'mcp-mkfile')({ payload: { name: 'made.txt', pane: 'left', requestId: 'r-1' } })
+    getHandler(
+      handlers,
+      'mcp-mkfile',
+    )({ payload: { name: 'made.txt', pane: 'left', requestId: 'r-1', folder: '/checked' } })
     await vi.waitFor(() => {
-      expect(createFileDirect).toHaveBeenCalledExactlyOnceWith('made.txt', 'left', 'aiClient')
+      expect(createFileDirect).toHaveBeenCalledExactlyOnceWith({
+        name: 'made.txt',
+        pane: 'left',
+        initiator: 'aiClient',
+        checkedFolder: '/checked',
+      })
     })
 
     expect(dispatch).not.toHaveBeenCalled()
@@ -619,7 +701,7 @@ describe('mcp-nav-to-path listener', () => {
   })
 
   const setFocusedPaneMock = vi.fn()
-  const syncPaneStateToMcpMock = vi.fn(() => Promise.resolve())
+  const syncPaneStateToMcpMock = vi.fn(() => Promise.resolve(true))
 
   async function setupWithExplorer(navigate: () => NavigateResult): Promise<Map<string, TauriEventHandler>> {
     setFocusedPaneMock.mockClear()
@@ -864,7 +946,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
         return { status: 'started', settled }
       }),
       setFocusedPane: vi.fn(),
-      syncPaneStateToMcp: vi.fn(() => Promise.resolve()),
+      syncPaneStateToMcp: vi.fn(() => Promise.resolve(true)),
       getPaneLocation: () => ({ volumeId: pane.volumeId, volumePath: '/', path: pane.path }),
       getPaneListingId: () => pane.listingId,
       isPaneLoading: () => pane.loading,
@@ -1048,6 +1130,12 @@ describe('parseToolOpenGate', () => {
 
   it('a yes names its path', () => {
     expect(parseToolOpenGate({ gate: { expectedPath: '/a' } })).toEqual({ expectedPath: '/a' })
+  })
+
+  it('one entry, for an agent working under a grant, and none when it is unreadable', () => {
+    const gate = { mayLaunch: false, onlyPath: '/a' }
+    expect(parseToolOpenGate({ gate })).toEqual(gate)
+    expect(parseToolOpenGate({ gate: { ...gate, onlyPath: null } })).toEqual({ mayLaunch: false, onlyPath: '' })
   })
 
   it('anything else launches nothing, since it is no yes', () => {

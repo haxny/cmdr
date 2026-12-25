@@ -2,23 +2,14 @@
 
 use std::env;
 
-/// Default MCP port. Dev and prod intentionally differ so a developer can run both
-/// simultaneously without the dev server colliding with their installed prod build.
-/// Both sit in the 10000–29999 range per AGENTS.md (no standard ports for services we ship).
-/// Existing users with MCP enabled but the port left at the old 9224 default will auto-jump
-/// to the new prod default on upgrade: call out in release notes.
-///
-/// Mirrored in the FE settings registry (`apps/desktop/src/lib/settings/settings-registry.ts`).
-#[cfg(debug_assertions)]
-pub const DEFAULT_PORT: u16 = 19225;
-#[cfg(not(debug_assertions))]
-pub const DEFAULT_PORT: u16 = 19224;
+use crate::settings::agent_access::{DEFAULT_PORT, ENABLED_ENV, ENV_HONORED, resolve_enabled};
 
-/// Configuration for the MCP server.
-/// Priority: environment variables > user settings > defaults
+/// Configuration for the HTTP door (debug and `playwright-e2e` builds, `server::HTTP_DOOR`). The
+/// agent socket has its own switch (`settings::agent_access::agents_enabled`) and no port.
+/// Priority: environment variables (where honored) > user settings > defaults
 #[derive(Debug, Clone)]
 pub struct McpConfig {
-    /// Whether the MCP server is enabled
+    /// Whether the HTTP door is on (`developer.mcpEnabled`).
     pub enabled: bool,
     /// Port to listen on
     pub port: u16,
@@ -31,24 +22,19 @@ impl McpConfig {
         Self::from_settings_and_env(None, None)
     }
 
-    /// Load configuration with priority: env vars > user settings > defaults.
-    /// This allows env vars to override settings (useful for development),
-    /// while letting user settings work in production.
+    /// Load configuration with priority: env vars (where honored) > user settings > defaults.
     pub fn from_settings_and_env(setting_enabled: Option<bool>, setting_port: Option<u16>) -> Self {
-        // Priority for enabled:
-        // 1. CMDR_MCP_ENABLED env var (explicit dev override)
-        // 2. User setting (developer.mcpEnabled)
-        // 3. Default: enabled in debug builds only
-        let enabled = env::var("CMDR_MCP_ENABLED")
-            .map(|v| v == "true" || v == "1")
-            .ok()
-            .or(setting_enabled)
-            .unwrap_or(cfg!(debug_assertions));
+        let enabled = resolve_enabled(
+            env::var(ENABLED_ENV).ok().as_deref(),
+            ENV_HONORED,
+            setting_enabled,
+            cfg!(debug_assertions),
+        );
 
         // Priority for port:
         // 1. CMDR_MCP_PORT env var (explicit dev override)
         // 2. User setting (developer.mcpPort)
-        // 3. Default: build-mode-dependent (see DEFAULT_PORT above)
+        // 3. Default: build-mode-dependent (see `DEFAULT_PORT`)
         let port = env::var("CMDR_MCP_PORT")
             .ok()
             .and_then(|v| v.parse().ok())

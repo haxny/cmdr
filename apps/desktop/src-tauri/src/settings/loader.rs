@@ -46,6 +46,16 @@ pub struct Settings {
     pub appearance_language: Option<String>,
     #[serde(alias = "onboarding.fullDiskAccessChoice", alias = "fullDiskAccessChoice", default)]
     pub full_disk_access_choice: FullDiskAccessChoice,
+    /// `agents.enabled`: whether agents can reach this Cmdr (the agent socket). Absent means the
+    /// legacy `developer_mcp_enabled` carries over, else the build's default (`settings::agent_access`).
+    #[serde(alias = "agents.enabled", default)]
+    pub agents_enabled: Option<bool>,
+    /// What the old `developer.mcpEnabled` says about agents, only before migration 12 ran
+    /// (`settings::agent_access::legacy_carry_over`); `None` afterward.
+    #[serde(skip)]
+    pub agents_carry_over: Option<bool>,
+    /// `developer.mcpEnabled`: the HTTP door's switch (debug and E2E builds), and before
+    /// `agents.enabled` existed the only agent switch.
     #[serde(alias = "developer.mcpEnabled", default)]
     pub developer_mcp_enabled: Option<bool>,
     #[serde(alias = "developer.mcpPort", default)]
@@ -85,6 +95,10 @@ pub struct Settings {
     /// "Always require SMB encryption", read at launch before any SMB session is built.
     #[serde(alias = "network.requireSmbEncryption", default)]
     pub require_smb_encryption: Option<bool>,
+    /// "Keep SMB shares inside Cmdr only": Cmdr's own SMB connects make no
+    /// system mount. Read at launch like `direct_smb_connection`.
+    #[serde(alias = "network.smbInAppOnly", default)]
+    pub smb_in_app_only: Option<bool>,
     #[serde(alias = "advanced.showSafeSaveFiles", default)]
     pub show_safe_save_files: Option<bool>,
     #[serde(alias = "advanced.showStagingTempFiles", default)]
@@ -158,6 +172,12 @@ pub struct Settings {
     /// `set_media_index_network_volume_enabled`.
     #[serde(alias = "mediaIndex.networkVolumes", default)]
     pub media_index_network_volumes: Vec<String>,
+    /// The three Settings › Opening files rows (`behavior.archiveExtensions.*`), folded
+    /// into which names the backend browses as archives (`archive_extensions.rs`).
+    /// Seeded into `cmdr_fs::archive_format` at startup, before any listing; live
+    /// changes flow through `set_archive_extensions`.
+    #[serde(skip)]
+    pub archive_extensions: cmdr_fs::archive_format::ArchiveExtensionOverrides,
     /// Volume ids marked "always index": enrich regardless of the importance
     /// threshold (a rarely-browsed NAS scores low on navigation-based importance, so
     /// its photos would otherwise defer forever). Seeded + live-applied like the
@@ -224,6 +244,8 @@ impl Default for Settings {
             show_hidden_files: DEFAULT_SHOW_HIDDEN_FILES,
             appearance_language: None,
             full_disk_access_choice: FullDiskAccessChoice::Unanswered,
+            agents_enabled: None,
+            agents_carry_over: None,
             developer_mcp_enabled: None,
             developer_mcp_port: None,
             indexing_enabled: None,
@@ -234,6 +256,7 @@ impl Default for Settings {
             verbose_logging: None,
             direct_smb_connection: None,
             require_smb_encryption: None,
+            smb_in_app_only: None,
             show_safe_save_files: None,
             show_staging_temp_files: None,
             mtp_enabled: None,
@@ -256,6 +279,7 @@ impl Default for Settings {
             standard_function_keys: false,
             image_index_enabled: None,
             media_index_network_volumes: Vec::new(),
+            archive_extensions: Default::default(),
             media_index_always_index_volumes: Vec::new(),
             media_index_always_index_folders: Vec::new(),
             media_index_importance_threshold: None,
@@ -341,7 +365,12 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         );
     }
 
+    let agents_enabled = json.get("agents.enabled").and_then(|v| v.as_bool());
     let developer_mcp_enabled = json.get("developer.mcpEnabled").and_then(|v| v.as_bool());
+    let agents_carry_over = crate::settings::agent_access::legacy_carry_over(
+        json.get("_schemaVersion").and_then(|v| v.as_u64()),
+        developer_mcp_enabled,
+    );
 
     let developer_mcp_port = json
         .get("developer.mcpPort")
@@ -357,6 +386,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
     let verbose_logging = json.get("developer.verboseLogging").and_then(|v| v.as_bool());
     let direct_smb_connection = json.get("network.directSmbConnection").and_then(|v| v.as_bool());
     let require_smb_encryption = json.get("network.requireSmbEncryption").and_then(|v| v.as_bool());
+    let smb_in_app_only = json.get("network.smbInAppOnly").and_then(|v| v.as_bool());
     let show_safe_save_files = json.get("advanced.showSafeSaveFiles").and_then(|v| v.as_bool());
     let show_staging_temp_files = json.get("advanced.showStagingTempFiles").and_then(|v| v.as_bool());
     let mtp_enabled = json.get("fileOperations.mtpEnabled").and_then(|v| v.as_bool());
@@ -398,6 +428,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         .unwrap_or(false);
     let image_index_enabled = json.get("mediaIndex.enabled").and_then(|v| v.as_bool());
     let media_index_network_volumes = parse_string_array(&json, "mediaIndex.networkVolumes");
+    let archive_extensions = parse_archive_extensions(&json);
     let media_index_always_index_volumes = parse_string_array(&json, "mediaIndex.alwaysIndexVolumes");
     let media_index_always_index_folders = parse_string_array(&json, "mediaIndex.alwaysIndexFolders");
     let media_index_importance_threshold = json.get("mediaIndex.importanceThreshold").and_then(|v| v.as_f64());
@@ -416,6 +447,8 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         show_hidden_files,
         appearance_language,
         full_disk_access_choice,
+        agents_enabled,
+        agents_carry_over,
         developer_mcp_enabled,
         developer_mcp_port,
         indexing_enabled,
@@ -426,6 +459,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         verbose_logging,
         direct_smb_connection,
         require_smb_encryption,
+        smb_in_app_only,
         show_safe_save_files,
         show_staging_temp_files,
         mtp_enabled,
@@ -448,6 +482,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         standard_function_keys,
         image_index_enabled,
         media_index_network_volumes,
+        archive_extensions,
         media_index_always_index_volumes,
         media_index_always_index_folders,
         media_index_importance_threshold,
@@ -455,6 +490,19 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         media_index_excluded_folders,
         media_index_scope,
         media_index_semantic_search_enabled,
+    })
+}
+
+/// The `behavior.archiveExtensions.*` rows in `json`, folded for the backend.
+fn parse_archive_extensions(json: &serde_json::Value) -> cmdr_fs::archive_format::ArchiveExtensionOverrides {
+    use super::archive_extensions::{ArchiveExtensionRows, OOXML_ROW_KEY, ZIP_ROW_KEY, fold_archive_extension_rows};
+    let (zip, ooxml) = (
+        parse_string_array(json, ZIP_ROW_KEY),
+        parse_string_array(json, OOXML_ROW_KEY),
+    );
+    fold_archive_extension_rows(&ArchiveExtensionRows {
+        zip: &zip,
+        ooxml: &ooxml,
     })
 }
 
@@ -490,6 +538,8 @@ pub struct RestrictedWindowSettings {
     /// window is restricted but renders `<Size>`, so it needs this or it shows a
     /// different number than the copy dialog for the same byte count.
     pub appearance_file_size_format: Option<String>,
+    /// The palette the window draws its sizes in ("Size colors"): `none`, `app`, or `rainbow`.
+    pub appearance_size_colors: Option<String>,
     /// The UI language the user pinned, or `None` for `'system'` (follow the OS).
     /// Every window resolves its own language (`initWindowLanguageSync`), and
     /// without this a restricted one reads the registry default: a user who
@@ -543,6 +593,10 @@ fn parse_restricted_window_settings(contents: &str) -> RestrictedWindowSettings 
             .map(String::from),
         appearance_file_size_format: json
             .get("appearance.fileSizeFormat")
+            .and_then(|v| v.as_str())
+            .map(String::from),
+        appearance_size_colors: json
+            .get("appearance.sizeColors")
             .and_then(|v| v.as_str())
             .map(String::from),
         appearance_language: json
@@ -618,7 +672,7 @@ pub fn early_load_verbose_logging() -> Option<bool> {
 /// global-shortcut refresh hook in `downloads::runtime`. Returns `None` when
 /// the settings file is missing OR the user hasn't customized either key (in
 /// which case the registry defaults apply — `enabled = true`, and this OS's
-/// `downloads::runtime::DEFAULT_BINDINGS`).
+/// `settings::go_to_latest_shortcut::DEFAULT_BINDINGS`).
 pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
     let data_dir = crate::config::standalone_app_data_dir()?;
     let settings_path = data_dir.join("settings.json");
@@ -637,7 +691,7 @@ pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
         .get("behavior.fileSystemWatching.globalGoToLatestShortcut.binding")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
-        .unwrap_or_else(|| String::from(crate::downloads::runtime::default_binding()));
+        .unwrap_or_else(|| String::from(crate::settings::go_to_latest_shortcut::default_binding()));
     Some((enabled, binding))
 }
 

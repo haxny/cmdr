@@ -60,6 +60,7 @@ fn fixture(dir: &TestDir) -> (Connection, Connection, i64, Vec<ProposalOp>) {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Trash {
                 sources: ["/Users/someone/Downloads/one.dmg", "/Users/someone/Downloads/two.dmg"]
                     .into_iter()
@@ -192,6 +193,7 @@ fn settled() -> WriteSettledEvent {
         operation_id: "op-1".to_string(),
         operation_type: WriteOperationType::Trash,
         volume_id: None,
+        skipped: None,
     }
 }
 
@@ -273,6 +275,7 @@ fn a_settled_run_retires_other_suggestions_ops_on_the_files_it_changed() {
             &conn,
             set_id,
             &NewGroup {
+                proposer: cmdr_operation_log::types::Initiator::Agent,
                 intent: GroupIntent::Trash {
                     sources: paths
                         .iter()
@@ -368,7 +371,7 @@ async fn the_binding_holds_what_preflight_saw_not_what_the_agent_saw() {
         as_started(&sources),
     );
 
-    assert!(kept.is_none(), "the file the user approved is not the file on disk now");
+    assert!(kept.is_err(), "the file the user approved is not the file on disk now");
 }
 
 /// The other half: an untouched source survives, so the binding is not simply refusing
@@ -393,7 +396,7 @@ async fn an_untouched_source_survives_its_own_binding() {
         as_started(&sources),
     );
 
-    assert_eq!(kept, Some(as_started(&sources)));
+    assert_eq!(kept, Ok(as_started(&sources)));
 }
 
 /// A source that vanished between the proposal and the review gets no fingerprint, and the
@@ -418,7 +421,7 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
         as_started(&[typed(&gone)]),
     );
 
-    assert!(kept.is_none());
+    assert!(kept.is_err());
 }
 
 /// #1524: a file whose folder won't let Cmdr look is NOT gone, so a batch left with nothing says
@@ -459,7 +462,7 @@ async fn one_present_file_leaves_something_to_run() {
 }
 
 /// #1524's item-4 twin: preflight stats the path the review's live facts stat, the stored text
-/// decoded through the app path (`wire_path::read_on_volume`, then crossed at `to_native`), ❌
+/// decoded through the app path (`app_text::read_on_volume`, then crossed at `to_native`), ❌
 /// never the text as a `PathBuf`. The cases are where the two could part: a name holding an
 /// escape-range code point (stored as its escapes, which only the crossing decodes), and a
 /// trailing `/`, which the app path drops and a stat of a file refuses.
@@ -473,8 +476,8 @@ async fn preflight_stats_the_path_the_live_facts_stat() {
     let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
 
     for stored in [stored_text(&file), format!("{}/", stored_text(&file))] {
-        let live = crate::commands::wire_path::read_on_volume(&stored).expect("the live facts' app path");
-        let typed = crate::commands::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
+        let live = app_path::app_text::read_on_volume(&stored).expect("the live facts' app path");
+        let typed = crate::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
 
         let preflight = super::capture_expected_sources(&volume, &typed).await;
         // What preflight stats: the start path, crossed at `to_native` (`read_local_at`).
@@ -498,12 +501,12 @@ async fn preflight_stats_the_path_the_live_facts_stat() {
 /// at the scratch folder's filesystem root (`/`, or its drive on Windows, where `/` is a
 /// drive-relative path), as the real `root` volume is.
 fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalVolume;
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Test root",
             fs_root,
@@ -528,6 +531,7 @@ fn vanished_rename_group(dir: &TestDir) -> (Connection, Connection, i64) {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Rename {
                 parent: parent.clone(),
                 renames: vec![crate::agent::store::proposals::NewRename {
@@ -649,6 +653,7 @@ fn trash_group_on(dir: &TestDir, volume_id: &str) -> (Connection, Connection, i6
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Trash {
                 sources: vec![NewOp {
                     source_path: "/public/old.iso".to_string(),
@@ -698,8 +703,8 @@ async fn approve_as(
 /// (David's call, 2026-10-28).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_trash_group_approved_as_a_permanent_delete_on_a_drive_with_no_trash_deletes_its_files() {
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
     use crate::file_system::volume::{InMemoryVolume, Volume};
+    use crate::volume_registry::test_support::TestVolumeRegistration;
     let volume_id = "bridge-no-trash-delete-test";
     let volume = Arc::new(InMemoryVolume::new("testshare"));
     volume.create_directory(app_path!("/public")).await.expect("seed dir");
@@ -751,6 +756,7 @@ async fn an_approved_delete_group_on_the_local_disk_records_its_op_done() {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Delete {
                 sources: vec![NewOp {
                     source_path: stored_text(&file),
@@ -888,6 +894,7 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Rename {
                 parent: parent.clone(),
                 renames: vec![NewRename {
@@ -913,13 +920,12 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     )
     .expect("preflight");
     let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
-    let typed =
-        crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
-    let volume = crate::file_system::volume::manager::get_volume_manager()
+    let typed = crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
+    let volume = crate::volume_registry::get_volume_manager()
         .get("root")
         .expect("root volume");
     let expected = super::capture_expected_sources(volume.as_ref(), &typed).await.expected;
-    let parent = crate::commands::wire_path::start_path(&parent).expect("the parent's app path");
+    let parent = crate::wire_path::start_path(&parent).expect("the parent's app path");
     let rows = super::rename_rows(&parent, &ops, &typed, &expected).expect("rows");
     let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
     else {
@@ -1032,6 +1038,7 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Move {
                 destination: crate::agent::store::proposals::WritableDestination::new(crate::location::Location {
                     volume_id: "root".to_string(),
@@ -1067,4 +1074,86 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
     .await;
     assert!(!inbox.join("Invoice-X.pdf").exists(), "moved, not copied");
     assert!(!paid.join("Invoice-X.pdf").exists(), "landed under its new name only");
+}
+
+/// ❗ **An approved group credits whoever proposed it.** The bridge hard-coded `Initiator::Agent`,
+/// so an outside MCP client's approved proposal was journaled as Ask Cmdr's.
+#[tokio::test]
+async fn an_approved_group_is_journaled_under_its_proposer() {
+    use crate::agent::store::proposals::{ClaimOutcome, OpSelection, record_acceptance};
+    use cmdr_operation_log::store::{open_read_connection, read_operation};
+    use cmdr_operation_log::types::{ExecutionStatus, Initiator};
+    use cmdr_operations::testing::TestOperationLog;
+
+    ensure_root_volume();
+    for proposer in [Initiator::Agent, Initiator::AiClient] {
+        let dir = TestDir::new("bridge_credits_the_proposer");
+        let file = dir.join("old.dmg");
+        std::fs::write(&file, b"installer").expect("seed");
+        let conn = open_write_connection(&dir.join("main.db")).expect("open");
+        let set_id = create_sweep(&conn, &NewSweep::default(), 100).expect("sweep");
+        let group_id = create_group(
+            &conn,
+            set_id,
+            &NewGroup {
+                proposer,
+                intent: GroupIntent::Delete {
+                    sources: vec![NewOp {
+                        source_path: stored_text(&file),
+                        snapshot: None,
+                    }],
+                },
+                source_volume_id: "root".to_string(),
+                display_name: "one installer".to_string(),
+                rationale: None,
+                selector: None,
+            },
+            100,
+        )
+        .expect("group");
+        record_acceptance(&conn, group_id, 0, &OpSelection::all_except(&[]), 150).expect("preflight");
+        let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
+        let sources = vec![typed(&file)];
+        let volume = crate::volume_registry::get_volume_manager()
+            .get("root")
+            .expect("root volume");
+        let expected = super::capture_expected_sources(volume.as_ref(), &sources)
+            .await
+            .expected;
+        let ClaimOutcome::Claimed(claimed) =
+            crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
+        else {
+            panic!("the claim is refused");
+        };
+        let log = TestOperationLog::new("bridge_credits_the_proposer");
+        let engine = crate::operations_host::test_engine_journaling_into(&log);
+
+        let started = super::start_for(
+            &engine,
+            &claimed.group,
+            None,
+            sources,
+            super::BoundOps { ops: &ops, expected },
+            Arc::new(CollectorEventSink::new()),
+        )
+        .await
+        .expect("the delete starts");
+
+        let db = log.db().to_path_buf();
+        let op_id = started.operation_id.clone();
+        crate::test_support::wait_until_async(std::time::Duration::from_secs(5), "the delete's row finishes", || {
+            open_read_connection(&db)
+                .ok()
+                .and_then(|c| read_operation(&c, &op_id).ok().flatten())
+                .is_some_and(|row| row.execution_status != ExecutionStatus::Running)
+        })
+        .await;
+        let row = read_operation(&open_read_connection(log.db()).expect("read"), &started.operation_id)
+            .expect("read")
+            .expect("the delete journaled a row");
+        assert_eq!(
+            row.initiator, proposer,
+            "the approval credits whoever proposed the group"
+        );
+    }
 }

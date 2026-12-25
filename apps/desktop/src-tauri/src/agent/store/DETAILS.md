@@ -29,7 +29,8 @@ The exact schema is in `migrations.rs`. The non-obvious choices:
   an `Envelope` part (the context it was sent with, rendered; `../chat/DETAILS.md` § Anatomy of one call), never
   indexed or shown. No migration: the column is schemaless JSON. **The downgrade cost** (accepted, as for the event
   kinds below): `AgentPart` has no tolerant parse, so a build from before the `Envelope` part can't load, or send into,
-  a thread holding one.
+  a thread holding one. The same goes for an `AboutCard` part. Inside that part, what a build can't read is dropped
+  alone (`../chat/DETAILS.md` § The handed-over card), and its path and AI take are indexed.
 - **`prompt_tokens` / `completion_tokens` are nullable** (assistant turns only).
 - **`messages_fts` is external-content FTS5** (`content='messages'`, `content_rowid='id'`): the index stores the term
   data but not a copy of the text, pointing back at `messages.id`. Three triggers keep it in sync — insert indexes,
@@ -235,6 +236,10 @@ holds a wake back; it still shows in the day's total (`cost_summary`).
 
 What the user typed when they turned a group down with "Reject with reason…", NULL for every other answer. Written by `reject_group`, read back by `decision_of` for the memory line and the follow-up turn alike. Why a column: `../suggested_ops/DETAILS.md` § What the user's answer teaches the agent.
 
+## v18: `proposals.proposer`
+
+The operation-log initiator token (`agent`, `ai_client`) of whoever proposed the group: the propose call's `Caller::initiator()`, written by `create_group` and rewritten by `repropose_group` (an amend by another caller hands the group over). The approval bridge credits it (`../suggested_ops/DETAILS.md` § the operation log records whoever proposed the group). `NOT NULL DEFAULT 'agent'`, so a group stored before v18 reads as `agent`: what every stored group was credited as. `read.rs` reads it as the last of `GROUP_COLUMNS`; a summary's count columns follow it.
+
 ## The `meta` table's app-state rows
 
 Beside `schema_version`, `meta` holds app state that isn't a preference: the consent records (`consent.rs`) and the wake
@@ -242,11 +247,16 @@ loop's refusal streak (`wake_refused_streak`, `inbox.rs`; zero deletes the row),
 `providerRefusing` notice survives a restart. Why the streak persists and how a launch keeps it:
 `../wake/DETAILS.md` § Three.
 
-## No auto-retention in v1
+## v17: `agent_activity`
 
-Transcripts are small (spec §3), so there's no pruning yet. When real sizes exist, the operation log's
-`crates/cmdr-operation-log/src/retention.rs` + `PruneRequest` scaffold (age + size prune, dir GC, vacuum on a startup + periodic timer)
-is the template to follow — a follow-up, not built now.
+The activity view's own rows: content reads, memory writes, and quiet wakes, the three things no other store records.
+DDL rationale in `migrations.rs`; what writes each kind, the merge, and the retention: `../activity/DETAILS.md`.
+
+## Retention
+
+Transcripts are small (spec §3), so conversations aren't pruned. The one pruned table is `agent_activity` (age plus row
+count, `../activity/mod.rs`). When transcripts need it, the operation log's `crates/cmdr-operation-log/src/retention.rs`
++ `PruneRequest` scaffold (age + size prune, dir GC, vacuum on a startup + periodic timer) is the template.
 
 ## Wiring
 

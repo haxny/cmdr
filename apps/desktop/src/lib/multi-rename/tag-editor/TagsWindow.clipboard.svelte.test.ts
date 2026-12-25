@@ -17,7 +17,7 @@ import type { TagEditorView, TagsClipboardAction } from '#lib/tauri-commands/ind
 const menu = vi.hoisted(() => ({ clipboard: undefined as ((action: TagsClipboardAction) => void) | undefined }))
 const ipc = vi.hoisted(() => ({
   openTagEditor: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
   setTagViewScope: vi.fn(),
   undoTagEdit: vi.fn(),
   redoTagEdit: vi.fn(),
@@ -118,7 +118,7 @@ beforeEach(() => {
   menu.clipboard = undefined
   document.body.innerHTML = ''
   ipc.openTagEditor.mockResolvedValue({ ok: true, value: VIEW })
-  ipc.editTags.mockResolvedValue({ ok: true, value: { ...VIEW, dirty: true, canUndoEdit: true } })
+  ipc.editAudioTags.mockResolvedValue({ ok: true, value: { ...VIEW, dirty: true, canUndoEdit: true } })
   ipc.undoTagEdit.mockResolvedValue({ ok: true, value: VIEW })
   ipc.readClipboardText.mockResolvedValue('Pasted')
   ipc.getTagFieldValues.mockResolvedValue({
@@ -173,7 +173,7 @@ describe('⌘C on a field', () => {
     await key('ArrowDown')
     await fromMenu('copy')
     expect(ipc.copyToClipboard.mock.calls).toEqual([['Kniha'], ['Jan Novák\nJan Novák\nEva Malá; Jan Novák\n'], ['']])
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
     expect(ipc.tagsNativeEdit).not.toHaveBeenCalled()
   })
 
@@ -204,8 +204,8 @@ describe('per-file copy of a «multiple values» row', () => {
     ipc.readClipboardText.mockResolvedValue('Jan Novák\nJan Novák\nEva Malá; Jan Novák\n')
     await key('ArrowDown')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenCalledTimes(1)
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenCalledTimes(1)
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'genre', values: ['Jan Novák'] },
       { kind: 'setOne', path: '/b/02.mp3', field: 'genre', values: ['Jan Novák'] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'genre', values: ['Eva Malá', 'Jan Novák'] },
@@ -221,8 +221,8 @@ describe('per-file copy of a «multiple values» row', () => {
     ipc.readClipboardText.mockResolvedValue('Jan Novák\nJan Novák\nEva Malá; Jan Novák\n')
     await key('Tab')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenCalledTimes(1)
-    const edits = ipc.editTags.mock.calls[0]?.[1] as { kind: string; path: string; field: string }[]
+    expect(ipc.editAudioTags).toHaveBeenCalledTimes(1)
+    const edits = ipc.editAudioTags.mock.calls[0]?.[1] as { kind: string; path: string; field: string }[]
     expect(edits.map((e) => [e.kind, e.path, e.field])).toEqual([['setOne', '/b/01.mp3', 'title']])
   })
 
@@ -254,9 +254,9 @@ describe('⌘V on a field', () => {
     answer()
     await settle()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Pasted'] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Pasted'] }])
     expect(ipc.getTagChanges).toHaveBeenCalledTimes(1)
-    expect(ipc.editTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.getTagChanges.mock.invocationCallOrder[0])
+    expect(ipc.editAudioTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.getTagChanges.mock.invocationCallOrder[0])
   })
 
   it('⌘Z right after a paste still reading the clipboard takes that paste back', async () => {
@@ -267,7 +267,7 @@ describe('⌘V on a field', () => {
     answer()
     await settle()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledTimes(1)
+    expect(ipc.editAudioTags).toHaveBeenCalledTimes(1)
     expect(ipc.undoTagEdit).toHaveBeenCalledTimes(1)
   })
 
@@ -277,20 +277,20 @@ describe('⌘V on a field', () => {
     await toggleTrack(root, '/b/01.mp3')
     await toggleTrack(root, '/b/03.mp3')
     await key('Delete')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'title', values: [] },
     ])
     await fromMenu('cut')
     expect(ipc.copyToClipboard).toHaveBeenLastCalledWith('Prvni')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'title', values: [] },
     ])
     // The cursor off the selection: that row alone.
     await key('ArrowDown')
     await key('Delete')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/02.mp3', field: 'title', values: [] },
     ])
   })
@@ -305,18 +305,18 @@ describe('⌘V on a field', () => {
     await fromMenu('cut')
     expect(ipc.readClipboardText).not.toHaveBeenCalled()
     expect(ipc.copyToClipboard).not.toHaveBeenCalled()
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('sets the Album row on every file with no track selected, and on the selected tracks alone otherwise', async () => {
     const root = await mountWindow()
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Pasted'] }])
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Pasted'] }])
     await toggleTrack(root, '/b/01.mp3')
     await toggleTrack(root, '/b/03.mp3')
     paneList(root, 'Album tags').focus()
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'album', values: ['Pasted'] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'album', values: ['Pasted'] },
     ])
@@ -326,20 +326,20 @@ describe('⌘V on a field', () => {
     const root = await mountWindow()
     await key('Tab')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['Pasted'] },
     ])
     // Selected rows without the cursor: only the cursor row.
     await toggleTrack(root, '/b/02.mp3')
     await toggleTrack(root, '/b/03.mp3')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['Pasted'] },
     ])
     // The cursor on one of the selected rows: all of them, as a spreadsheet fills a selection.
     await key('ArrowDown')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/02.mp3', field: 'title', values: ['Pasted'] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'title', values: ['Pasted'] },
     ])
@@ -351,7 +351,7 @@ describe('⌘V on a field', () => {
     await fromMenu('paste')
     await key('ArrowDown')
     await fromMenu('paste')
-    expect(ipc.editTags.mock.calls).toEqual([
+    expect(ipc.editAudioTags.mock.calls).toEqual([
       ['S', [{ kind: 'setAll', field: 'album', values: ['Jan Novák'] }]],
       ['S', [{ kind: 'setAll', field: 'artist', values: ['Jan Novák', 'Eva Malá'] }]],
     ])
@@ -363,7 +363,7 @@ describe('⌘V on a field', () => {
     await key('Tab')
     await key('ArrowLeft')
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'track', values: ['7'] },
     ])
   })
@@ -377,7 +377,7 @@ describe('⌘V on a field', () => {
     await fromMenu('copy')
     expect(ipc.copyToClipboard.mock.calls).toEqual([['']])
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'disc', values: ['2'] },
     ])
   })
@@ -390,7 +390,7 @@ describe('⌘V on a field', () => {
     ipc.readClipboardText.mockResolvedValueOnce(null)
     await fromMenu('paste')
     expect(root.textContent).toContain('The clipboard holds no text to paste.')
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('a paste over the field’s limit says so and changes nothing', async () => {
@@ -398,7 +398,7 @@ describe('⌘V on a field', () => {
     ipc.readClipboardText.mockResolvedValueOnce('x'.repeat(5000))
     await fromMenu('paste')
     expect(root.textContent).toContain('The clipboard holds too much text for this field, so nothing was pasted.')
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('a blank clipboard says it holds no text, and changes nothing', async () => {
@@ -406,7 +406,7 @@ describe('⌘V on a field', () => {
     ipc.readClipboardText.mockResolvedValueOnce(' \n\t')
     await fromMenu('paste')
     expect(root.textContent).toContain('The clipboard holds no text to paste.')
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('never sets an unreadable track', async () => {
@@ -417,13 +417,13 @@ describe('⌘V on a field', () => {
     await mountWindow()
     await key('Tab')
     await fromMenu('paste')
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('is a pending edit: ⌘Z takes the paste back', async () => {
     await mountWindow()
     await fromMenu('paste')
-    expect(ipc.editTags).toHaveBeenCalledTimes(1)
+    expect(ipc.editAudioTags).toHaveBeenCalledTimes(1)
     await key('z', { metaKey: true, code: 'KeyZ' })
     expect(ipc.undoTagEdit).toHaveBeenCalledWith('S')
   })
@@ -435,14 +435,16 @@ describe('⌘X on a field', () => {
     await key('Tab')
     await fromMenu('cut')
     expect(ipc.copyToClipboard).toHaveBeenCalledWith('Prvni')
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
+      { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
+    ])
   })
 
   it('leaves the field alone when the copy didn’t go through, and says so', async () => {
     ipc.copyToClipboard.mockRejectedValueOnce(new Error('pasteboard'))
     const root = await mountWindow()
     await fromMenu('cut')
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
     expect(root.textContent).toContain('Couldn’t copy to the clipboard.')
   })
 })
@@ -471,7 +473,7 @@ describe('where ⌘X / ⌘C / ⌘V stay native', () => {
     await fromMenu('paste')
     expect(ipc.tagsNativeEdit).toHaveBeenCalledWith('paste')
     expect(ipc.readClipboardText).not.toHaveBeenCalled()
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
   })
 
   it('a dialog open takes none of it from the fields', async () => {

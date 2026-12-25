@@ -24,6 +24,9 @@ pub(super) struct SummaryBatch {
     /// Something the summary needed couldn't be had (a read, a DIR row's own folder),
     /// so the op's summary can't stay exact: mark it unbuilt.
     broken: bool,
+    /// The folders rows were taken back from (a retraction): any left empty gets its summary
+    /// row deleted with the rows, since a from-scratch aggregate has none for it.
+    emptied: Vec<i64>,
 }
 
 impl SummaryBatch {
@@ -40,6 +43,7 @@ impl SummaryBatch {
             context,
             delta: TreeDelta::default(),
             broken,
+            emptied: Vec::new(),
         }
     }
 
@@ -55,9 +59,10 @@ impl SummaryBatch {
         self.context.is_some_and(|c| c.built) && !self.broken
     }
 
-    /// Count a row that just inserted.
+    /// Count a row that just inserted, or that a pending one just became. A pending row itself
+    /// counts for nothing.
     pub(super) fn add_inserted(&mut self, facts: &RowFacts) {
-        if !self.maintains() {
+        if !self.maintains() || !facts.outcome.is_history() {
             return;
         }
         if facts.entry_type == EntryType::Dir && facts.self_dir_id.is_none() {
@@ -70,8 +75,27 @@ impl SummaryBatch {
         }
     }
 
+    /// Take a row that was just deleted away. A DIR row can't be: its folder's `self_seq` may
+    /// name it, and a delta can't unset that, so the op's summary is marked unbuilt (the next
+    /// open rebuilds it exactly) rather than left to disagree with its rows.
+    pub(super) fn add_removed(&mut self, facts: &RowFacts) {
+        if !self.maintains() {
+            return;
+        }
+        let Some(context) = self.context else { return };
+        if facts.entry_type == EntryType::Dir {
+            self.broken = true;
+            return;
+        }
+        self.delta.add_row(context.kind, context.axis, facts, -1);
+        self.emptied.push(facts.placement(context.axis));
+    }
+
     /// Move a row from its old outcome to its new one.
     pub(super) fn add_change(&mut self, before: &RowFacts, after: &RowFacts) {
+        if !before.outcome.is_history() {
+            return self.add_inserted(after);
+        }
         if let (true, Some(context)) = (self.maintains(), self.context) {
             self.delta.add_row(context.kind, context.axis, before, -1);
             self.delta.add_row(context.kind, context.axis, after, 1);
@@ -97,7 +121,7 @@ impl SummaryBatch {
         if !self.maintains() || self.delta.is_empty() {
             return;
         }
-        if let Err(e) = apply_in_savepoint(conn, op_id, self.delta) {
+        if let Err(e) = apply_in_savepoint(conn, op_id, self.delta, &self.emptied) {
             log::warn!(target: "operation_log", "tree summary({op_id}): writing the summary failed, marking it unbuilt: {e}");
             give_up(conn, op_id);
         }
@@ -120,9 +144,14 @@ pub(super) fn read_row_facts(
     Ok(out)
 }
 
-fn apply_in_savepoint(conn: &Connection, op_id: &str, delta: TreeDelta) -> Result<(), OperationLogStoreError> {
+fn apply_in_savepoint(
+    conn: &Connection,
+    op_id: &str,
+    delta: TreeDelta,
+    emptied: &[i64],
+) -> Result<(), OperationLogStoreError> {
     conn.execute_batch("SAVEPOINT tree_summary")?;
-    match apply_delta(conn, op_id, delta) {
+    match apply_delta(conn, op_id, delta).and_then(|()| super::retract::prune_emptied_folders(conn, op_id, emptied)) {
         Ok(()) => {
             conn.execute_batch("RELEASE tree_summary")?;
             Ok(())

@@ -489,6 +489,59 @@ async fn smoke_anthropic_cache_reads() {
     assert_cache_reads("claude cache", anthropic_backend(model), ProviderTag::Anthropic, model).await;
 }
 
+/// What a paused turn does (`chat/runtime/keep_warm.rs`): a call writes its prompt to the cache, a
+/// refresh reads all of it back for no output, and the call after it still reads it.
+/// `RUST_LOG=info` and `--no-capture` print the splits.
+async fn assert_refresh_reads_the_cache(label: &str, backend: AiBackend, effort: ReasoningEffort) {
+    let _ = env_logger::builder().is_test(true).try_init();
+    let llm = GenaiAgentLlm::new(backend);
+    let refresh = llm.cache_refresh().await.expect("a documented cache refresh");
+    // Unique per run, so the first call can't read what an earlier run left behind.
+    let system = format!("Run {}. {}", uuid::Uuid::new_v4(), cache_padded_system());
+    let messages = user_turn("Say OK.");
+    let call = crate::agent::llm::CallSettings {
+        effort,
+        ..crate::agent::llm::CallSettings::default()
+    };
+    let respond = async || -> AgentUsage {
+        let stream = llm
+            .respond(&system, &[], &messages, call, CancellationToken::new())
+            .await
+            .expect("opens");
+        let deltas: Vec<_> = stream.map(|item| item.expect("no stream error")).collect().await;
+        match deltas.last() {
+            Some(AgentDelta::End { usage, .. }) => *usage,
+            _ => panic!("no End"),
+        }
+    };
+    let wrote = respond().await;
+    let refreshed = llm
+        .refresh_cache(&system, &[], &messages, call, refresh.ask)
+        .await
+        .expect("refreshes");
+    let read = respond().await;
+    log::info!(target: "agent::llm", "{label}: call {wrote:?}, refresh {refreshed:?}, call {read:?}");
+    assert!(wrote.cache_write_tokens > 0);
+    assert_eq!(refreshed.cache_read_tokens, wrote.cache_write_tokens);
+    assert_eq!((refreshed.cache_write_tokens, refreshed.completion_tokens), (0, 0));
+    assert_eq!(read.cache_read_tokens, wrote.cache_write_tokens);
+}
+
+#[tokio::test]
+#[ignore = "real API call: set ANTHROPIC_API_KEY to run"]
+async fn smoke_anthropic_cache_refresh() {
+    // With an effort, so the refresh proves it goes through beside adaptive thinking.
+    let backend = anthropic_backend("claude-haiku-5-5");
+    assert_refresh_reads_the_cache("claude refresh", backend, ReasoningEffort::Low).await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set OPENAI_API_KEY to run"]
+async fn smoke_openai_cache_refresh() {
+    let backend = remote("OPENAI_API_KEY", "https://api.openai.com/v1/", "gpt-6-luna");
+    assert_refresh_reads_the_cache("gpt refresh", backend, ReasoningEffort::Low).await;
+}
+
 #[tokio::test]
 #[ignore = "real API call: set OPENAI_API_KEY to run"]
 async fn smoke_openai_explicit_cache_reads() {
@@ -528,6 +581,58 @@ async fn smoke_gemini() {
     );
     let answer = run_one(backend, "Say hello.").await;
     assert!(!answer.trim().is_empty(), "expected a visible answer, got {answer:?}");
+}
+
+/// A tool whose input schema is derived from its request type (`cmdr-agent-tools`'s `json::schema_of`), so each
+/// provider is proven to accept it and the model to call it with arguments it takes: `operations_list` has
+/// enums, integers with `minimum`, and optional fields.
+async fn assert_reaches_a_derived_schema_tool(label: &str, backend: AiBackend) {
+    assert_reaches(
+        label,
+        backend,
+        "Show me the last five copy operations from the operation log. I've given you everything you need.",
+        ToolId::OperationsList,
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set ANTHROPIC_API_KEY to run"]
+async fn smoke_anthropic_derived_schema_tool() {
+    assert_reaches_a_derived_schema_tool("haiku", anthropic_backend("claude-haiku-5-5")).await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set OPENAI_API_KEY to run"]
+async fn smoke_openai_derived_schema_tool() {
+    let backend = remote("OPENAI_API_KEY", "https://api.openai.com/v1/", "gpt-4.1-mini");
+    assert_reaches_a_derived_schema_tool("gpt-4.1-mini", backend).await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set GEMINI_API_KEY to run"]
+async fn smoke_gemini_derived_schema_tool() {
+    let backend = remote(
+        "GEMINI_API_KEY",
+        "https://generativelanguage.googleapis.com/v1/",
+        "gemini-3.8-flash",
+    );
+    assert_reaches_a_derived_schema_tool("gemini-3.8-flash", backend).await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set GROQ_API_KEY to run"]
+async fn smoke_groq_derived_schema_tool() {
+    let backend = remote("GROQ_API_KEY", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b");
+    assert_reaches_a_derived_schema_tool("groq gpt-oss-120b", backend).await;
+}
+
+#[tokio::test]
+#[ignore = "real API call: set MISTRAL_API_KEY to run"]
+async fn smoke_mistral_derived_schema_tool() {
+    let model = std::env::var("MISTRAL_MODEL").unwrap_or_else(|_| "ministral-14b-latest".to_string());
+    let backend = remote("MISTRAL_API_KEY", "https://api.mistral.ai/v1", &model);
+    assert_reaches_a_derived_schema_tool(&model, backend).await;
 }
 
 #[tokio::test]
@@ -609,14 +714,12 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
         // The real lookup over a scratch folder: it reads only what it's pointed at.
         ToolId::AboutItem => {
             let app = tauri::test::mock_app();
-            let ctx = crate::tools::ToolCtx {
-                caller: crate::tools::Caller::Agent {
+            let ctx = crate::tools::ToolCtx::for_test(
+                crate::tools::Caller::Agent {
                     origin: crate::agent::types::TurnOrigin::Text,
                 },
-                cancel: CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-            };
+                CancellationToken::new(),
+            );
             crate::tools::execute_tool(app.handle(), &ctx, name, &effective.arguments)
                 .await
                 .unwrap_or_else(refused)

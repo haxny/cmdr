@@ -64,14 +64,22 @@ export const silentCommands = [
   'recordSettingsDefaults',
   'updateFileWatcherDebounce',
   'trackEvent',
+  'recordCommandUse',
   'updateServiceResolveTimeout',
   'setErrorReportsEnabled',
   'setSecurityLogEnabled',
   'setShowVirtualGitPortal',
+  // The archive extension lists' push: the demo keeps the built-in lists.
+  'setArchiveExtensions',
   'setDiskSpaceSizeFormat',
   'updateFocusedPane',
   'unwatchVolumeSpace',
   'drainPendingReveals',
+  'drainPendingSettingsLink',
+  // Background mode: a page is never sent away, so there's no window to rebuild or close.
+  'backgroundMainReady',
+  'backgroundCloseSheetShown',
+  'backgroundCloseSheetAnswered',
   'updateServicesSelection',
   'updatePaneTabs',
   'updateLeftPaneState',
@@ -164,6 +172,7 @@ export const appAnswers = {
     reportsDisabled: false,
     securityLogRequired: false,
     smbEncryptionRequired: false,
+    agentAccessDisabled: false,
     // No updater in a browser: nothing to check for.
     updates: { kind: 'disabled' },
     ai: { mode: 'allowed', allowedCloudHosts: null },
@@ -187,17 +196,24 @@ export const appAnswers = {
   }),
   // The demo paints the house font only (`system`), and its engine keeps widths in memory: nothing to prune.
   pruneFontMetrics: () => 0,
+  // The demo's ledger lives as long as the page, so no crash leaves it an item to bring back.
+  takeRenamedItemsBack: empty,
   takeStateRecoveries: empty,
+  // The browser connects by its own proxy settings.
+  takeRefusedProxy: none,
+  takeLaunchSecurityNotices: empty,
   // Nothing in the demo writes a list to disk, so nothing is ever left unsaved.
-  takeUnsavedLists: empty,
+  getUnsavedLists: empty,
   retryUnsavedList: () => ({ kind: 'nothing_pending' }),
   checkPendingCrashReport: none,
   getRestrictedPaths: empty,
 
   // Nudges and integrations with the rest of macOS: none apply in a browser
   getLaunchDayCount: () => 1,
-  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null }),
+  getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null, installedByHomebrew: false }),
   getDockPinState: () => ({ kind: 'alreadyPinned' }),
+  // A page can't be a login item, so "Open Cmdr at login" shows greyed with its reason.
+  getOpenAtLogin: () => 'unavailable',
   // A page can't switch the visitor's keyboard; `unknown` keeps the F-keys offer quiet.
   getFunctionKeyMode: () => 'unknown',
   getFinderExtensionStatus: none,
@@ -235,12 +251,16 @@ export const appAnswers = {
   // No Finder tags, packages, or custom folder icons on the demo volume. Folder stats
   // (`get_dir_stats*`) come from the engine's fold over the volume.
   enrichTags: () => ({ data: null, timedOut: false }),
+  // Nothing reads tags on the demo volume, so no pane wants anything swept.
+  setListingWants: none,
   enrichPackages: () => ({ data: null, timedOut: false }),
   getCustomFolderIconIds: () => ({ data: [], timedOut: false }),
   // Only an S3 transfer has a storage bill to estimate, and the demo has no S3.
   estimateOperationCost: () => [],
   // The delete dialog asks on every volume; with no S3, no bucket keeps versions.
   getS3BucketVersioning: () => null,
+  // The in-memory volume's files hold nothing but their contents, so a copy loses none of them.
+  findStreamLeftBehind: none,
   getVolumeIndexStatusById: (p) => ({
     volumeId: p.volumeId as string,
     enabled: false,
@@ -261,10 +281,11 @@ export const appAnswers = {
   // the AI mode stays off as on a Mac with AI off.
   cloudAiConsentStatus: () => ({
     accepted: false,
-    currentVersion: 3,
+    currentVersion: 4,
     acceptedVersion: null,
     acceptedAt: null,
     managed: null,
+    changed: null,
   }),
 
   // Background subsystems the demo doesn't run
@@ -323,6 +344,7 @@ export const appAnswers = {
     waitingForImportance: false,
     coveredQualifyingCount: null,
     keptCount: null,
+    onlineOnlyCount: null,
   }),
   // The demo draws its own bar (`menu-bar.svelte.ts`), the page's one, so the app's in-page bars
   // get no rows: they draw nothing, and their windows fire no bar keys.

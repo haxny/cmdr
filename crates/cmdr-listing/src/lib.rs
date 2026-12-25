@@ -45,11 +45,14 @@ mod compare;
 mod diff;
 mod diff_emitter;
 mod engine;
+mod fact_sweep;
 mod foreign_path;
 mod fuzzy_jump;
 pub mod host;
 mod index_sizes;
 mod listing_id;
+mod look_alike;
+mod lookup_error;
 mod mutate;
 mod name_filter;
 mod operations;
@@ -62,6 +65,8 @@ mod quick_filter;
 mod read_generation;
 mod refresh;
 mod reread;
+mod route_question;
+mod row_filter;
 mod rt;
 mod search_rows;
 mod selection_remap;
@@ -71,6 +76,9 @@ mod stall;
 mod stalled_on;
 mod stats;
 mod streaming;
+mod tag_counts;
+mod tag_row_queue;
+mod tag_rows;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod visible_rows;
@@ -80,24 +88,25 @@ pub use cmdr_collation::NameCollator;
 pub use compare::{CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult};
 pub use diff::{DiffChange, DiffChangeType, DirectoryDiffBatch};
 pub use engine::{Listings, ListingsBuilder, RowFacts};
+pub use fact_sweep::ListingWants;
 pub use foreign_path::{entries_as_stored, stored_spellings};
 pub use fuzzy_jump::FuzzyJumpError;
 pub use index_sizes::IndexSizes;
 pub use listing_id::ListingId;
-pub use operations::{
-    DeleteSelection, ListingLookupError, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot,
-};
+pub use lookup_error::ListingLookupError;
+pub use operations::{DeleteSelection, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot};
 pub use pane_selection::PaneSelection;
-pub use quick_filter::{NameFilterResult, OnNoMatch};
+pub use quick_filter::{NameFilterResult, OnNoMatch, PaneFilter};
 pub use reread::{ReadTicket, RefreshOutcome};
 // The sort vocabulary is `cmdr-sort`'s; re-exported so a host names a sort and
 // the comparator that applies it from one place.
 pub use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 pub use search_rows::{SearchSortAnswer, SearchSortRow, sort_search_rows};
-pub use sorting::{EffectiveSort, SortableEntry, entry_comparator, sort_entries};
+pub use sorting::{EffectiveSort, SortableEntry, TagReads, entry_comparator, sort_entries};
 pub use stalled_on::StalledOn;
 pub use stats::ListingStats;
 pub use streaming::ListingRequest;
+pub use tag_counts::ListingTag;
 pub use visible_rows::VisibleRows;
 
 use crate::rt::Instant;
@@ -109,12 +118,13 @@ use std::sync::{Arc, RwLock, Weak};
 use crate::rt::Runtime;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use cached_listing::{CachedListing, ListingPath};
 use diff_emitter::DiffQueue;
 use host::{
     ForegroundLeases, ListingEvents, ListingIndex, ListingObserver, ListingOverlay, ListingVolumes, MountTable,
-    ReadingLocale, ScratchVisibility,
+    ReadingLocale, ScratchVisibility, TagReader,
 };
 use refresh::RefreshSlot;
 use stall::{HungReads, StallPolicy, StallWatch};
@@ -139,6 +149,8 @@ pub(crate) struct Inner {
     locale: Arc<dyn ReadingLocale>,
     /// What a filesystem path is mounted on.
     mounts: Arc<dyn MountTable>,
+    /// Whether a volume holds Finder tags, and reading them for a batch of rows.
+    tag_reader: Arc<dyn TagReader>,
     /// The runtime every spawn goes to. ❌ Never `tokio::spawn` in the engine:
     /// it INHERITS an ambient runtime, and a watcher's OS thread has none, so it
     /// panics there.
@@ -150,16 +162,16 @@ pub(crate) struct Inner {
     /// The scratch files the user asked to see.
     scratch: ScratchSettings,
     /// Every open listing, by listing id.
-    cache: RwLock<HashMap<String, CachedListing>>,
+    cache: RwLock<HashMap<ListingId, CachedListing>>,
     /// What a listing's `last_accessed_ms` counts from.
     epoch: Instant,
     /// Every streaming read still running, by listing id: its cancel token and
     /// stall watch.
-    streaming: RwLock<HashMap<String, Arc<StreamingListingState>>>,
+    streaming: RwLock<HashMap<ListingId, Arc<StreamingListingState>>>,
     /// Committed diff batches waiting for their coalesced flush.
     diffs: Arc<DiffQueue>,
     /// Per-directory refresh turnstiles (`refresh.rs`).
-    refresh_slots: RwLock<HashMap<(String, AppPathBuf), RefreshSlot>>,
+    refresh_slots: RwLock<HashMap<(VolumeId, AppPathBuf), RefreshSlot>>,
     /// The last read generation handed out (`reread.rs`).
     read_generations: AtomicU64,
     /// Every volume's listing reads, and which of them are hung (`stall.rs`).
@@ -169,7 +181,7 @@ pub(crate) struct Inner {
     /// What each open listing's volume keeps alive while it's shown
     /// (`Volume::watch_listing`), by listing id; dropped on close
     /// (`host/observers.rs`).
-    volume_watches: std::sync::Mutex<HashMap<String, cmdr_fs::volume::ListingWatch>>,
+    volume_watches: std::sync::Mutex<HashMap<ListingId, cmdr_fs::volume::ListingWatch>>,
 }
 
 impl Inner {
@@ -187,7 +199,7 @@ impl Inner {
     /// `path` in the spelling `volume_id`'s volume keys listings under.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn listing_path(&self, volume_id: &str, path: &AppPath) -> ListingPath {
+    pub(crate) fn listing_path(&self, volume_id: &VolumeId, path: &AppPath) -> ListingPath {
         ListingPath::on_volume(self.volumes.as_ref(), volume_id, path)
     }
 
@@ -305,6 +317,8 @@ mod effective_sort_test;
 #[cfg(test)]
 mod engine_test;
 #[cfg(test)]
+mod fact_sweep_test;
+#[cfg(test)]
 mod find_file_index_test;
 #[cfg(test)]
 mod fuzzy_jump_test;
@@ -316,6 +330,10 @@ mod hidden_files_test;
 mod index_sizes_test;
 #[cfg(test)]
 mod lifecycle_order_test;
+#[cfg(test)]
+mod listing_id_test;
+#[cfg(test)]
+mod look_alike_rows_test;
 #[cfg(test)]
 mod name_filter_test;
 #[cfg(test)]
@@ -335,23 +353,35 @@ mod probe_test_support;
 #[cfg(test)]
 mod read_generation_test;
 #[cfg(test)]
+mod reread_gone_test;
+#[cfg(test)]
 mod reread_patch_race_test;
 #[cfg(test)]
+mod route_question_test;
+#[cfg(test)]
 mod row_beside_test;
+#[cfg(test)]
+mod row_filter_test;
 #[cfg(test)]
 mod selection_remap_test;
 #[cfg(test)]
 mod selection_test;
 #[cfg(test)]
+mod sorting_attributes_test;
+#[cfg(test)]
 mod sorting_dir_mode_test;
 #[cfg(test)]
 mod sorting_effective_test;
+#[cfg(test)]
+mod sorting_tags_test;
 #[cfg(test)]
 mod sorting_test;
 #[cfg(test)]
 mod sorting_test_support;
 #[cfg(test)]
 mod staging_temps_test;
+#[cfg(test)]
+mod stall_archive_test;
 #[cfg(test)]
 mod stall_test;
 #[cfg(test)]
@@ -360,5 +390,11 @@ mod stats_test;
 mod streaming_events_test;
 #[cfg(test)]
 mod streaming_test;
+#[cfg(test)]
+mod tag_counts_test;
+#[cfg(test)]
+mod tag_rows_test;
+#[cfg(test)]
+mod unlisted_count_test;
 #[cfg(test)]
 mod visible_rows_test;

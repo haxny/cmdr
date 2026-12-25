@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Найти в этой папке и вложенных папках…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Выделить все",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"
@@ -283,9 +287,37 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.columns": "Колонки",
+  "@menu.view.columns": {
+    "sourceHash": "53aade7"
+  },
+  "menu.view.column.tags": "Показать колонку «Теги»",
+  "@menu.view.column.tags": {
+    "sourceHash": "3fc162b"
+  },
+  "menu.view.column.size": "Показать колонку «Размер»",
+  "@menu.view.column.size": {
+    "sourceHash": "af591cc"
+  },
+  "menu.view.column.date": "Показать колонку «Дата»",
+  "@menu.view.column.date": {
+    "sourceHash": "a648f10"
+  },
+  "menu.view.column.attributes": "Показать колонку «Атрибуты»",
+  "@menu.view.column.attributes": {
+    "sourceHash": "ccf9788"
+  },
+  "menu.view.autoColumnWidths": "Автоматическая ширина колонок",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "7529b8e"
+  },
   "menu.view.sortBy": "Сортировать",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
+  },
+  "menu.view.filterByTag": "Фильтровать по тегам…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
   },
   "menu.view.zoom": "Масштаб",
   "@menu.view.zoom": {
@@ -331,6 +363,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "Действия ИИ",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -359,6 +395,14 @@
   "menu.sort.dateAdded": "Дата добавления",
   "@menu.sort.dateAdded": {
     "sourceHash": "3321b9f"
+  },
+  "menu.sort.tags": "Теги",
+  "@menu.sort.tags": {
+    "sourceHash": "1331275"
+  },
+  "menu.sort.attributes": "Атрибуты",
+  "@menu.sort.attributes": {
+    "sourceHash": "4b0ed88"
   },
   "menu.sort.ascending": "По возрастанию",
   "@menu.sort.ascending": {
@@ -825,6 +869,10 @@
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
   },
+  "menu.file.tags": "Теги…",
+  "@menu.file.tags": {
+    "sourceHash": "449cf54"
+  },
   "menu.file.changeAttributes": "Изменить атрибуты…",
   "@menu.file.changeAttributes": {
     "sourceHash": "c7bcb70"
@@ -868,5 +916,77 @@
   "menu.queue.rollback": "Откатить…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "Нет активных передач",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "Копирование в папку {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "Копирование",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "Перемещение в папку {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "Перемещение",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "Сжатие в папку {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "Сжатие",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "Удаление",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Перемещение в Корзину} other {Перемещение в Корзину}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "Изменение архива",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "Назначение тегов",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "Синхронизация папок",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "Изменение атрибутов",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent} %",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0"
+  },
+  "menu.tray.transferPaused": "{label} · Приостановлено",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · Ожидание",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "Еще {count}…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {Выйти из Cmdr} other {Завершить Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

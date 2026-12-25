@@ -76,7 +76,7 @@
   },
   "ai-agent": {
     "chosen": "agente",
-    "forms": "masculine: o agente",
+    "forms": "masculine: o agente; the built-in agent (Cmdr's own, vs an AI client) → o agente integrado (built-in → integrado, as the catalog's tema integrado)",
     "confidence": "high",
     "sources": "Microsoft terminology (agent → agente); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
   },
@@ -231,8 +231,8 @@
   },
   "ask": {
     "chosen": "Perguntar",
-    "accept": ["pergunt", "Ask Cmdr", "pedi", "pede"],
-    "forms": "segmented cell Perguntar; ask each time → perguntar a cada vez",
+    "accept": ["pergunt", "Ask Cmdr", "pedi", "pede", "peç"],
+    "forms": "segmented cell Perguntar; ask each time → perguntar a cada vez; ask someone to do something / for something → pedir (Peça ao agente para…, Peça ao agente um nome…)",
     "confidence": "high",
     "sources": "macOS (Perguntar); shipped pt catalog (allowFileExtensionChanges.opt.ask Sempre perguntar)"
   },
@@ -590,7 +590,8 @@
     "confidence": "high",
     "sources": "MS terminology pt-BR; shipped pt catalog",
     "exceptions": {
-      "settings.mediaIndex.reclaim.alreadyCleared": "The reclaim family deletes these entries, so apagadas matches its Apagar buttons."
+      "settings.mediaIndex.reclaim.alreadyCleared": "The reclaim family deletes these entries, so apagadas matches its Apagar buttons.",
+      "fileExplorer.tagFilter.clear": "Unchecks the picked tags in the filter; Limpar etiquetas could read as removing tags from files, so Desmarcar, the catalog's verb for deselecting. Tentative: the pile was absent."
     }
   },
   "click": {
@@ -1053,7 +1054,10 @@
     "accept": ["conclu", "pronto", "termin"],
     "forms": "operation log status Concluído, matched to queue.row.status",
     "confidence": "confirmed",
-    "sources": "macOS Finder pt-BR; queue.row.status"
+    "sources": "macOS Finder pt-BR; queue.row.status",
+    "exceptions": {
+      "errors.write.directConnectionOff.message": "Prose, not a status: “What was already done stays done” → “O que já tinha sido feito continua feito”."
+    }
   },
   "double-click": {
     "chosen": "clique duplo",
@@ -1094,7 +1098,11 @@
     "sources": "macOS Finder pt-BR (Discos rígidos, Discos externos, ~40 disco values)",
     "exceptions": {
       "settings.indexing.overriddenBadge": "Badge brevity: it renders only under the Indexação de disco toggle, so the short a indexação carries the drive.",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed.",
+      "errors.mutation.trashBinRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.message.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form."
     },
     "decision": "`drive` is always `disco`",
     "windows": {
@@ -2054,7 +2062,9 @@
     "exceptions": {
       "errors.listing.noPermissionErrno.suggestion": "A shared folder here is pasta compartilhada, as the macOS branch already says; compartilhamento would name the SMB share itself.",
       "errors.listing.permissionDenied.suggestion": "A shared folder here is pasta compartilhada, as the macOS branch already says; compartilhamento would name the SMB share itself.",
-      "settings.sync.maxRemovalPercent.description": "English “this share of the items” is a proportion (parcela), not a network share."
+      "settings.sync.maxRemovalPercent.description": "English “this share of the items” is a proportion (parcela), not a network share.",
+      "ui.toolAsk.pathWrite.undoYesButSent": "\"a synced or shared folder\" covers Dropbox and iCloud too, so pasta sincronizada ou compartilhada keeps one noun for both; compartilhamento would name only an SMB share.",
+      "ui.toolAsk.pathWrite.undoYesButSentOrRan": "Same frame as undoYesButSent: pasta sincronizada ou compartilhada, a folder that syncs or is shared, not only an SMB share."
     }
   },
   "new-file": {
@@ -2608,7 +2618,7 @@
   },
   "remove": {
     "chosen": "Remover",
-    "accept": ["remov", "apag"],
+    "accept": ["remov", "apag", "remoç"],
     "confidence": "confirmed",
     "sources": "macOS Finder pt-BR",
     "note": "Remover takes an entry out of a list; files are apagados (a rollback's removed items → Apagado; removing a locked file → apagá-lo)."
@@ -2979,7 +2989,8 @@
     "confidence": "confirmed",
     "sources": "macOS Finder pt-BR (NE104 Iniciar Sessão…)",
     "exceptions": {
-      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão."
+      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão.",
+      "errors.eject.needsAdministrator": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "decision": "Server pane, sign in, and forget",
     "windows": {
@@ -3136,7 +3147,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "shipped pt catalog (queryUi Parar a busca)"
+    "sources": "shipped pt catalog (queryUi Parar a busca)",
+    "exceptions": {
+      "main.backgroundClose.body": "“To stop it” means quitting the app, so the verb is the quit item's own (Encerrar on macOS and Linux, Sair on Windows), matching the quoted label “Encerrar Cmdr” / “Sair do Cmdr”.",
+      "settings.behavior.keepRunningInBackground.description": "“To stop it” means quitting the app, so the verb is the quit item's own (Encerrar on macOS and Linux, Sair on Windows), matching the quoted label “Encerrar Cmdr” / “Sair do Cmdr”.",
+      "main.backgroundClose.bodyAgents": "Same frame as main.backgroundClose.body: “To stop it” means quitting the app, so the verb is the quit item's own (Encerrar on macOS and Linux, Sair on Windows), matching the quoted label “Encerrar Cmdr” / “Sair do Cmdr”."
+    }
   },
   "store": {
     "chosen": "armazenar",
@@ -3257,7 +3273,8 @@
       "aboutThis.gitSnapshot.from": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
       "aboutThis.headline.fromGitHistory": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
       "ai.cloudConsent.aboutThis.item.git": "a git tag, not a Finder color tag: pt-BR git says tag (git.po)",
-      "aboutThis.imageContents.nothing": "the image index's labels, not Finder color tags → rótulo, matching aboutThis.imageContents.tags (Rótulos: {tags})"
+      "aboutThis.imageContents.nothing": "the image index's labels, not Finder color tags → rótulo, matching aboutThis.imageContents.tags (Rótulos: {tags})",
+      "fileExplorer.tagFilter.anyOf": "The heading beside it already says Filtrar por etiqueta, and the full Qualquer uma de 3 etiquetas risks being cut off in the 320 px header. Tentative: the pile was absent."
     }
   },
   "tail": {
@@ -3540,7 +3557,8 @@
   "username": {
     "chosen": "nome de usuário",
     "confidence": "high",
-    "sources": "pt-BR standard"
+    "sources": "pt-BR standard",
+    "accept": ["nomes de usuário"]
   },
   "verbose": {
     "chosen": "detalhado",
@@ -4368,5 +4386,110 @@
     "forms": "Change attributes (command, menu row, dialog title) → Alterar atributos / Alterar atributos…; progress Alterando atributos; noun phrase a alteração de atributos; a Windows attribute's own name (Somente leitura, Oculto, Sistema, Arquivo morto) quotes Windows pt-BR",
     "confidence": "high",
     "sources": "Double Commander pt-BR (TFRMSETFILEPROPERTIES.CAPTION Alterar atributos; GBUNIXATTRIBUTES / GBWINATTRIBUTES Atributos); Microsoft pt-BR TBX (read-only attribute → atributo somente leitura; text attributes → atributos de texto)"
+  },
+  "chip": {
+    "chosen": "selo",
+    "confidence": "high",
+    "sources": "Catalog: the git repo chip is selo (settings.fileExplorer.git.showRepoChip.label Mostrar selo do repositório, settings.summary.git); style.md digest: badge and chip → selo. MS TBX chip is the hardware sense only.",
+    "exceptions": {
+      "activity.emptyFiltered.body": "The AI activity window's toggle chips are filters the person switches on and off, not status badges; Desative um filtro reads naturally where Desative um selo wouldn't."
+    }
+  },
+  "interrupted": {
+    "chosen": "Interrompido",
+    "confidence": "high",
+    "sources": "Catalog: errors.listing.interrupted.title Interrompido; askCmdr Interrompida · {summary}. Pile has no exact hit.",
+    "note": "Agrees with its noun: Interrompida for a suggestion (activity.proposal.interrupted) or a chat reply, Interrompido for a listing or operation.",
+    "accept": ["interromp", "interrupç", "Interromp"]
+  },
+  "private-key": {
+    "chosen": "chave privada",
+    "confidence": "high",
+    "sources": "MS pt-BR TBX private key → chave privada; Seahorse and GNOME Settings pt-BR Chave privada; catalog ai.cloudConsent.askCmdr.protectedContents.",
+    "accept": ["chaves privadas", "Chaves privadas", "Chave privada"]
+  },
+  "file-flag": {
+    "chosen": "sinalizador",
+    "accept": ["sinalizadores", "marcador"],
+    "confidence": "high",
+    "sources": "Catalog: fileOperations.attributes.flags already ships Sinalizadores (Change attributes dialog), reused for one control one name; git pt-BR glosses flags as sinalizadores; Double Commander's Bandeiras is a literal calque",
+    "avoid": [
+      {
+        "form": "bandeiras",
+        "why": "literal calque (Double Commander), not a pt-BR file-system term"
+      }
+    ]
+  },
+  "append-only": {
+    "chosen": "Somente acréscimo",
+    "confidence": "tentative",
+    "sources": "No pile hit (macOS, Microsoft, Linux, orthodox); built on the catalog's Somente leitura pattern; review queue",
+    "note": "The column letter is fixed (A), so this is the spelled-out name only."
+  },
+  "no-dump": {
+    "chosen": "Sem backup",
+    "confidence": "tentative",
+    "sources": "No pile hit; dump is the backup tool, so the name says what the flag does (backup tools skip the item); review queue",
+    "note": "The column letter is fixed (N), so this is the spelled-out name only."
+  },
+  "spreadsheet": {
+    "chosen": "planilha",
+    "accept": ["planilhas"],
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER_24_2 (Planilha); Microsoft terminology spreadsheet → planilha; GNOME nautilus.po Spreadsheet → Planilha"
+  },
+  "spreadsheet-sheet": {
+    "chosen": "aba",
+    "accept": ["abas"],
+    "confidence": "tentative",
+    "sources": "Microsoft terminology sheet → planilha (the same word as the file); everyday pt-BR usage calls a sheet an aba da planilha",
+    "avoid": [
+      {
+        "form": "planilha",
+        "why": "Microsoft's word, but it already names the whole file here"
+      },
+      {
+        "form": "folha",
+        "why": "a sheet of paper; pt-PT for this sense"
+      }
+    ],
+    "note": "aba is also a pane tab, so write da planilha next to it where nothing else names the spreadsheet."
+  },
+  "presentation": {
+    "chosen": "apresentação",
+    "accept": ["apresentações"],
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER_11_0 (Apresentação do Keynote); Microsoft terminology; GNOME nautilus.po"
+  },
+  "cloud-ai-terms": {
+    "chosen": "o que o Cmdr envia",
+    "accept": ["do que o Cmdr envia", "no que o Cmdr envia"],
+    "confidence": "tentative",
+    "sources": "Shipped ai.cloudConsent.disclosureTitle (O que o Cmdr envia)",
+    "avoid": [
+      {
+        "form": "termos",
+        "why": "reads as the terms of service or the license"
+      }
+    ],
+    "note": "As a noun: a lista do que o Cmdr envia. The consent to it is casual: o seu ok, never consentimento."
+  },
+  "difference": {
+    "chosen": "diferença",
+    "forms": "Mostrar diferenças…; Primeira diferença",
+    "confidence": "high",
+    "sources": "DC pt-BR (Diferenças de linha), git pt-BR; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "fluxo de dados alternativo",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["fluxos de dados alternativos"]
+  },
+  "ssh-config": {
+    "chosen": "configuração SSH",
+    "confidence": "high",
+    "sources": "Microsoft terminology and GNOME pt-BR: configuration → configuração; macOS System Settings: Perfil de Configuração",
+    "forms": "na sua configuração SSH; proxy command → comando de proxy (no pile hit; proxy plus the comando ruling)"
   }
 }

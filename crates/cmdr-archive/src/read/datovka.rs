@@ -272,14 +272,14 @@ fn raw(name: &str, is_dir: bool, size: u64, modified: Option<i64>) -> RawEntry {
     RawEntry {
         name: name.to_string(),
         is_dir,
-        is_symlink: false,
+        link: None,
         size: Some(size),
         compressed_size: size,
         modified,
         encrypted: false,
         mode: None,
         xattrs: Vec::new(),
-        sidecar_bytes: None,
+        sidecar_xattrs: None,
     }
 }
 

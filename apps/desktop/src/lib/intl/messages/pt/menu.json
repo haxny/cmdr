@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Buscar nesta pasta e subpastas…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Selecionar tudo",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"
@@ -283,9 +287,37 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.columns": "Colunas",
+  "@menu.view.columns": {
+    "sourceHash": "53aade7"
+  },
+  "menu.view.column.tags": "Mostrar coluna Etiquetas",
+  "@menu.view.column.tags": {
+    "sourceHash": "3fc162b"
+  },
+  "menu.view.column.size": "Mostrar coluna Tamanho",
+  "@menu.view.column.size": {
+    "sourceHash": "af591cc"
+  },
+  "menu.view.column.date": "Mostrar coluna Data",
+  "@menu.view.column.date": {
+    "sourceHash": "a648f10"
+  },
+  "menu.view.column.attributes": "Mostrar coluna Atributos",
+  "@menu.view.column.attributes": {
+    "sourceHash": "ccf9788"
+  },
+  "menu.view.autoColumnWidths": "Largura automática das colunas",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "7529b8e"
+  },
   "menu.view.sortBy": "Ordenar por",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
+  },
+  "menu.view.filterByTag": "Filtrar por etiqueta…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
   },
   "menu.view.zoom": "Zoom",
   "@menu.view.zoom": {
@@ -332,6 +364,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "Atividade da IA",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -360,6 +396,14 @@
   "menu.sort.dateAdded": "Data da adição",
   "@menu.sort.dateAdded": {
     "sourceHash": "3321b9f"
+  },
+  "menu.sort.tags": "Etiquetas",
+  "@menu.sort.tags": {
+    "sourceHash": "1331275"
+  },
+  "menu.sort.attributes": "Atributos",
+  "@menu.sort.attributes": {
+    "sourceHash": "4b0ed88"
   },
   "menu.sort.ascending": "Crescente",
   "@menu.sort.ascending": {
@@ -827,6 +871,10 @@
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
   },
+  "menu.file.tags": "Etiquetas…",
+  "@menu.file.tags": {
+    "sourceHash": "449cf54"
+  },
   "menu.file.changeAttributes": "Alterar atributos…",
   "@menu.file.changeAttributes": {
     "sourceHash": "c7bcb70"
@@ -870,5 +918,78 @@
   "menu.queue.rollback": "Reverter…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "Nenhuma transferência em andamento",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "Copiando para {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "Copiando",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "Movendo para {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "Movendo",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "Comprimindo para {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "Comprimindo",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "Apagando",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Movendo para a Lixeira} other {Movendo para o Lixo}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "Atualizando um arquivo compactado",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "Mudando etiquetas",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "Sincronizando pastas",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "Alterando atributos",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0",
+    "sameAsSourceJustification": "Placeholder-only frame: pt-BR writes the percent sign tight to its number (mechanics.json, as macOS pt-BR does) and keeps the middle dot separator, so it matches English."
+  },
+  "menu.tray.transferPaused": "{label} · Pausado",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · Aguardando",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "Mais {count}…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {Sair do Cmdr} other {Encerrar Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

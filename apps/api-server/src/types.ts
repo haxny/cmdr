@@ -58,8 +58,12 @@ export type Bindings = {
   // Paddle API keys for validation
   PADDLE_API_KEY_LIVE?: string
   PADDLE_API_KEY_SANDBOX?: string
-  // Crypto keys
+  // License signing keys, one per key id (`licensing/signing-keys.ts`). `k1` signs everything until
+  // `LICENSE_SIGNING_KID` names another; the K2 secret exists only once the backup key is in use
+  // (`docs/guides/rotating-license-keys.md`).
   ED25519_PRIVATE_KEY: string
+  ED25519_PRIVATE_KEY_K2?: string
+  LICENSE_SIGNING_KID?: string
   // Secret pepper mixed into every stored IP hash (`/download`, `/update-check`, `/likes/:slug`).
   // The salt beside it is public by design (a date, or a post slug), so this secret is the ONLY
   // thing making those hashes one-way: without it, the IPv4 space brute-forces in seconds. Optional
@@ -166,6 +170,9 @@ export interface PaddleWebhookPayload {
     // origins for a transaction it generated from an existing subscription (`isSubscriptionFollowUp`).
     origin?: string
     customer_id?: string
+    // Paddle `biz_...` when the buyer entered business details (name, VAT id) at checkout. The
+    // business's name is fetched from the transaction (`getTransactionBusinessName`).
+    business_id?: string | null
     items?: Array<{
       price?: {
         id?: string

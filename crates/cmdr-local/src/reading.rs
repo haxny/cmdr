@@ -11,6 +11,7 @@
 
 #[cfg(target_os = "macos")]
 mod bulk;
+mod follow;
 mod platform;
 mod row;
 
@@ -23,7 +24,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::benchmark;
-use cmdr_fs::entry::{FileEntry, is_hidden_by_name};
+use cmdr_fs::entry::{FileEntry, ListedNode, is_hidden_by_name};
 use cmdr_fs::file_identity::{FileId, link_count};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::VolumeHost;
@@ -31,6 +32,7 @@ use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::listing_progress::report_while;
 use cmdr_fs::volume::{ListingProgress, SupportedDates, VolumeError};
 
+pub(crate) use follow::LinkFollow;
 pub(crate) use platform::located;
 pub(crate) use row::{ListingDir, Named, Row};
 
@@ -61,13 +63,19 @@ fn read_dot_hidden_names(root_dir: &Path) -> HashSet<String> {
 /// `path` is a native path (on Windows either spelling, `C:\x` or the app path's `C:/x`); the
 /// rows carry app paths.
 pub fn list_directory_core(path: &Path, listings: &dyn ListingHost) -> Result<Vec<FileEntry>, std::io::Error> {
-    list_directory_core_impl(&listing_dir_of(path)?, None, false, listings, Pick::ByFilesystem)
+    list_directory_core_impl(
+        &listing_dir_of(path, listings)?,
+        None,
+        false,
+        listings,
+        Pick::ByFilesystem,
+    )
 }
 
 /// The reader's folder for a native `path` a caller outside the volumes hands in.
-fn listing_dir_of(path: &Path) -> std::io::Result<ListingDir<'_>> {
+fn listing_dir_of<'a>(path: &'a Path, listings: &dyn ListingHost) -> std::io::Result<ListingDir<'a>> {
     let (os, app) = located(path)?;
-    Ok(ListingDir::new(os, app.map(Cow::Owned)))
+    Ok(ListingDir::new(os, app.map(Cow::Owned), LinkFollow::of(listings)))
 }
 
 /// Like `list_directory_core`, but publishes a running count into `tally` as it stats.
@@ -162,7 +170,7 @@ pub fn list_directory_with(
     lister: Lister,
 ) -> Result<Vec<FileEntry>, std::io::Error> {
     list_directory_core_impl(
-        &listing_dir_of(path)?,
+        &listing_dir_of(path, listings)?,
         Some(&ListingTally::default()),
         is_volume_root,
         listings,
@@ -279,6 +287,13 @@ fn list_directory_core_impl(
 ) -> Result<Vec<FileEntry>, std::io::Error> {
     benchmark::log_event("list_directory_core START");
     let path = dir.os();
+    // Only the `read_dir` lister meets a test's played share.
+    #[cfg(any(test, feature = "testing"))]
+    let pick = if cmdr_fs::testing::plays_twins_in(path) {
+        Pick::Forced(Lister::ReadDir)
+    } else {
+        pick
+    };
     let overall_start = std::time::Instant::now();
 
     // Read once per listing, never per entry: at a volume root only (see this
@@ -359,7 +374,7 @@ fn read_dir_entries(
         let Some((entry_path, row)) = dir.child(&entry.file_name()) else {
             continue;
         };
-        let file_entry = entry_from_lstat(&entry_path, row, dot_hidden, added).unwrap_or_else(|row| {
+        let file_entry = entry_from_lstat(&entry_path, row, dot_hidden, added, dir.follow()).unwrap_or_else(|row| {
             // `d_type` still says whether it's a link, which picks the row's icon.
             let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
             minimal_row(row, is_symlink, dot_hidden)
@@ -380,19 +395,36 @@ pub(crate) fn entry_from_lstat(
     row: Row,
     dot_hidden: &HashSet<String>,
     added: AddedAt,
+    follow: &LinkFollow,
 ) -> Result<FileEntry, Row> {
     let Ok(metadata) = platform::lstat(path) else {
         return Err(row);
     };
-    let entry = entry_from_metadata(path, row, &metadata, dot_hidden);
+    let entry = entry_from_metadata(path, row, &metadata, dot_hidden, follow);
     match added {
         #[cfg(target_os = "macos")]
         AddedAt::Fetch => Ok(FileEntry {
             added_at: bulk::added_at_by_path(path),
+            // APFS or HFS+, whose bulk records name no node either (`platform/macos.rs`).
+            node_id: None,
             ..entry
         }),
         AddedAt::Skip => Ok(entry),
     }
+}
+
+/// Whether the mount lists the link at `path` as what it points at. Only a test's played share
+/// says so here (`cmdr_fs::testing::hide_links_under`): on a real one the OS already did it, and
+/// `lstat` answers a folder.
+pub(crate) fn hides_its_links(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    let hides = cmdr_fs::testing::hides_link_at(path);
+    #[cfg(not(any(test, feature = "testing")))]
+    let hides = {
+        let _ = path;
+        false
+    };
+    hides
 }
 
 /// The row for an entry nothing could be read about: its name, whether it's a
@@ -427,12 +459,16 @@ pub(crate) fn minimal_row(row: Row, is_symlink: bool, dot_hidden: &HashSet<Strin
 /// still there, and the watcher, which stats every name it hears about, would keep both rows
 /// (#1330). That costs one more call on Windows (the folder's own name for the entry); none on
 /// macOS and Linux, whose stat answers for the name as given.
-pub fn get_single_entry(path: &Path) -> Result<FileEntry, std::io::Error> {
+pub fn get_single_entry(path: &Path, listings: &dyn ListingHost) -> Result<FileEntry, std::io::Error> {
     let (os, app) = located(path)?;
     if !platform::named_exactly(&os)? {
         return Err(std::io::ErrorKind::NotFound.into());
     }
-    single_entry(&os, Row::of(&os, app.as_deref()).map_err(row::refused_row)?)
+    single_entry(
+        &os,
+        Row::of(&os, app.as_deref()).map_err(row::refused_row)?,
+        &LinkFollow::of(listings),
+    )
 }
 
 /// The path an OS change watch on the folder `folder` opens: `folder` itself on macOS and
@@ -455,9 +491,9 @@ pub fn listing_spelling_of(os_path: &Path) -> PathBuf {
 }
 
 /// [`get_single_entry`] of the OS path `os`, as `row`.
-pub(crate) fn single_entry(os: &Path, row: Row) -> Result<FileEntry, std::io::Error> {
+pub(crate) fn single_entry(os: &Path, row: Row, follow: &LinkFollow) -> Result<FileEntry, std::io::Error> {
     let metadata = platform::lstat(os)?;
-    let entry = entry_from_metadata(os, row, &metadata, &HashSet::new());
+    let entry = entry_from_metadata(os, row, &metadata, &HashSet::new(), follow);
     Ok(platform::finish_single_entry(os, entry))
 }
 
@@ -478,6 +514,16 @@ pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
         modified_is_last_use: false,
     }
 }
+
+/// What two names that differ only in Unicode form are in the folder `dir`, from the filesystem it's
+/// on (`LocalVolume::unicode_forms`). Asks `dir` itself, as [`supported_dates_of`] does, and
+/// follows a link to it: `~/nas` may lead to an SMB share. Blocking (a `statfs`), so run it on
+/// `spawn_blocking`.
+pub(crate) use platform::unicode_forms_of;
+
+/// Whether the folder `dir` may list names in another spelling than the disk holds, so two files
+/// can share one listed name (`crate::twin_names`). Blocking (a `statfs`).
+pub(crate) use platform::lists_names_respelled;
 
 /// `entry` without the dates its folder's listing doesn't claim (`dates`, from
 /// `supported_dates_of`), so a listing never carries a date its claim denies.
@@ -500,7 +546,8 @@ pub(crate) fn withhold_unclaimed_dates(entry: FileEntry, dates: SupportedDates) 
 }
 
 /// Builds an entry from its `lstat`: everything from the link itself, except
-/// `is_directory`, which follows a link to its target (one extra `stat`).
+/// `is_directory`, which follows a link to its target (one extra `stat`, through `follow`:
+/// gated and bounded, `follow.rs`).
 ///
 /// `dot_hidden` is the listing's `/.hidden` set (empty outside a volume root;
 /// see `read_dot_hidden_names`), asked once per entry here rather than re-read
@@ -510,10 +557,12 @@ pub(crate) fn entry_from_metadata(
     row: Row,
     metadata: &fs::Metadata,
     dot_hidden: &HashSet<String>,
+    follow: &LinkFollow,
 ) -> FileEntry {
     let is_symlink = metadata.file_type().is_symlink();
-    let target_is_dir = is_symlink && platform::stat(path).is_ok_and(|m| m.is_dir());
+    let target_is_dir = is_symlink && follow.target_is_dir(path);
     let is_dir = metadata.is_dir() || target_is_dir;
+    let is_symlink = is_symlink && !hides_its_links(path);
 
     let modified = metadata
         .modified()
@@ -544,12 +593,14 @@ pub(crate) fn entry_from_metadata(
         size: if metadata.is_file() { Some(metadata.len()) } else { None },
         physical_size: os.physical_size,
         inode,
+        node_id: os.node.map(ListedNode::InFolder),
         modified_at: modified,
         created_at: created,
         permissions: os.permissions,
         owner: os.owner,
         group: os.group,
         is_hidden: is_hidden_by_name(&row.name.wire()) || os.flag_hidden || dot_hidden.contains(&*row.name.wire()),
+        listed_flags: os.listed_flags,
         ..FileEntry::new(row.name, row.path, is_dir, is_symlink)
     }
 }

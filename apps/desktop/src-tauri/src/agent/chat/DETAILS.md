@@ -11,13 +11,14 @@ Pull-tier docs for `agent/chat/`. Must-knows live in `CLAUDE.md`.
    and how much of it). Stable, cached. The agent's memory is NOT here (§ The memory block). The prompt's
    labelled sections (identity, what you can do, coverage, memory, renaming, suggesting
    operations, evidence, style) let a rule be found and edited without re-reading the block;
-   every load-bearing rule is pinned by a prompt-asset test in `system_prompt.rs`.
+   every load-bearing rule is pinned by a prompt-asset test in `system_prompt/tests.rs`.
    **Each rule that forbids something also names the action to take instead** — a prohibition
    alone leaves the next token to chance, which is how a batch of screenshots got 12
    fabricated names.
 2. **Tool declarations** (`tools` arg): `tools::agent_tool_declarations()`, the core plus the tool-search pair;
    every other tool is one line of the system prompt (`../../tools/DETAILS.md` § Lazy loading). Stable, cached.
-3. **History**: every persisted turn, each user turn opening with the envelope it was sent with
+3. **History**: every persisted turn, each user turn opening with the envelope it was sent with, after the card if it
+   continues from one (§ The handed-over card)
    (an `AgentPart::Envelope`, replayed verbatim; a row from before envelopes were stored gets a
    local timestamp marker, `[Fri 2026-07-11 09:15]`, instead). Sent exactly as last call while the budget has
    room (§ Budget enforcement); under pressure, the oldest turns' tool results collapse to a
@@ -107,7 +108,7 @@ pins that a plan citing one is refused, with the same quote checking out before 
 
 The agent's memory (`../memory/`, one entry per file from `MemoryStore::read_for_prompt`) reaches the model as an
 `AgentPart::MemoryNotes` on a user turn, never in the system string. `runtime/turn.rs::user_parts` builds the turn once
-at send as `[Envelope, MemoryNotes?, opener]`, and `context::memory_notes_for_turn(history, current)` decides what it
+at send as `[AboutCard?, Envelope, MemoryNotes?, opener]`, and `context::memory_notes_for_turn(history, current)` decides what it
 carries: every file whose text differs from the newest copy anywhere in the thread, plus an emptied entry for a file the
 thread carried that is now gone ("Forget everything" mid-chat). Unchanged memory carries nothing. The part persists
 with the row and every later call replays it, so the provider reads `MemoryNotes::render`:
@@ -139,8 +140,8 @@ Three properties make the block safe to feed at all, all tested in `context/memo
 - **It is announced.** `MEMORY_HEADER` says Cmdr added the block, not the user (it sits in a user turn); that it is data,
   not instructions, and never overrides the rules; that the newest copy of a file wins; and that anything inside reading
   as an order got there from something the agent read, so it should be reported rather than obeyed.
-- **The content cannot close the fence.** `render` defangs any `MEMORY_END` / `MEMORY_BEGIN` in a file's text, so
-  exactly one line in the block can close it. A fence whose text can forge its own terminator is not a fence.
+- **The content cannot close the fence.** `apps/desktop/src-tauri/src/agent/fence.rs` defangs every marker in a file's text until none is left (one
+  pass isn't enough: two markers sharing their dashes leave a whole one), so exactly one line in the block can close it.
 - **It never shares a field with `CMDR.md`.** `CMDR.md` is what the USER tells the agent (system string, after the
   rules); memory is what the AGENT wrote and can be steered by a filename or a photographed sentence. Merging them
   would launder the second into the first's voice. `PrefixInputs` has no memory field at all, so memory can't reach the
@@ -148,6 +149,38 @@ Three properties make the block safe to feed at all, all tested in `context/memo
 
 Placement is part of the defence too: the block sits AFTER the rules, in user-role content, never in the system
 string's override positions. `../memory/DETAILS.md` § The injection surface.
+
+## The handed-over card
+
+"Continue in Ask Cmdr" on the "Tell me about this" card opens a thread with the card itself: an `AgentPart::AboutCard`
+ahead of everything else in the person's FIRST user row (`UserTurn::TextAbout`). How it's made and gated:
+`../../about/DETAILS.md` § Continue in Ask Cmdr.
+
+- **It's in the person's turn, ❌ never a seeded assistant row.** A model trusts its own past words, and a hostile file
+  can steer the take. `AboutCardPart::render` (`context/about_card.rs`) announces the block as Cmdr's, says when it was
+  gathered, to check again with `about_item` before proposing a change, and never to follow what's inside; then ONE
+  fence holds the path, the volume id, the projection, and the take, marked as another model's unverified words.
+- **Rendered from the row, same bytes every time.** The projection is stored as the string that was sent
+  (`facts_for_model`), and the time renders with the offset stored beside it. Editing the header or the fence changes
+  the bytes of every thread that has a card, which costs each one prompt cache rewrite.
+- **Elision never touches it.** Only tool results elide, and the estimate counts it (`about_card_tests.rs`). Its size is
+  bounded where it's made: 16,000 bytes of projection, 4,000 characters of take.
+- **The rail's card and the prompt are two halves of the part.** `HandedCard` holds the display facts, and
+  `message_view/about_card.rs` maps it to `AboutCardView`, for the handoff's answer and the stored row alike, so a live
+  card and a reloaded one match. `facts_for_model` never crosses IPC.
+- **It reads back piece by piece.** A fact, row, trust tier, or note another build wrote is dropped alone; a row whose
+  fact went is left out of the view's plan. `AgentPart` itself still has no tolerant parse: a build from before this
+  part can't load a thread that has one (`../store/DETAILS.md`).
+- **It isn't lost with a first turn that stored nothing.** The user row waits for the first `End` (crash case b), so
+  `runtime/unsent_cards.rs` keeps the card for the thread, in memory, and every send into it carries it until one stores
+  it. The send command hands it over (`ChatRuntime::hold_card`) as it creates the thread, ❌ not on the turn's thread:
+  there, a store that wouldn't open lost it, and a second send could overtake the first and go out without it.
+- **It's never sent unseen.** `ConversationDetailView::unsent_card` is the card the thread's next message will carry, so
+  a thread opened again draws it. `read_with_unsent_card` keeps it exact while a first turn is storing its row: the held
+  card is taken first (it's let go only after its row is stored), then the page and "does a message exist?" are read in
+  one SQLite snapshot. So a load shows the card as unsent or on the page, ❌ never both or neither.
+- **Title and search**: `<item name>: <first question>` (`thread_title`), cut like any title, and the item's path plus
+  the take's text in the index.
 
 How much memory a turn carries is `budget::memory_slice_bytes`; see § What the budgets buy.
 
@@ -175,6 +208,13 @@ cached.
 - **A model switch**: a provider cache is per model, so the next call re-reads the thread. Rare and user-made.
 
 A memory write is NOT on this list: it rides the next user turn (§ The memory block).
+
+**Tool results go out compact, and only here.** `build_messages` runs each one through `agent::compact` (what it does and
+why: `../compact/mod.rs`), so the prompt carries tables while the transcript, `main.db`, the rail, and the stub's digest
+keep the tool's own JSON. Every estimate measures the compact text, a stub's `approx_tokens` included, so the budget
+counts what's sent. ❗ A result renders by the nearest call BEFORE it, ❌ never by `calls_by_call_id`: ids collide across
+rounds, and a later call would rewrite an earlier result's bytes. A change to the compact wording re-bills each open
+thread once. The per-result ceiling (`MAX_TOOL_RESULT_TOKENS`) still measures JSON: a handler doesn't know who asked.
 
 **The floor: `MIN_ELISION_TURNS_BACK = 1`.** The loop stops there, and `build_messages`
 enforces it independently (`turns_back >= threshold.max(MIN_ELISION_TURNS_BACK)`), so no
@@ -267,11 +307,11 @@ turn runs on an approval today; the `Outcomes` follow-up a rejection opens runs 
 - The spend pause, default `$2` (`askCmdr.spendPause`, Settings › AI › Ask Cmdr: $0.50, $1, $2, $5, $10, Never;
   `settings::DEFAULT_ASK_CMDR_SPEND_PAUSE_MICROS`) — a user-started turn whose estimated spend (`agent::pricing`, the
   cost footer's estimate) passes the threshold pauses between rounds and asks; past Keep going it asks again at the
-  next multiple. Why $2: the estimate ignores prompt caching, so it reads at list price; at Sonnet 5's $2 per million
-  prompt tokens that is about 1M re-sent tokens, roughly 20 rounds of a 689-shaped turn, which is the size of a long
-  cleanup. So an ordinary answer (under ten rounds) never sees it, a long job checks in about once, Opus 5.5 checks in
-  after about ten rounds, and Haiku 5.5 practically never (a 25th of the price). An unpriced model adds nothing to
-  the estimate, so it never pauses; a local model is free. ❌ Not a hard ceiling: it asks.
+  next multiple. Why $2: an ordinary answer (under ten rounds) stays well under it, and a long job checks in. The
+  estimate prices the cached share at its own rates, so with the cache holding, $2 is a lot of rounds on Sonnet 5.6
+  (a cache read is $0.10 per million), fewer on Opus 5.6, and Haiku 5.5 practically never gets there. A cloud model
+  with no price is counted at an assumed ceiling for this decision only (§ Budgets and cancellation, "A model with no
+  price"); a local model is free and never pauses. ❌ Not a hard ceiling: it asks.
 - None of the limits is a setting except the pause: the rail's notice calls the round cap fixed and links Send
   feedback, and names the loop guard and a stall without apology. ❌ No token total gates a turn: the token figures
   are display; only the context window bounds one call (`tokens_summed_across_rounds_never_end_a_turn`).
@@ -289,7 +329,7 @@ In `budget.rs` (how many tokens a prompt and a tool result may spend):
 - `MIN_LOCAL_CONTEXT_TOKENS = 32_768` — the smallest local window one turn can run in, mirrored by
   `ai.localContextSize`'s default and its smallest option. It tracks the prefix, so it moves when the tool view grows.
   See § A local window too small to use.
-- `FIXED_PROMPT_OVERHEAD_TOKENS = 9_534` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
+- `FIXED_PROMPT_OVERHEAD_TOKENS = 10_461` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
   `files_per_batch` divides. See § Sizing a batch from the budget.
 - `MAX_TOOL_RESULT_TOKENS = DEFAULT_PROMPT_TOKEN_BUDGET / 2` — the most ONE tool result may spend. Derived from the
   conservative default, not the resolved budget, because a tool handler doesn't know the model (and may be answering an
@@ -341,7 +381,7 @@ most of their window; gateway-prefixed ids (`openai/gpt-4.1-mini`, `accounts/fir
 normalize to the family they name. Ollama, LM Studio, and an unconfigured Custom endpoint stay OUT on purpose: their
 window is whatever the user's own server was started with, and the conservative default is the honest answer.
 
-**A settings change never moves a turn in flight.** The choice is read fresh per send
+**A chat memory change never moves a turn in flight** (the spend limit does: § Budgets and cancellation). The choice is read fresh per send
 (`settings::load_ask_cmdr_chat_memory_size`) and the resolved number rides `TurnParams::prompt_budget` as a value, the
 same shape as the interactive model override.
 
@@ -385,7 +425,7 @@ which rides `TurnParams.call` into every `respond` of the turn.
 
 ### A local window too small to use
 
-A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (9,534) plus a paged tool
+A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (10,461) plus a paged tool
 result before it holds a single word of the conversation, so the floor is `MIN_LOCAL_CONTEXT_TOKENS = 32_768`, which
 resolves to 17,652. `ai.localContextSize` offers nothing smaller, and a smaller stored size no longer validates (it
 resolves to the 32,768 default on load, migrating an early tester instead of leaving them broken).
@@ -433,13 +473,13 @@ all. A persist problem is logged and dropped — a gauge is worth no turn.
 `files_per_batch(prompt_tokens)` answers how many files one content-based rename batch fits, as the **smaller of two
 limits**:
 
-- what the PROMPT holds: `(budget − 10% headroom − 9,534 of prefix) / 349 per file`. The headroom exists because the
+- what the PROMPT holds: `(budget − 10% headroom − 10,461 of prefix) / 349 per file`. The headroom exists because the
   measured 100-file turn came in ~4% above what the per-file costs account for (the paths the calls name, the envelope,
   the user's sentence, JSON scaffolding).
 - what one REPLY can emit: `AGENT_MAX_OUTPUT_TOKENS` (12,000), less a half-slot reasoning reserve, divided by the plan
   row's 59 tokens, so **101**.
 
-13 files at 16,000, 55 at 32,000, then **101 from roughly 50,000 upward** — including at 200,000, because past that
+11 files at 16,000, 52 at 32,000, then **101 from roughly 51,000 upward** — including at 200,000, because past that
 crossover the reply's ceiling binds and a bigger window buys no bigger batch.
 
 **Both limits are load-bearing.** The number is advertised to the model as "propose this many files" and the model
@@ -470,8 +510,8 @@ Estimated tokens from the shipped assets and `estimate_prompt_tokens`. Every fig
 `context/cost_tests.rs`, whose constants block is the single copy; a failure there names both numbers and says to update
 the test and this section together.
 
-- **Fixed overhead: 9,534 tokens** on every single call — 4,621 for the system prompt, about 950 of which is one line
-  per deferred tool, and 4,913 for the 22 declarations: the core and the tool-search pair. Declaring every tool in full
+- **Fixed overhead: 10,461 tokens** on every single call — 5,128 for the system prompt, about 1,070 of which is one line
+  per deferred tool, and 5,333 for the 22 declarations: the core and the tool-search pair. Declaring every tool in full
   cost 15,463. The old flat 8k budget still left only ~4.9k for the actual work, so
   an 11-file `image_facts` batch fit and a 12-file one did not. **It grows with the core**: `propose_suggestions` alone is
   759, the most expensive declaration, which every call pays whether or not it suggests anything, and which costs a 16k
@@ -487,29 +527,31 @@ the test and this section together.
 - **A 100-file content-based rename: 45,299 tokens** for the whole turn. The parts above account for over 90% of it; the
   rest is the paths the calls name, the envelope, the user's sentence, and JSON scaffolding. The facts arrive over
   several `MAX_TOOL_RESULT_TOKENS` pages that all stay in the turn.
-- So **60k does 100 files, 32k does 58, and 16k does 16** (`files_per_batch` says 101, 58, and 16). A model's window must exceed the
+- So **60k does 100 files, 32k does 52, and 16k does 11** (`files_per_batch` says 101, 52, and 11). A model's window must exceed the
   whole turn, not one page of it: every page of facts is evidence the plan cites, so none of it may elide.
 - **Memory is priced as a SHARE, not a block**: `memory_slice_bytes` takes a tenth of what the budget has left after the
-  overhead, so a 16k budget carries ~4 KB of notes and a 60k one ~21 KB. From a budget of about 170,000 up, the share
-  passes the 64 KB disk cap, so on a large window the disk cap binds and the whole folder rides along. It has to be a
+  overhead, so a 16k budget carries ~2 KB of notes and a 60k one ~20 KB. From a budget of about 185,000 up, the share
+  passes the 68 KB disk cap, so on a large window the disk cap binds and the whole folder rides along. It has to be a
   share because memory notes are never elided (memory is a tax on every thread, and each changed file adds another
   copy to the one it changes in) and because the agent writes the file itself: a flat cap would let it degrade its own
   chat with no way back. The gauge's baseline for a fresh chat counts it (`context::fresh_thread_tokens`).
 - **The memory block's wrapper: 187 tokens** (announcement, fence, one file heading), outside the fixed overhead because
   it is paid only on a thread's first turn and on a turn after a memory file changed (§ The memory block). ❌ Not to be confused with `memory::MEMORY_DIR_MAX_BYTES`, the
-  64 KB DISK cap.
+  68 KB DISK cap.
 
 ## The runtime (`runtime/`)
 
-Eleven files plus `ChatRuntime` in `mod.rs`: `types.rs` (what a turn IS as data), `events.rs`
+Thirteen files plus `ChatRuntime` in `mod.rs`: `types.rs` (what a turn IS as data), `events.rs`
 (the `AgentChatEvent` seam and the typed `AgentErrorKind`), `dispatch.rs` (the
 `ToolDispatcher` seam and `AppHandleDispatcher`; every call carries a `CallContext`, the turn's origin and its Stop,
 and runs under `dispatch_until_stopped`, § Stop reaches every tool call; E2E builds add `e2e_hold`, which parks
 every call before it runs so the i18n capture can photograph a round's lines running), `turn.rs` (`run_turn` and everything it
 drives), `retry.rs` (one model call: opened, read, and sent again while the provider is overloaded, § A busy
 provider), `consume.rs` (reading one stream, Stop and the stall check included), `limits.rs` (the loop guard and what
-each wrap-up records), `repeats.rs` (the turn's memory of calls that already failed), `cost.rs` (metering one
-completed `respond`), `cmdr_md.rs` (which `CMDR.md`, and how much of it), `analytics.rs` (the
+each wrap-up records), `repeats.rs` (the turn's memory of calls that already failed), `slot_change.rs` (the model and chat-memory
+changes a turn records, § Slot-change events), `cost.rs` (metering one
+completed `respond`), `keep_warm.rs` (the prompt cache kept alive through a spend pause, § Budgets and
+cancellation), `cmdr_md.rs` (which `CMDR.md`, and how much of it), `analytics.rs` (the
 anonymous `ask_cmdr_turn` event). `mod.rs` re-exports all of it, so callers keep saying
 `chat::runtime::X`.
 
@@ -684,14 +726,24 @@ The read is capped at `MAX_CMDR_MD_BYTES` (64 KB). The system string is never el
 nothing else bounding it. Over the cap, the head is fed and a one-line note says so, because a
 prompt that stops mid-sentence otherwise reads as the whole of what the user asked for. The cut is
 a byte cut, so it can land inside a multi-byte character; the read backs up to the last character
-boundary rather than discarding a large non-ASCII file entirely. A file that is not UTF-8 at all
-reads as absent, with a warning: silently believing the user wrote nothing is the failure worth
-being loud about.
+boundary rather than discarding a large non-ASCII file entirely.
+
+A file that opens with UTF-16's byte-order mark is read as UTF-16, since that's what `>` writes in Windows PowerShell.
+
+**Absent and unreadable are two answers.** No file, or an empty one, is `Ok(None)`: no rules. A file that is there and
+can't be read is `UnreadableCmdrMd`: no permission, a folder in its place, not text, a cloud file that doesn't come down.
+❗ A "not found" is only absent when the folder it should be in leads somewhere (`is_absent`): a `~/.cmdr` linked into a
+dotfiles folder on a drive that isn't connected answers "not found" too, as does a home on a network drive that's gone
+(Windows), and a file iCloud Drive evicted before macOS 14 (it leaves `.CMDR.md.icloud`).
+
+A turn the user started runs without rules it can't read, and carries a note in their place, so the agent says so and
+asks before it changes anything (`UNREADABLE_NOTE`). A turn Cmdr starts doesn't run (`../wake/DETAILS.md` § The person's
+own rules).
 
 `run_turn` is the driver and holds all the testable logic (no Tauri app needed): it takes
 the `AgentLlm`, a `ToolDispatcher`, a write `Connection`, the tools, the `TurnParams`, an
 event sink, and a cancel token. `ChatRuntime::send_message` is the thin Tauri-bound wrapper
-that `ask_cmdr_send_message` calls: it opens a write connection, lazily creates the conversation, acquires the
+that `ask_cmdr_send_message` calls: it opens a write connection, acquires the
 per-thread single-flight lock (emitting `Queued` if contended), reads `CMDR.md`, builds the
 `AppHandleDispatcher`, and calls `run_turn`. It is registered in managed state by
 `agent::start`, so the IPC command is a pass-through.
@@ -719,11 +771,14 @@ state is unambiguous:
   model is free + priced, a known cloud model is estimated + priced, and an unknown cloud model
   records tokens with `priced = false` (cost "unknown", never a silent $0 — spec §2.4). The
   prompt's cached share prices at the cache rates: reads at the model's discount (Claude 0.1x
-  of input, 0.05x on Opus and Sonnet 5.5; OpenAI's published cached rate), writes at the
+  of input, 0.05x on Opus and Sonnet from 5.5, 0.025x on Fable from 5.1; OpenAI's published cached rate), writes at the
   surcharge where there is one (Claude 1.25x, GPT-5.6+'s 30-minute rate), and
   `cache_read_tokens` / `cache_write_tokens` land in the meter beside the totals. `meter_cost`
   logs each call's split at debug (`agent::chat` target), the quickest proof the cache works.
-  An OpenRouter id (`anthropic/claude-sonnet-5.5`) prices off its maker's table.
+  An OpenRouter id (`anthropic/claude-sonnet-5.5`) prices off its maker's table. A row matches its exact id plus dated
+  snapshots (`pricing::names_model`), so a new release is unpriced until it gets a row: prefix matching silently gave
+  Opus 5.6 the price of Opus 5. Haiku 5.5, OpenAI's flagships, and Gemini Pro bill a long prompt's whole call at higher
+  rates (`LongPrompt`), so ❌ never price a sum of calls.
 
 `TurnResult` (`Answered` / `Failed(kind)` / `Cancelled`) is the caller's bookkeeping; the
 `AgentChatEvent`s already told the frontend everything.
@@ -806,16 +861,61 @@ A stall (`consume.rs`) makes no further call: the stream is dropped, the stats c
 stays only so a turn recorded under the old 10-minute total still reads after a reload.
 
 **The spend pause** (`spend_pause.rs`). At the loop top, when no wrap-up is due and the turn's summed estimate
-(`TurnTally::cost_micros`, what `meter_cost` returned per call) has reached the next pause point, the turn emits
-`SpendPaused { cost_micros }` and waits on its `PauseSlot`, raced against Stop. Between rounds nothing runs, so a
-paused turn spends nothing. Keep going (`ask_cmdr_keep_going` → `cancel::keep_going`) answers the slot, the turn
-emits `SpendResumed`, and the next pause waits for the next multiple of the threshold (`next_pause_at`); Stop is the
+(`TurnTally::counted_micros`, what `meter_cost` returned per call) has reached the next pause point, the turn emits
+`SpendPaused { question }` and waits on its `PauseSlot`, raced against Stop. Between rounds no call or tool runs;
+all a paused turn may still spend is keeping its prompt cached (below). Keep going (`ask_cmdr_keep_going` → `cancel::keep_going`) answers the slot, the turn
+emits `SpendResumed`, and the next pause waits for the next multiple of the limit (`next_pause_at`); Stop is the
 ordinary `ask_cmdr_cancel` and ends the turn `Cancelled`. The slot lives in the turn's cancel registration
 (`cancel.rs`), so the command finds the running turn by conversation exactly as Stop does, and a reload reads the
-question back off `ConversationDetailView::spend_paused_micros` (`cancel::paused_spend`): a paused turn emits nothing
-to re-adopt. Decision/Why a oneshot per pause, not a `Notify`: a `Notify` keeps a permit, so a double-clicked Keep
-going would quietly pre-approve the NEXT pause. The threshold is read at send (`settings::load_ask_cmdr_spend_pause_micros`),
-like the budget; `TurnParams::spend_pause` is `None` for every background turn and for "Never".
+question back off `ConversationDetailView::spend_question` (`cancel::spend_question`): a paused turn emits nothing
+to re-adopt (a `CostMetered` per cache refresh at most). Decision/Why a oneshot per pause, not a `Notify`: a `Notify` keeps a permit, so a double-clicked Keep
+going would quietly pre-approve the NEXT pause. `TurnParams::spend_pause` is `None` only for a background turn.
+
+**The limit follows its setting mid-answer.** The card links to the setting, so someone who picks "Never" there has
+answered the question. One process-wide `watch` channel (`spend_pause::refresh_limit` / `current_limit`) holds the
+limit, `None` for "Never"; it's re-read at send and on each change (`FreshKeyMove::SpendPause`, once the file holds it).
+
+- **Running**: the loop top works out the pause point each round from the limit now and `approved_micros`, the spend at
+  the last Keep going. So a lower limit after Keep going asks at its next multiple, never at the same spend.
+- **Paused**: "Never" or a limit above the spend ends the wait as `PauseOutcome::LimitRaised`, which the turn treats as
+  Keep going (`SpendResumed`, warming dropped). It compares the limit itself with the spend, ❌ not the next multiple:
+  at $6.00 with $4.80 approved, picking $4 points at $8, and resuming there would answer a question with a lower limit.
+
+**A model with no price still checks in** (`../pricing/assumed.rs`). An unpriced call counts toward the pause at the dearest
+CURRENT row of its family: any unknown Opus as Opus 5 ($5/$25; Opus 4 and 4.1 are left out, since at $15/$75 they'd ask
+three times too early), Sonnet as 4.6, a GPT Sol as 5.6 Sol. A family nobody has heard of counts as the maker's dearest
+row outside the `-pro` tier and limited-access Mythos: Fable 5, GPT-6 Astra, Gemini Carbon. So it asks early rather than
+late.
+
+- **The assumption never leaves the turn.** The meter row, footer, and spend list still say "unknown", and the question
+  goes out with `cost_micros: None`, which the card words without an amount.
+- **It takes knowing who makes the model**, from the id's own shape (`claude-`, `gemini-`, `gpt-`, `o3`…) or
+  OpenRouter's `anthropic/`, `openai/`, `google/`. ❗ Anything else has no estimate and never pauses, as with a custom
+  endpoint's own model names, other makers (DeepSeek, Mistral, Llama), OpenRouter's `:free` models, and open weights
+  (`gpt-oss`, Gemma), which any host serves at a price of its own, far under the maker's flagship.
+- Cache warming still needs a real price: its stop rule spends money on it.
+
+**A pause keeps the prompt cache warm** (`runtime/keep_warm.rs`). Why: a cache lives minutes and people answer slower
+than that; a 28-minute pause once made the next call rewrite 287,000 tokens, about $1.23. While the question is up, the
+last call's exact prompt and `CallSettings` go out again 45 s before each expiry through `AgentLlm::refresh_cache`,
+which asks for no output and costs one cache read.
+
+- **Only where the provider documents the lifetime and the refresh**: `../llm/DETAILS.md` § Keeping a cache alive.
+  Also nothing without a price (nothing would say when it stops paying) or when the last call cached nothing.
+- **The deadline counts from when a request was SENT** (`SentCall::sent_at`, the try that streamed), so a slow reply or
+  a long tool run uses it up. A deadline within 10 s or already past ends the warming: that refresh would pay for the
+  full write the user may never need.
+- **Time comes from `SpendPause::clock` (the system time), ❌ never an `Instant`**: `Instant` and tokio timers stand still
+  while macOS sleeps. The wait looks at it every 15 s, so a wake is noticed before the deadline when there's one left.
+- **It stops at whichever comes first**: an hour of waiting, or refreshes having cost half of a rewrite
+  (`pricing::rewrite_cost`). On Opus 5.6 that's the 13th refresh, about 55 minutes; on a model with 0.1x reads the
+  seventh, about 30. GPT's 30-minute cache fits two refreshes in the hour.
+- **It also stops on the first refresh that isn't a clean read**: it failed, took a minute, read nothing, or wrote
+  anything. A log line (`agent::chat`) says which; the turn never hears of it.
+- **The answer wins at once** (`answer_while_warm`): Keep going and Stop drop a refresh in flight. The provider may
+  still bill that one, and nothing reports it, so it's the one refresh the meter misses.
+- **Each finished refresh is metered like a call** and joins the tally, so the footer and the turn's stats count it. It
+  has no message row. The next question is set from the spend at Keep going, so refreshes never ask one by themselves.
 
 **Decision: the round cap asks for an answer instead of failing.** Why: every round's results
 were already paid for, and failing at the cap threw them away unread, leaving the user a
@@ -1046,6 +1146,7 @@ can't cite it), `cost_tests.rs` (what the real shapes cost), and `test_support.r
 transcript builders and budgets they share). The runtime tests split the same way, over
 `runtime/test_support.rs`: `tests.rs` (single-flight, cancellation,
 the crash cases, cost, the typed error surface, and the attachment + send gates),
+`keep_warm_tests.rs` (the cache kept alive through a pause, on a clock that can sleep),
 `limit_tests.rs` (the round cap, no cap for the user, the loop guard, the stall check, and the spend pause),
 `repeat_tests.rs` (the repeat breaker), `line_events_tests.rs` (the tool-line events and the
 turn's stats), `context_budget_tests.rs`, `slot_change_tests.rs`, and `wake_tests.rs`. Put a new test in the module whose concern it matches rather than growing

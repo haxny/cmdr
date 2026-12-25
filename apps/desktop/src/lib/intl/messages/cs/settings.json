@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Obarví velikosti souborů v seznamu souborů podle velikostní kategorie. „Duha“ používá zelenou, žlutou, oranžovou, červenou a fialovou. „Aplikace“ používá odstíny barvy aplikace.",
+  "settings.appearance.sizeColors.description": "Obarví velikosti souborů podle velikostní kategorie, všude v Cmdru. „Duha“ používá zelenou, žlutou, oranžovou, červenou a fialovou. „Aplikace“ používá odstíny barvy aplikace.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Žádné",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Obarví data změny v seznamu souborů podle stáří. „Aplikace“ starší data postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
+  "settings.appearance.dateColors.description": "Obarví časové údaje podle stáří, všude v Cmdru. „Aplikace“ starší údaje postupně tlumí k výchozí barvě textu. „Vadnutí“ barví čerstvé soubory zeleně, stárnoucí žlutě a staré hnědě.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Žádné",
   "@settings.appearance.dateColors.opt.none": {
@@ -732,6 +732,30 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "9f61258"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {Používat koš} other {Používat koš}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {Když je volba zapnutá, „Smazat“ přesouvá položky do koše, odkud je můžete získat zpět. Když je vypnutá, „Smazat“ je smaže trvale a nic je nevrátí, ani „Odvolat“. Dialogové okno mazání se vždy nejdřív zeptá.} other {Když je volba zapnutá, „Smazat“ přesouvá položky do koše, odkud je můžete získat zpět. Když je vypnutá, „Smazat“ je smaže trvale a nic je nevrátí, ani „Odvolat“. Dialogové okno mazání se vždy nejdřív zeptá.}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "50740dd"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmTitle": "{platform, select, windows {Vypnout koš?} other {Vypnout koš?}}",
+  "@settings.fileOperations.useTrash.turnOffConfirmTitle": {
+    "sourceHash": "0d1e19f"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirm": "{platform, select, windows {Když je koš vypnutý, „Smazat“ maže soubory trvale. Nezískáte je zpět: neobnoví je ani „Odvolat“, ani „Vrátit změny“. Cmdr se před každým smazáním pořád zeptá.} other {Když je koš vypnutý, „Smazat“ maže soubory trvale. Nezískáte je zpět: neobnoví je ani „Odvolat“, ani „Vrátit změny“. Cmdr se před každým smazáním pořád zeptá.}}",
+  "@settings.fileOperations.useTrash.turnOffConfirm": {
+    "sourceHash": "0ab07d1"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmButton": "Vypnout",
+  "@settings.fileOperations.useTrash.turnOffConfirmButton": {
+    "sourceHash": "06f0e21"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {odpadky, smazat, mazání, trvale, natrvalo, navždy, vrátit zpět, obnovit, vymazat} other {odpadky, smazat, mazání, trvale, natrvalo, navždy, vrátit zpět, obnovit, vymazat}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "Když soubory už existují",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"
@@ -784,6 +808,18 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
+  "settings.behavior.enterOpensSelection.label": "Otevírat všechny vybrané soubory",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "Když je vybráno víc souborů, klávesa Enter je otevře všechny a každá aplikace dostane své soubory najednou. Když je tato volba vypnutá nebo je vybraná i složka, klávesa Enter pracuje s položkou pod kurzorem.",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "více, několik, hromadně, výběr, označené, spustit, najednou, společně, seznam skladeb, playlist, return",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
   "settings.archives.zip.label": "Archivy",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
@@ -792,9 +828,9 @@
   "@settings.behavior.archiveEnter.zip.keywords": {
     "sourceHash": "493848e"
   },
-  "settings.archives.zip.enterDescription": "Co udělá klávesa Enter na archivu: {extensions}.",
+  "settings.archives.zip.enterDescription": "Co udělá klávesa Enter na archivu.",
   "@settings.archives.zip.enterDescription": {
-    "sourceHash": "1d89619"
+    "sourceHash": "e9ca85b"
   },
   "settings.archives.ooxml.label": "Dokumenty a balíčky",
   "@settings.archives.ooxml.label": {
@@ -804,9 +840,9 @@
   "@settings.behavior.archiveEnter.ooxml.keywords": {
     "sourceHash": "19e7eca"
   },
-  "settings.archives.ooxml.enterDescription": "Co udělá klávesa Enter na dokumentu nebo balíčku: {extensions}.",
+  "settings.archives.ooxml.enterDescription": "Co udělá klávesa Enter na dokumentu nebo balíčku.",
   "@settings.archives.ooxml.enterDescription": {
-    "sourceHash": "49b687f"
+    "sourceHash": "e4b3ec4"
   },
   "settings.archives.bundle.label": "Balíky aplikací",
   "@settings.archives.bundle.label": {
@@ -816,9 +852,61 @@
   "@settings.behavior.archiveEnter.bundle.keywords": {
     "sourceHash": "fa1c3b6"
   },
-  "settings.archives.bundle.enterDescription": "Co udělá klávesa Enter na balíku aplikace: {extensions}.",
+  "settings.archives.bundle.enterDescription": "Co udělá klávesa Enter na balíku aplikace.",
   "@settings.archives.bundle.enterDescription": {
-    "sourceHash": "f09889d"
+    "sourceHash": "8c5054f"
+  },
+  "settings.archiveExtensions.zip.label": "Přípony archivů",
+  "@settings.archiveExtensions.zip.label": {
+    "sourceHash": "aa65054"
+  },
+  "settings.archiveExtensions.zip.description": "Soubory s těmito příponami jsou archivy, které můžete procházet. Přípony oddělte čárkami.",
+  "@settings.archiveExtensions.zip.description": {
+    "sourceHash": "e8ae8ee"
+  },
+  "settings.behavior.archiveExtensions.zip.keywords": "koncovka, přípona souboru, typ souboru, druh souboru, formát, přidat, odebrat, upravit, seznam, komprimovaný soubor",
+  "@settings.behavior.archiveExtensions.zip.keywords": {
+    "sourceHash": "1e6144f"
+  },
+  "settings.archiveExtensions.ooxml.label": "Přípony dokumentů a balíčků",
+  "@settings.archiveExtensions.ooxml.label": {
+    "sourceHash": "ee4c9a4"
+  },
+  "settings.archiveExtensions.ooxml.description": "Soubory s těmito příponami se považují za dokumenty a balíčky. Přípony oddělte čárkami.",
+  "@settings.archiveExtensions.ooxml.description": {
+    "sourceHash": "eedbaa3"
+  },
+  "settings.behavior.archiveExtensions.ooxml.keywords": "koncovka, přípona souboru, typ souboru, druh souboru, formát, přidat, odebrat, upravit, seznam, kancelářský dokument, e-kniha, komiks",
+  "@settings.behavior.archiveExtensions.ooxml.keywords": {
+    "sourceHash": "b3524a6"
+  },
+  "settings.archiveExtensions.bundle.label": "Přípony balíků aplikací",
+  "@settings.archiveExtensions.bundle.label": {
+    "sourceHash": "9f4dc0b"
+  },
+  "settings.archiveExtensions.bundle.description": "Složky s těmito příponami se považují za balíky aplikací. Přípony oddělte čárkami.",
+  "@settings.archiveExtensions.bundle.description": {
+    "sourceHash": "eb3f972"
+  },
+  "settings.behavior.archiveExtensions.bundle.keywords": "koncovka, přidat, odebrat, upravit, seznam, balík, balíček, aplikace, program, složka aplikace",
+  "@settings.behavior.archiveExtensions.bundle.keywords": {
+    "sourceHash": "28dace7"
+  },
+  "settings.archiveExtensions.problem.duplicate": "Přípona {extension} je i v seznamu „{list}“. Ponechte ji jen v jednom seznamu.",
+  "@settings.archiveExtensions.problem.duplicate": {
+    "sourceHash": "51a3d3d"
+  },
+  "settings.archiveExtensions.problem.reserved": "Příponu {extension} sem nelze přidat. Cmdr už prochází obsah souborů .exe, ve kterých je archiv.",
+  "@settings.archiveExtensions.problem.reserved": {
+    "sourceHash": "f5c5c18"
+  },
+  "settings.archiveExtensions.problem.invalid": "„{text}“ nemůže být příponou. Odstraňte mezery, lomítka a nadbytečné tečky.",
+  "@settings.archiveExtensions.problem.invalid": {
+    "sourceHash": "0b8609a"
+  },
+  "settings.archiveExtensions.problem.onlyDots": "Samotná tečka není přípona. Přidejte za tečku zbytek přípony, nebo tečku odstraňte.",
+  "@settings.archiveExtensions.problem.onlyDots": {
+    "sourceHash": "bd325bc"
   },
   "settings.archives.hint.openInstead": "Stiskněte <openKey></openKey>, chcete-li soubor místo toho otevřít v přiřazené aplikaci.",
   "@settings.archives.hint.openInstead": {
@@ -888,9 +976,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Všechno běží přímo na tvém Macu pomocí vestavěného frameworku Vision od Applu. Tvoje obrázky nikdy neopustí tvůj počítač a není potřeba žádný poskytovatel AI ani klíč API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Všechno běží přímo na vašem Macu pomocí vestavěného frameworku Vision od Applu. Vaše obrázky nikdy neopustí váš počítač a není potřeba žádný poskytovatel AI ani klíč API.} windows {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.} other {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Sémantické hledání",
   "@settings.mediaIndex.clip.title": {
@@ -1574,13 +1662,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro Finder a další aplikace.} windows {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro Průzkumník souborů a další aplikace.} other {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro správce souborů a další aplikace.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Finderu a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.} windows {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici Průzkumníku souborů a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.} other {Když je volba zapnutá, Cmdr se ke sdíleným složkám SMB připojuje přímo, takže operace se soubory jsou rychlejší. Systémové připojení zůstává k dispozici vašemu správci souborů a dalším aplikacím. Když volbu vypnete, přímá připojení se hned ukončí, i během přenosu.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "přímé, rychlé, připojení, síť, výkon",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.smbInAppOnly.label": "Ponechat sdílené složky SMB jen v Cmdru",
+  "@settings.network.smbInAppOnly.label": {
+    "sourceHash": "919d3c8"
+  },
+  "settings.network.smbInAppOnly.description": "{platform, select, macos {Když je volba zapnutá, sdílené složky, ke kterým se Cmdr připojí, se na vašem Macu nikdy neobjeví: ve Finderu nebude žádný připojený svazek a soubory v nich se otevřou jen v Cmdru. Sdílené složky, které váš Mac sám připojil jako svazky, zůstanou beze změny.} windows {Když je volba zapnutá, sdílené složky, ke kterým se Cmdr připojí, se na vašem počítači nikdy neobjeví: v Průzkumníku souborů nebude žádné připojení a soubory v nich se otevřou jen v Cmdru. Sdílené složky, ke kterým se váš počítač připojil sám, zůstanou beze změny.} other {Když je volba zapnutá, sdílené složky, ke kterým se Cmdr připojí, se na vašem počítači nikdy neobjeví: ve vašem správci souborů nebude žádný připojený svazek a soubory v nich se otevřou jen v Cmdru. Sdílené složky, které váš počítač sám připojil jako svazky, zůstanou beze změny.}}",
+  "@settings.network.smbInAppOnly.description": {
+    "sourceHash": "584068a"
+  },
+  "settings.network.smbInAppOnly.keywords": "v aplikaci, interní, soukromé, skryté, svazek, připojení, bez připojení, systémové připojení, jen v aplikaci",
+  "@settings.network.smbInAppOnly.keywords": {
+    "sourceHash": "98691ca"
   },
   "settings.network.requireSmbEncryption.label": "Vždy vyžadovat šifrování SMB",
   "@settings.network.requireSmbEncryption.label": {
@@ -1813,6 +1913,18 @@
   "settings.viewer.searchCaseSensitive.label": "Hledání v prohlížeči: rozlišovat velká a malá písmena",
   "@settings.viewer.searchCaseSensitive.label": {
     "sourceHash": "76e3ed3"
+  },
+  "settings.agents.enabled.label": "Povolit agentům používat Cmdr",
+  "@settings.agents.enabled.label": {
+    "sourceHash": "34ccef1"
+  },
+  "settings.agents.enabled.description": "{platform, select, macos {Agenti se připojují příkazem `cmdr mcp`. Když je tato volba zapnutá, Cmdr po zavření okna dál běží v řádku nabídek, takže agenti zůstanou připojení.} windows {Agenti se připojují příkazem `cmdr mcp`. Když je tato volba zapnutá, Cmdr po zavření okna dál běží v oznamovací oblasti, takže agenti zůstanou připojení.} other {Agenti se připojují příkazem `cmdr mcp`. Když je tato volba zapnutá, Cmdr po zavření okna dál běží v systémové liště, takže agenti zůstanou připojení.}}",
+  "@settings.agents.enabled.description": {
+    "sourceHash": "8339c37"
+  },
+  "settings.agents.enabled.keywords": "AI, umělá inteligence, asistent, automatizace, propojení, připojit, přístup, povolit, ovládání, robot",
+  "@settings.agents.enabled.keywords": {
+    "sourceHash": "fdd75e5"
   },
   "settings.developer.mcpEnabled.label": "{platform, select, windows {Zapnout server MCP} other {Zapnout server MCP}}",
   "@settings.developer.mcpEnabled.label": {
@@ -2727,6 +2839,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Cmdr jste nainstalovali přes Homebrew, takže tohle vypněte, než spustíte „brew uninstall“.</lead> macOS sem bude „Zobrazit ve Finderu“ posílat dál a když tu Cmdr nebude, tato kliknutí potichu nic neudělají.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Pokud to chceš zapnout, přesuň Cmdr do složky Aplikace. Cmdr teď běží z jiného místa a jeho přesunutí nebo smazání by nechalo každé kliknutí na „Zobrazit ve Finderu“ mířit do prázdna.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2886,6 +3002,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "sdílená složka, nadřazená složka, kořen, nápověda, oznámení, upozornění, dvě tečky",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "Potlačit tip k volbě „Otevírat všechny vybrané soubory“",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "Když poprvé stisknete Enter a je vybráno víc souborů, Cmdr vás upozorní na nastavení, se kterým se otevřou všechny. Vypněte tuto volbu a tip se zobrazí ještě jednou.",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "nápověda, oznámení, upozornění, více, několik, hromadně, výběr, označené",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "servery, připnout, odepnout, síť, seznam disků, oznámení, nápověda",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3098,9 +3226,9 @@
   "@settings.askCmdr.spendPause.label": {
     "sourceHash": "0d0fa3b"
   },
-  "settings.askCmdr.spendPause.description": "Jedna odpověď může spustit mnoho vyhledávání. Když odhadované náklady překročí tuto částku, Cmdr ji pozastaví a zeptá se, než utratí víc. Odhady vycházejí z ceníku, takže ukládání do mezipaměti skutečné náklady obvykle sníží.",
+  "settings.askCmdr.spendPause.description": "Jedna odpověď může spustit mnoho vyhledávání. Když odhadované náklady překročí tuto částku, Cmdr ji pozastaví a zeptá se, než bude pokračovat. Odhady vycházejí z ceníku a tokeny z mezipaměti jsou v nich započítané za nižší cenu.",
   "@settings.askCmdr.spendPause.description": {
-    "sourceHash": "089be96"
+    "sourceHash": "b38127e"
   },
   "settings.askCmdr.spendPause.opt.never": "Nikdy",
   "@settings.askCmdr.spendPause.opt.never": {
@@ -3400,6 +3528,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "Zkopírovat odkaz na toto nastavení",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "Odkaz na toto nastavení byl zkopírován.",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "Schránka odkaz nepřijala. Zkusíte to znovu?",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "Vyžaduje restart",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3450,6 +3590,14 @@
   },
   "settings.managed.summary.usageStatsOff": "Vypnuto",
   "@settings.managed.summary.usageStatsOff": {
+    "sourceHash": "ca7981b"
+  },
+  "settings.managed.summary.agentAccess": "Přístup agentů",
+  "@settings.managed.summary.agentAccess": {
+    "sourceHash": "f504d02"
+  },
+  "settings.managed.summary.agentAccessOff": "Vypnuto",
+  "@settings.managed.summary.agentAccessOff": {
     "sourceHash": "ca7981b"
   },
   "settings.managed.summary.reports": "Zprávy o haváriích a o chybách",
@@ -3617,9 +3765,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Spouští malý jazykový model výhradně na tvém zařízení. Maximální soukromí: nic neopustí tvůj počítač. Funguje offline. Zabere ~2 GB volného místa na disku a ~400 MB paměti (podle velikosti kontextového okna). Vyžaduje Mac s čipem Apple (M1 nebo novější) a macOS 14 nebo novější.",
+  "settings.ai.tooltipLocal": "Spouští malý jazykový model výhradně na vašem zařízení. Maximální soukromí: nic neopustí váš počítač. Funguje offline. Zabere ~2 GB volného místa na disku a ~7 GB paměti (podle velikosti kontextového okna). Vyžaduje Mac s čipem Apple (M1 nebo novější) a macOS 14 nebo novější.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Místní AI vyžaduje Mac s čipem Apple (M1 nebo novější). Použij místo toho možnost „Cloudová AI“.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -3669,9 +3817,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "Barvení seznamu",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "Barvy a pruhované řádky",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "Datum a čas",
   "@settings.appearance.card.dateAndTime": {
@@ -3902,6 +4050,10 @@
   "settings.mcp.runningOnPort": "Server běží na portu {runningPort}",
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
+  },
+  "settings.mcp.listeningForAgents": "Agenti se připojují příkazem `cmdr mcp`",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
   },
   "settings.mcp.ephemeral": "(dočasný)",
   "@settings.mcp.ephemeral": {
@@ -4318,5 +4470,57 @@
   "settings.servers.smbLinkConsents.confirm": "Až příště odkaz na serveru {server} povede na server {target}, Cmdr se zeptá znovu.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "Běh na pozadí",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "Běh Cmdru se zavřeným oknem a otevírání při přihlášení.",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "Nechat Cmdr běžet i po zavření okna",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "73af373"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "pozadí, lišta, tray, ikona, zavřít okno, neukončovat, stále spuštěný, nechat zapnutý, oznamovací oblast, systémová lišta, řádek nabídek, ukončit",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "Otevírat Cmdr při přihlášení",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr se spustí v řádku nabídek, bez okna.} windows {Cmdr se spustí v oznamovací oblasti, bez okna.} other {Cmdr se spustí v systémové liště, bez okna.}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "spuštění, po startu, automaticky spustit, autostart, start systému, zapnutí počítače, přihlášení, spouštět",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {Nakonec povolte Cmdr v Nastavení systému > Obecné > Aktivace položek a rozšíření při přihlášení.} other {Nakonec povolte Cmdru spouštění při přihlášení v nastavení systému.}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "Při přihlášení se může otevírat jen nainstalovaná aplikace.",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "Skrýt poznámku o běhu na pozadí",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "Když poprvé zavřete okno, zatímco Cmdr běží na pozadí, Cmdr řekne, kam se přesunul. Vypněte tuto volbu a poznámka se zobrazí ještě jednou.",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "pozadí, zavření okna, lišta, ikona, upozornění, tip, nápověda, jednorázová zpráva",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

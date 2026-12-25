@@ -81,7 +81,7 @@ async fn copy_into_adds_a_local_directory_tree_and_skips_conflicts() {
 
 /// Runs a non-interactive copy/move INTO `archive` of local dir `src_rel` under a
 /// pre-resolved `policy`, landing at the archive root. Returns the collector.
-async fn run_policy_copy_into(
+pub(super) async fn run_policy_copy_into(
     engine: &TestOperations,
     archive: &Path,
     src_root: &Path,
@@ -389,6 +389,39 @@ async fn move_into_deletes_the_source_only_on_a_clean_transfer() {
         || !src_root.join("d").exists(),
     )
     .await;
+}
+
+/// #2224: on an OS-mounted share a link lists as the folder it points to. One that leads back
+/// up is skipped like any link, so a move keeps the source.
+#[tokio::test]
+async fn move_into_takes_a_looping_share_once_and_keeps_the_source() {
+    use crate::hidden_loop_tests::share;
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under};
+
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let engine = TestOperations::new();
+        let dir = share("hidden-loop-zip");
+        let _hidden = hide_links_under(&dir, ids);
+        let zips = TestDir::new("hidden-loop-zip-dest");
+        let archive = zips.join("a.zip");
+        write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+
+        let events = run_policy_copy_into(&engine, &archive, &dir, "album", ConflictResolution::Skip, true).await;
+        wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+            !events.complete.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        for name in ["album/a.txt", "album/sub/b.txt", "album/link/other.txt"] {
+            assert!(read_entry(&archive, name).is_some(), "{ids:?}: {name}");
+        }
+        assert_eq!(read_entry(&archive, "album/up/album/a.txt"), None, "{ids:?}");
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+        assert!(
+            dir.join("album").join("a.txt").exists(),
+            "a move with a skip keeps its source"
+        );
+    }
 }
 
 #[tokio::test]
@@ -838,6 +871,7 @@ async fn a_named_copy_into_zip_uses_the_requested_leaf_and_preserves_existing_en
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();
@@ -894,6 +928,7 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();
@@ -910,6 +945,55 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
         assert_eq!(read_entry(&archive, "original.txt"), None);
         assert_eq!(original.exists(), skipped);
     }
+}
+
+/// The history says what a zip edit is from its first moment, not only once it ends (#2263).
+#[tokio::test]
+async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
+    use cmdr_operation_log::store::{open_read_connection, read_operation};
+    use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
+
+    let log = TestOperationLog::new("a_running_copy_into_a_zip_is_journaled_as_an_edit");
+    let engine = TestOperations::journaling_into(&log);
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("target.zip");
+    write_simple_zip(&archive, "old.txt", b"old");
+    std::fs::write(tmp.path().join("new.txt"), b"new bytes").expect("write source");
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "src",
+        tmp.path().to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ));
+    let events = PhaseGateSink::new(WriteOperationPhase::Copying);
+    let start = engine
+        .route_archive_copy_into_with_provenance(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            source,
+            vec![crate::testing::app_path_of(&tmp.path().join("new.txt"))],
+            crate::testing::app_path_of(&archive),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            false,
+            None,
+            None,
+            super::super::journal::ArchiveProvenance::edit(Initiator::User),
+            crate::types::TransferLeaves::default(),
+            false,
+        )
+        .await
+        .expect("start the copy");
+    wait_until_async(Duration::from_secs(5), "the edit to be under way", || events.entered()).await;
+
+    log.writer().flush_blocking().expect("flush the journal");
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    events.release();
+
+    assert_eq!(
+        (running.execution_status, running.archive_subkind),
+        (ExecutionStatus::Running, Some(ArchiveSubkind::Edit))
+    );
 }
 
 // ---- AppleDouble sidecars (macOS) -------------------------------------------
@@ -981,4 +1065,104 @@ async fn copy_into_carries_tags_as_sidecars_and_skips_a_macosx_source() {
         "nothing lands in the sidecar folder"
     );
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1);
+}
+
+/// A copy into a DOCUMENT container (#1736: they're editable) lands like a copy into
+/// any zip, and an Overwrite of an EPUB's `mimetype` puts the new one back FIRST and
+/// stored, where every EPUB reader looks for it.
+#[tokio::test]
+async fn copy_into_an_epub_overwrites_its_mimetype_in_first_place() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("book.epub");
+    {
+        let file = std::fs::File::create(&archive).expect("create epub");
+        let mut writer = ZipWriter::new(file);
+        let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        writer.start_file("mimetype", stored).expect("start");
+        writer.write_all(b"application/epub+zip").expect("write");
+        writer
+            .start_file("OEBPS/ch1.xhtml", SimpleFileOptions::default())
+            .expect("start");
+        writer.write_all(b"<html/>").expect("write");
+        writer.finish().expect("finish");
+    }
+    let src_root = tmp.path().join("src");
+    std::fs::create_dir_all(&src_root).expect("mkdir");
+    std::fs::write(src_root.join("mimetype"), b"application/epub+zip").expect("write");
+
+    let events = run_policy_copy_into(
+        &engine,
+        &archive,
+        &src_root,
+        "mimetype",
+        ConflictResolution::Overwrite,
+        false,
+    )
+    .await;
+    wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+        !events.complete.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert!(events.errors.lock_ignore_poison().is_empty(), "the edit landed");
+
+    let mut epub = ZipArchive::new(std::fs::File::open(&archive).expect("open")).expect("parses");
+    assert_eq!(epub.len(), 2);
+    let first = epub.by_index(0).expect("entry 0");
+    assert_eq!(first.name().expect("a name"), "mimetype");
+    assert_eq!(first.compression(), zip::CompressionMethod::Stored);
+    drop(first);
+    assert_eq!(
+        read_entry(&archive, "mimetype").as_deref(),
+        Some(b"application/epub+zip".as_slice())
+    );
+    assert_eq!(
+        read_entry(&archive, "OEBPS/ch1.xhtml").as_deref(),
+        Some(b"<html/>".as_slice())
+    );
+}
+
+/// A tagged source copied into a DOCUMENT container brings no `__MACOSX` sidecar:
+/// the host marks the edit a document's (`is_document_container`), and a sidecar
+/// folder would be a stray part to Word, an EPUB reader, or the JVM.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn copy_into_a_document_carries_no_sidecars() {
+    use cmdr_fs::testing::metadata_fixture::TAGS_XATTR;
+
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("report.docx");
+    write_simple_zip(&archive, "[Content_Types].xml", b"<Types/>");
+    let src_root = tmp.path().join("src");
+    std::fs::create_dir_all(src_root.join("tagged-dir")).expect("mkdir");
+    std::fs::write(src_root.join("tagged-dir/tagged.txt"), b"t").expect("write");
+    for tagged in ["tagged-dir", "tagged-dir/tagged.txt"] {
+        xattr::set(src_root.join(tagged), TAGS_XATTR, b"bplist00 tags").expect("tag");
+    }
+
+    let events = run_policy_copy_into(
+        &engine,
+        &archive,
+        &src_root,
+        "tagged-dir",
+        ConflictResolution::Skip,
+        false,
+    )
+    .await;
+    wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+        !events.complete.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert_eq!(
+        read_entry(&archive, "tagged-dir/tagged.txt").as_deref(),
+        Some(b"t".as_slice())
+    );
+    let archive = ZipArchive::new(std::fs::File::open(&archive).expect("open")).expect("parses");
+    assert!(
+        archive
+            .file_names()
+            .all(|name| !name.expect("a name").starts_with("__MACOSX")),
+        "no sidecar in a document"
+    );
 }

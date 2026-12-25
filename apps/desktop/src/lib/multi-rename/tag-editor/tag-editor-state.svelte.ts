@@ -13,7 +13,7 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import {
   applyTags,
   closeTagEditor,
-  editTags,
+  editAudioTags,
   getCoverImage,
   getCoverThumbnail,
   getSideFileChanges,
@@ -467,7 +467,7 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     },
     repairCoverMarkers,
     open,
-    edit: (batch) => editView(() => editTags(sessionId, batch)),
+    edit: (batch) => editView(() => editAudioTags(sessionId, batch)),
     async undoEdit() {
       return await stepEdit(() => undoTagEdit(sessionId))
     },

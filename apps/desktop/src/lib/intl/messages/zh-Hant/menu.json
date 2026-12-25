@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "在此資料夾及子資料夾中搜尋⋯",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "全選",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"
@@ -283,9 +287,37 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.columns": "直欄",
+  "@menu.view.columns": {
+    "sourceHash": "53aade7"
+  },
+  "menu.view.column.tags": "顯示「標籤」直欄",
+  "@menu.view.column.tags": {
+    "sourceHash": "3fc162b"
+  },
+  "menu.view.column.size": "顯示「大小」直欄",
+  "@menu.view.column.size": {
+    "sourceHash": "af591cc"
+  },
+  "menu.view.column.date": "顯示「日期」直欄",
+  "@menu.view.column.date": {
+    "sourceHash": "a648f10"
+  },
+  "menu.view.column.attributes": "顯示「屬性」直欄",
+  "@menu.view.column.attributes": {
+    "sourceHash": "ccf9788"
+  },
+  "menu.view.autoColumnWidths": "自動欄寬",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "7529b8e"
+  },
   "menu.view.sortBy": "排序方式",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
+  },
+  "menu.view.filterByTag": "依標籤篩選⋯",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
   },
   "menu.view.zoom": "縮放",
   "@menu.view.zoom": {
@@ -331,6 +363,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "AI 活動",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -359,6 +395,14 @@
   "menu.sort.dateAdded": "加入日期",
   "@menu.sort.dateAdded": {
     "sourceHash": "3321b9f"
+  },
+  "menu.sort.tags": "標籤",
+  "@menu.sort.tags": {
+    "sourceHash": "1331275"
+  },
+  "menu.sort.attributes": "屬性",
+  "@menu.sort.attributes": {
+    "sourceHash": "4b0ed88"
   },
   "menu.sort.ascending": "遞增",
   "@menu.sort.ascending": {
@@ -824,6 +868,10 @@
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
   },
+  "menu.file.tags": "標籤⋯",
+  "@menu.file.tags": {
+    "sourceHash": "449cf54"
+  },
   "menu.file.changeAttributes": "更改屬性⋯",
   "@menu.file.changeAttributes": {
     "sourceHash": "c7bcb70"
@@ -867,5 +915,78 @@
   "menu.queue.rollback": "復原⋯",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "沒有進行中的傳輸",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "正在複製到「{destination}」",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "正在複製",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "正在移動到「{destination}」",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "正在移動",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "正在壓縮到「{destination}」",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "正在壓縮",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "正在刪除",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {正在移到資源回收筒} other {正在移到垃圾桶}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "正在更新封存檔",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "正在更改標籤",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "正在同步資料夾",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "正在更改屬性",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0",
+    "sameAsSourceJustification": "Placeholder-only frame: a middle dot and a percent sign with no words; Traditional Chinese writes 42% tight like English (Apple zh-TW and the catalog's own percentText values)."
+  },
+  "menu.tray.transferPaused": "{label} · 已暫停",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · 等待中",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "還有 {count} 項⋯",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {結束 Cmdr} other {結束 Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

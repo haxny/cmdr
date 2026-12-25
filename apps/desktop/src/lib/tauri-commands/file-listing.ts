@@ -7,6 +7,7 @@ import {
   type CompareDirectoriesResult,
   type Initiator,
   type NameFilterResult,
+  type PaneFilter,
   type PaneSelection,
   type RowBeside,
 } from '#lib/ipc/bindings.js'
@@ -29,6 +30,7 @@ import type {
   ListingProgressEvent,
   ListingReadCompleteEvent,
   ListingRespelledEvent,
+  ListingWants,
   ListingStalledEvent,
   ParentRowSwitch,
   TopFolderParent,
@@ -63,6 +65,7 @@ export type {
  * @param sortOrder - Ascending or descending.
  * @param listingId - Unique identifier for the listing (used for cancellation)
  * @param directorySortMode - Where directories go: first (like files, or always by name), or mixed with files.
+ * @param wants - What the pane wants read for the rows (tags), so a fresh listing starts its sweep at once.
  */
 export async function listDirectoryStart(
   volumeId: string,
@@ -72,6 +75,7 @@ export async function listDirectoryStart(
   sortOrder: SortOrder,
   listingId: string,
   directorySortMode?: ListingDirectorySortMode,
+  wants?: ListingWants,
 ): Promise<StreamingListingStartResult> {
   const res = await commands.listDirectoryStartStreaming(
     volumeId,
@@ -81,10 +85,26 @@ export async function listDirectoryStart(
     sortOrder,
     directorySortMode ?? null,
     listingId,
+    wants ?? null,
   )
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
+
+/**
+ * Says what the pane showing `listingId` wants read for its rows (Finder tags today). The
+ * backend sweeps a listing's tags only while a pane wants them, so push it whenever
+ * `paneWantsTags`' inputs change. A listing that isn't cached yet answers `gone`; the wants
+ * `listDirectoryStart` carried cover that window.
+ */
+export const setListingWants = unwrapIpc(() => commands.setListingWants, throwListingLookupError)
+
+/**
+ * The Finder tags on the listing's rows, each with how many rows carry it, whatever the quick
+ * filter hides. Resolves once every row's tags are read (`listing-progress` says how far that is),
+ * so push the wants first. Rejects with a typed `superseded` once no pane wants the tags.
+ */
+export const getListingTags = unwrapIpc(() => commands.getListingTags, throwListingLookupError)
 
 /**
  * Cancels an in-progress streaming directory listing.
@@ -278,6 +298,14 @@ export async function getArchiveSetFirstPart(
  */
 export const probeSfxArchive = forwardIpc(() => commands.probeSfxArchive)
 
+/**
+ * How writes into the archive at `path` on `volumeId` go, by the format the backend confirmed
+ * from its bytes: `writable` for a zip, `readOnly` for any other archive, `notAnArchive` when
+ * nothing routes there. What a pane asks for an archive whose extension the person added, which
+ * names no format (`confirmed-writable-archives.svelte.ts`).
+ */
+export const archiveWritability = forwardIpc(() => commands.archiveWritability)
+
 /** Stops the probe `probeId` names (Esc): it answers `cancelled`. A no-op once it answered. */
 export const cancelSfxProbe = forwardIpc(() => commands.cancelSfxProbe)
 
@@ -359,18 +387,18 @@ export async function getDeleteSelection(
 }
 
 /**
- * Sets the quick filter of the pane showing this listing (`null` or `''` clears
+ * Sets the quick filter of the pane showing this listing (an empty one clears
  * it), carrying the cursor's file and the selection into the filtered rows.
  * @param listingId - The listing ID from listDirectoryStart.
- * @param pattern - What the user typed; `*` and `?` are wildcards.
+ * @param filter - The name (`*` and `?` are wildcards) and the tags, as `tag-filter-grammar.ts` parsed them.
  * @param includeHidden - The pane's hidden-files setting.
  * @param cursorFilename - The file under the cursor, to find in the new rows.
  * @param selectedIndices - Backend indices of the selected files.
- * @param refuseEmpty - Refuse a pattern that matches nothing (`accepted: false`), keeping the old filter.
+ * @param refuseEmpty - Refuse a filter that matches nothing (`accepted: false`), keeping the old filter.
  */
 export async function setListingNameFilter(
   listingId: string,
-  pattern: string | null,
+  filter: PaneFilter,
   includeHidden: boolean,
   cursorFilename: string | undefined,
   selectedIndices: number[],
@@ -379,7 +407,7 @@ export async function setListingNameFilter(
 ): Promise<NameFilterResult> {
   const res = await commands.setListingNameFilter(
     listingId,
-    pattern,
+    filter,
     includeHidden,
     cursorFilename ?? null,
     selectedIndices,
@@ -468,6 +496,13 @@ export const getPathLimits = forwardIpc(() => commands.getPathLimits)
 export const getNameRules = forwardIpc(() => commands.getNameRules)
 
 /**
+ * The name of one item of a finished scan preview whose extra data (Windows' alternate data
+ * streams) the destination's drive can't store, or `null` when nothing would stay behind. Takes the
+ * scan's id, the destination's volume, and its folder.
+ */
+export const findStreamLeftBehind = forwardIpc(() => commands.findStreamLeftBehind)
+
+/**
  * Checks if a path exists.
  * @param path - Path to check.
  * @param volumeId - Optional volume ID. Defaults to "root" for local filesystem.
@@ -499,6 +534,14 @@ export async function destinationExists(path: string, volumeId?: string): Promis
 }
 
 /**
+ * The archive at `path`, or a numbered name beside it (`w (1).zip`) when that one is taken, as
+ * the Compress dialog suggests it. `null` when the volume couldn't say.
+ */
+export async function freeArchivePath(path: string, volumeId: string): Promise<string | null> {
+  return commands.freeArchivePath(volumeId, path)
+}
+
+/**
  * Batched top-level "is this a directory?" probe for a list of absolute paths.
  * Returns a per-path array index-aligned with `paths`: `true` = directory,
  * `false` = file, `null` = unknown (the path doesn't resolve to the local
@@ -512,6 +555,15 @@ export async function destinationExists(path: string, volumeId?: string): Promis
 export async function statPathsKinds(paths: string[]): Promise<(boolean | null)[]> {
   const result = await commands.statPathsKinds(paths)
   return result.data
+}
+
+/**
+ * Whether the link at `path` on `volumeId` points at a folder, FOLLOWING it (`statPathsKinds` reports a
+ * link as a link). The look Enter takes at a link its listing left unfollowed; bounded on the backend,
+ * and `false` for a volume with no local files.
+ */
+export async function linkTargetIsDir(volumeId: string, path: string): Promise<boolean> {
+  return commands.linkTargetIsDir(volumeId, path)
 }
 
 /**
@@ -663,7 +715,7 @@ export const onListingComplete = listenEvent(() => events.listingComplete)
  */
 export const onListingRespelled = listenEvent(() => events.listingRespelled)
 
-/** Emitted when the listing fails (carries an optional `FriendlyError`). */
+/** Emitted when the listing fails (carries an optional typed `ListingError`). */
 export const onListingError = listenEvent(() => events.listingError)
 
 /** Emitted when the listing is cancelled (ESC, navigation away). */

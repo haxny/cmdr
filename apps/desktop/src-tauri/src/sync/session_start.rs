@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 
-use cmdr_operation_log::types::Initiator;
 use cmdr_operations::{OperationEventSink, Operations, SyncRun};
 use cmdr_sync::guards::{GuardLimits, check};
 use cmdr_sync::plan::summarize;
@@ -30,15 +29,20 @@ impl SyncSessions {
 
     /// Hands the reviewed plan to the write engine as one Sync operation. Refuses
     /// while the guards do; copies whose source changed since the comparison are
-    /// left out (counted in the answer).
+    /// left out (counted in the answer). `accept_hidden_links`: the person chose to go on where
+    /// nobody can tell a share's links from its folders (`SyncRun::accept_hidden_links`).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the session's start and what the command read for it, each from its own place"
+    )]
     pub(crate) async fn start(
         &self,
         id: &str,
         settings: SyncSettings,
         engine: &Operations,
         events: Arc<dyn OperationEventSink>,
-        initiator: Initiator,
         progress_interval_ms: u64,
+        accept_hidden_links: bool,
     ) -> Result<SyncStartedAnswer, SyncError> {
         let session = self.get(id)?;
         // The facts and settings again, now: a route, a writable side, or a trash
@@ -59,13 +63,14 @@ impl SyncSessions {
                 refusals: review.guards.refusals,
             });
         }
-        let (drafts, left, right) = {
+        let (drafts, left, right, initiator) = {
             let state = session.state.lock_ignore_poison();
             let c = state.compared.as_ref().ok_or(SyncError::NotReady)?;
             (
                 draft(&c.pairs, &c.left, &c.right, state.mode),
                 state.left.clone(),
                 state.right.clone(),
+                state.credited(),
             )
         };
         if drafts.outside_mode > 0 {
@@ -104,6 +109,7 @@ impl SyncSessions {
             // `SpaceShortfall` isn't on its public list yet, so a "copy anyway" can't
             // be passed in.)
             space_shortfall: Default::default(),
+            accept_hidden_links,
         };
         let started = engine
             .start_sync(events, run, initiator)

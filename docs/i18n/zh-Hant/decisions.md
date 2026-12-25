@@ -149,8 +149,10 @@ Open as `menu.file.open`; edit as `commands.serversEdit.label`; siblings' `已�
 
 ## AI copy's subject: `Cmdr` / `AI`, `Ask Cmdr` for the panel only (`suggestedOps.*`, `settings.askCmdr.*`, `askCmdr.error.notConfigured`, `ai.cloud.askCmdrOverrideHint`)
 
-The dialog is `AI 建議`. Its "Why:" label `理由：` (❌ `為什麼：`, onboarding's question) stays apart from
-`Cmdr 知道的事實` (model's claim vs what Cmdr verified): ❌ don't unify. Chatting `聊天`; the chat as subject `對話`.
+Where English names the agent, follow it: "the built-in agent" `內建代理程式`, "the agent" / "an agent" `代理程式`
+(`activity.*`, `suggestedOps.refusal.*.suggestion`, `ui.startedElsewhere.agent`). The dialog is `AI 建議`. Its "Why:"
+label `理由：` (❌ `為什麼：`, onboarding's question) stays apart from `Cmdr 知道的事實` (model's claim vs what Cmdr
+verified): ❌ don't unify. Chatting `聊天`; the chat as subject `對話`.
 
 ## Status-corner AI hints, `同意`, `上下文` (`askCmdr.wake.needsFullDiskAccess`, `settings.askCmdr.proactive.description`, `settings.ai.localContextSize.label`/`tooltipLocal`, `askCmdr.error.localWindowTooSmall`, `askCmdr.event.contextTrimmed`)
 
@@ -265,3 +267,8 @@ X of Y `{doneText}，共 {totalText}`, ❌ `/`. Section `區段`, ❌ `部分` (
 
 AI take `AI 看法`, labeled `由 AI 撰寫`. Standard folders quote Finder's names (`「使用者」` TW over HK `用户`).
 Notarization ticket `公證票證` (tentative).
+
+## 開啟多個選取的檔案（`fileExplorer.openSelection.*`）
+
+標題用 `沒有開啟` 而非 `無法開啟`：有些檔案是 Cmdr 刻意不開（程式、指令碼），有些之後仍可能開啟。`reason.*`
+省略受詞，下面列一個或多個檔名都通順。

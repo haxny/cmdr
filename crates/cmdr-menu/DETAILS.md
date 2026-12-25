@@ -147,11 +147,16 @@ the one submenu that had been made data. Now `context_test.rs` snapshots every m
   a folder row has it as well (#772): first, in one group with `Selection`, no separator of its own, so a host that
   leaves it out (the demo, a folder inside an archive) leaves nothing dangling. The demo has no OS and leaves every slot
   out. Drive's and iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
-- **Picks**: `context_click` reads the id. A plain command is `Command` (the bar's unified lane); the rest act on what
-  the popup went up over (a path, a volume), which the host stashed at popup time, or on what the id itself carries (a
-  tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the
-  host's and never classify here. The lanes' wire words (`VolumeAction::wire`) are the frontend's event enums'
-  kebab-case, pinned by the desktop's `context_click_wire_tests`.
+- **Picks**: `context_click` reads the id. A row running a bar command is `RowCommand`: its id is `ctx:` + the bar's
+  (`CONTEXT_ROW_PREFIX`, added by `context::row_id`, which every row constructor calls), so the main window hears the
+  command came from a right-click, for the usage counts and the right-click's own road. Decision/Why: a native menu
+  event carries only the id, and a shared one can't say which menu sent it; the bar's bare id answers `None` here, so a
+  constructor that skips `row_id` fails `every_row_the_crate_builds_has_a_click`. A row's accelerator still names the
+  bar's id (`Shortcut::OfMenuId`). The rest (`own_lane`) keep their bare ids and act on what the popup went up over (a
+  path, a volume), which the host stashed at popup time, or on what the id itself carries (a tab action, a date-sort
+  pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the host's and never
+  classify here. The lanes' wire words (`VolumeAction::wire`) are the frontend's event enums' kebab-case, pinned by the
+  desktop's `context_click_wire_tests`.
 - **Typed IPC shared with the desktop**: `ContextMenuShortcuts`, `QueueRowMenuEntry` / `QueueRowMenuAction`, `PaneSide`,
   and `ViewerEditActionKind` live here with `specta` derives (the app's exact `specta`, like `RequestedSort`), and the
   desktop re-exports them, so `bindings.ts` names one type each.
@@ -185,6 +190,22 @@ rows in the desktop would drift from the demo's on the first new row, and a TS o
   draws the same answer, arranged by the frontend's `primaryMenuRows`
   (`apps/desktop/src/lib/ui/command-menu/menu-layout.ts`), which adds no row: GNOME's standard group is copies of the
   bar's own Settings, Keyboard shortcuts, and About rows.
+- **View > Filter by tag…** (`FILTER_BY_TAG_ID`, `macos_only`): a plain tracked row with no key, after Sort by. Windows
+  and Linux have no Finder tags, so no row there. The focused-pane gate greys it on a volume that can't store tags.
+- **View > Automatic column widths** (`AUTO_COLUMN_WIDTHS_ID`, `CheckRole::AutoColumnWidths`): a tracked check whose
+  click is the plain command `view.toggleAutoColumnWidths` on every lane; its state is `BarInputs::auto_column_widths`,
+  the focused tab's (pushed by the frontend).
+- **View > Columns** (`src/columns.rs`): a plain submenu of four tracked checks, one per `FullColumn` (Tags, Size, Date,
+  Attributes, the frontend's `ToggleableColumn`, generated into `bindings.ts` so the two can't drift).
+  `CheckRole::Column(column)` clicks as its `view.toggleColumn…` command; its state is `BarInputs::visible_columns`, a
+  `FullColumnSet` bitset the frontend pushes. No `SubmenuRole` of its own: each check is tracked, so a host reaches it
+  by id like Automatic column widths, and the enabled fold greys each one outside a Full file pane.
+- **The header popup** (`context/popups.rs::header_sort_menu`): the three dates, a separator, the Tags and Attributes
+  sorts (one sort group, picked as `DateSort`), then, with `Some(HeaderColumns)` (a pane whose columns are the user's),
+  a separator, the four column checks, a separator, and Automatic column widths. Every column row's id names its pane
+  (`header_column_{column}_{pane}`, `auto_column_widths_{pane}`) and picks as ONE lane,
+  `ContextClick::FullColumns { pane, pick: HeaderColumnPick }`, so a right-click on the unfocused pane acts on that
+  pane. ❌ Never the bar's `COLUMN_*_ID`, which act on the focused pane.
 - **The viewer bar** (`src/page/viewer.rs`) mirrors `menu_structure.rs` with no OS items: File > Close is its own id
   (`VIEWER_CLOSE_ID`), Cut and Paste are ours on every platform. Its inputs are the viewer page's own state, so it has
   no store and no event.

@@ -70,6 +70,8 @@ here:
   `mcp-nav-to-path`, so the drain has to sit after `setupMcpListeners`. ❌ And the notice has to be subscribed BEFORE
   the drain, or a cold-launch reveal announces itself with nobody listening. See
   `apps/desktop/src-tauri/src/reveal/CLAUDE.md` and `apps/desktop/src/lib/reveal/CLAUDE.md`.
+  `drainPendingSettingsLink()` follows for the `cmdr://settings/…` link that launched Cmdr, after `setupDialogListeners`
+  for the same reason.
 - **The page can unmount while `onMount` is still starting it**, parked on one of its awaits (a route change
   mid-startup). Whatever it started after that point used to stay subscribed for good, and the remount stacked a second
   copy: two `execute-command` listeners, so one menu command ran twice. So `onMount` checks `mountScope.isDisposed()`
@@ -236,18 +238,23 @@ the answer is the same whichever road a command came in by.
 
 - **Each road has its own dispatcher**, bound once in `+page.svelte` (`dispatchers`, typed
   `Record<DispatchSource, CommandDispatcher>`, so a new road doesn't compile until it's wired). That's how the core
-  knows the source, which both the gate and the cross-source dedup read. The menu road also carries the Dock menu, other
-  windows' `execute-command` emits, `view-mode-changed`, and `menu-sort`. An `execute-command` whose `road` is
-  `contextMenu` (a right-click row with an id the bar doesn't share, today "Tell me about this") takes the `contextMenu`
-  road: a single gesture, so it skips the keyboard+menu dedup and the menu claims, and the text-field gate lets it
-  through like the palette. One whose `road` is `barClick` (a row clicked on a bar the page draws, off macOS) takes the
-  `barClick` road the same way: a click, never a key (`listener-setup.ts`'s `dispatcherForRoad`).
+  knows the source, which the gates, the cross-source dedup, and the usage count read (`command-usage.ts`, after the
+  gates, so it counts only what ran: `analytics/DETAILS.md` § How each command was triggered). Every `execute-command`
+  names its `road`, and `listener-setup.ts`'s `dispatcherForRoad` maps it: `menuBar` (a native bar's click or
+  accelerator, a page bar's key) takes the menu road, which also carries `view-mode-changed` and `menu-sort`;
+  `contextMenu` (a right-click row: every command row has its own id), `dock` (the Dock menu, Windows' jump list), and
+  `otherWindow` (the settings window's License section) are single clicks, so they skip the keyboard+menu dedup and the
+  menu claims, and the text-field gate lets them through like the palette; `barClick` (a row clicked on a bar the page
+  draws, off macOS) takes its road the same way, a click and never a key; `mcp` (the `dialog` tool's opens) takes MCP's,
+  whose rejection the listener logs, since nobody awaits it there.
 - **MCP is exempt**, so every MCP pane command (`select_volume`, `select`, `move_cursor`, `sort`, and the rest) runs
   behind an open dialog. Only the tools that start a file operation refuse, in Rust before they dispatch, with a typed
   `data.blockingDialog` (`#lib/file-explorer/pane/DETAILS.md` § "The operation-start gate"), and `dialog.confirm` acts
   on the open dialog itself. A refusal from this gate would be silent, so the agent would wait out its round-trip budget
   or read it as success. Pane changes behind a copy, move, or delete confirmation can't change what it acts on: the
-  dialog confirms the `sourcePaths` it opened with (`dialog-state.svelte.ts`).
+  dialog confirms the `sourcePaths` it opened with (`dialog-state.svelte.ts`). The `dialog` tool's About and onboarding
+  opens refuse in Rust too while another soft dialog is up (`tools/actions/dialogs.rs`'s `refuse_behind_open_dialog`),
+  where this gate would have kept them off a person's own pick.
 - **The palette never blocks its own rows** (it closes on the way to the handler); every other road counts it as in the
   way.
 - **The keydown resolver asks the gate too**, before claiming a key. A key the core would refuse stays unclaimed, so Tab
@@ -388,14 +395,16 @@ tab. The rules and the reply's vocabulary: `apps/desktop/src/lib/file-explorer/t
 
 ### Focus follows the navigated pane
 
-The nav-family handlers that take a `pane` (`mcp-nav-to-path`, `mcp-scroll-to`, `mcp-select`, `mcp-select-names`) call
+The nav-family handlers that take a `pane` (`mcp-nav-to-path`, `mcp-select-names`) call
 `explorerRef.setFocusedPane(pane)` so FE focus matches the backend `PaneStateStore`, whose focused pane the Rust
 `nav_to_path` / `scroll_to` / `select` handlers set optimistically. Without it, FE focus and the backend store diverge
 (`navigate()`'s in-place same-volume arm deliberately keeps focus put for keyboard nav), so `cmdr://state` reports one
 pane focused while a follow-up focused-pane op (`mkdir` / `copy` / `move`) acts on the other — the wrong-pane
-data-safety bug. `mcp-move-cursor` and `mcp-volume-select` don't need the explicit call: `moveCursor` focuses internally
-and the volume-switch arm shifts focus itself. Don't remove these `setFocusedPane` calls. (`mkdir` / `mkfile`
-additionally carry an optional `pane` so a create never races FE focus timing.)
+data-safety bug. `mcp-move-cursor`, `mcp-scroll-to`, `mcp-select`, and `mcp-volume-select` don't need the explicit call:
+`moveCursor` (both cursor tools) and `handleMcpSelect` focus internally (❗ after the revision check for a row number,
+on both sides: a refused one moves no focus), and the volume-switch arm shifts focus itself. Don't remove these
+`setFocusedPane` calls. (`mkdir` / `mkfile` additionally carry an optional `pane` so a create never races FE focus
+timing.)
 
 A `mcp-key` GoBack/GoForward routes through the bus (`nav.back`/`nav.forward`), whose handlers call
 `explorerRef.navigate({ pane, to: { history: 'back' | 'forward' }, source: 'user' })`, same shape as `nav.parent`
@@ -540,6 +549,8 @@ listener that `preventDefault()`s it; its decision, `resolveGlobalContextMenuAct
   gets it and a new window route can't forget. `routes/window-route-coverage.test.ts` fails if the root layout stops
   installing it, or if a route installs a second copy. Regression anchor: the queue window once had none, so a
   right-click on a row showed WebKit's menu (2026-10-14 QA).
+- **Only inputs that hold text keep the native menu.** On a radio, a checkbox, or a slider input the engine would show
+  its page menu, so those are suppressed and the row around them can open its own.
 - **Release builds need it too.** wry turns on `developerExtrasEnabled` (the "Inspect Element" entry) only under
   `debug_assertions` or its `devtools` feature, which our release `tauri` build doesn't enable; it doesn't override
   WKWebView's `willOpenMenu`, so WebKit's own page menu ("Reload") stays in a release build. (Verified on wry 0.57.0 by

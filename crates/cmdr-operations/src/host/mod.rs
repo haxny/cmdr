@@ -24,6 +24,8 @@
 //!   (`pacing.rs`).
 //! - **The collator the panes sort with** comes from [`NameOrder`]
 //!   (`name_order.rs`).
+//! - **What an agent's copy or compress leaves out** comes from
+//!   [`ProtectedEntries`] (`protected_entries.rs`).
 //!
 //! The volumes and the events are required; every other seam defaults to an
 //! answer that does nothing, which the host replaces with `with_*`.
@@ -38,6 +40,7 @@ mod name_order;
 mod operation_sink;
 mod own_writes;
 mod pacing;
+mod protected_entries;
 mod scan_preview_sink;
 // Fakes for the seams a test reads back.
 #[cfg(any(test, feature = "testing"))]
@@ -68,6 +71,7 @@ use own_writes::NoOwnWrites;
 pub use own_writes::{Announced, OwnWrites};
 use pacing::NoPacing;
 pub use pacing::Pacing;
+pub use protected_entries::{Grounds, ProtectedEntries};
 pub use scan_preview_sink::ScanPreviewEventSink;
 #[cfg(any(test, feature = "testing"))]
 use volumes::NoOperationVolumes;
@@ -86,6 +90,8 @@ pub struct EngineHost {
     index: Arc<dyn OperationIndex>,
     pacing: Arc<dyn Pacing>,
     name_order: Arc<dyn NameOrder>,
+    /// What an agent's copy or compress leaves out. `None` protects nothing.
+    protected_entries: Option<Arc<dyn ProtectedEntries>>,
     /// The person's own home folder on the default volume, which no delete or
     /// trash may remove (`home_folder.rs`). `None` guards nothing.
     home_folder: Option<PathBuf>,
@@ -96,6 +102,9 @@ pub struct EngineHost {
     /// instead of `cmdr_fs::durable::BARRIER_INTERVAL`'s real-clock two seconds.
     #[cfg(any(test, feature = "testing"))]
     barrier_interval: Option<std::time::Duration>,
+    /// Test seam: the picked items a local move takes for another disk's.
+    #[cfg(test)]
+    on_another_disk: Option<fn(&Path) -> bool>,
 }
 
 impl EngineHost {
@@ -116,10 +125,13 @@ impl EngineHost {
             index: Arc::new(NoOperationIndex),
             pacing: Arc::new(NoPacing),
             name_order: Arc::new(EnglishNameOrder::new()),
+            protected_entries: None,
             home_folder: None,
             home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
+            #[cfg(test)]
+            on_another_disk: None,
         }
     }
 
@@ -154,6 +166,17 @@ impl EngineHost {
         self
     }
 
+    /// Leaves out what `protected` names from an agent's copy or compress.
+    pub(crate) fn with_protected_entries(mut self, protected: Arc<dyn ProtectedEntries>) -> Self {
+        self.protected_entries = Some(protected);
+        self
+    }
+
+    /// The protected-entries check, when the host gave one.
+    pub(crate) fn protected_entries(&self) -> Option<&Arc<dyn ProtectedEntries>> {
+        self.protected_entries.as_ref()
+    }
+
     /// Guards `home` (on the default volume) against delete and trash.
     pub(crate) fn with_home_folder(mut self, home: PathBuf) -> Self {
         self.home_folder = Some(home);
@@ -171,6 +194,21 @@ impl EngineHost {
     pub(crate) fn with_barrier_interval(mut self, interval: std::time::Duration) -> Self {
         self.barrier_interval = Some(interval);
         self
+    }
+
+    /// Takes every picked item `on_another_disk` answers for to be on another disk than a local
+    /// move's destination, so the move copies through staging though there's one disk. Test seam.
+    #[cfg(test)]
+    pub(crate) fn with_items_on_another_disk(mut self, on_another_disk: fn(&Path) -> bool) -> Self {
+        self.on_another_disk = Some(on_another_disk);
+        self
+    }
+
+    /// Whether a test puts the picked item at `path` on another disk.
+    #[cfg(test)]
+    pub(crate) fn is_on_another_disk(&self, path: &Path) -> bool {
+        self.on_another_disk
+            .is_some_and(|on_another_disk| on_another_disk(path))
     }
 
     /// A new operation's device barriers: on the real interval, or on a test's.
@@ -224,6 +262,11 @@ impl EngineHost {
     /// Which volume serves an id or a path.
     pub(crate) fn volumes(&self) -> &dyn OperationVolumes {
         &*self.volumes
+    }
+
+    /// [`Self::volumes`], owned: for work that outlives the borrow (a detached resolve).
+    pub(crate) fn volumes_arc(&self) -> Arc<dyn OperationVolumes> {
+        Arc::clone(&self.volumes)
     }
 
     pub(crate) fn events(&self) -> &dyn EngineEvents {

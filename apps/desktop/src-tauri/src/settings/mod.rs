@@ -1,7 +1,10 @@
 //! Settings module: loads settings from tauri-plugin-store's JSON file at startup.
 
+pub(crate) mod agent_access;
 mod ai_gates;
+mod archive_extensions;
 mod ask_cmdr;
+pub(crate) mod go_to_latest_shortcut;
 pub mod loader;
 mod restricted_shortcuts;
 pub mod store_watch;
@@ -15,8 +18,9 @@ pub use ai_gates::{
     load_cloud_consent_revoke_pending,
 };
 pub use ask_cmdr::{
-    load_ai_reasoning_efforts, load_ask_cmdr_chat_memory_size, load_ask_cmdr_interactive_model,
-    load_ask_cmdr_proactive, load_ask_cmdr_spend_pause_micros, load_ask_cmdr_wake_delay_secs,
+    DEFAULT_ASK_CMDR_SPEND_PAUSE_MICROS, load_ai_reasoning_efforts, load_ask_cmdr_chat_memory_size,
+    load_ask_cmdr_interactive_model, load_ask_cmdr_proactive, load_ask_cmdr_spend_pause_micros,
+    load_ask_cmdr_wake_delay_secs,
 };
 pub use loader::{
     FullDiskAccessChoice, RestrictedWindowSettings, early_load_global_go_to_latest_shortcut,

@@ -291,6 +291,21 @@ export const advancedSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // The one-time "Cmdr keeps running in the menu bar" dialog, the first time the main window
+    // closes in background mode (`lib/background/`). Rust reads it fresh to skip asking.
+    id: 'behavior.backgroundCloseSheetShown',
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.behavior.backgroundCloseSheetShown.label',
+    descriptionKey: 'settings.behavior.backgroundCloseSheetShown.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.behavior.backgroundCloseSheetShown.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     // The toast the first time Escape leaves full screen (`routes/(main)/escape-key.ts`).
     id: 'advanced.exitFullScreenOnEscapeHintShown',
     kind: 'state',
@@ -412,6 +427,21 @@ export const advancedSettings: SettingDefinitionSource[] = [
     descriptionInTip: true,
     keywordsKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords',
     needsCapability: 'globalShortcuts',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
+    // The toast after the first Enter with several files selected, while Enter opens only the
+    // cursor's (`file-explorer/pane/opening/selection-open.ts`).
+    id: 'behavior.enterOpensSelectionHintSeen',
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.behavior.enterOpensSelectionHintSeen.label',
+    descriptionKey: 'settings.behavior.enterOpensSelectionHintSeen.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.behavior.enterOpensSelectionHintSeen.keywords',
     type: 'boolean',
     default: false,
     component: 'switch',

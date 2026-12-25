@@ -20,13 +20,20 @@ feedback.send
 log.operationLog	⌘⌥L
 edit.undo	⌘Z
 suggestedOps.show	⇧F10
+activity.show	
 askCmdr.toggle	F10, ⌘⌥A
 search.open	⌘F, ⌥F7
+search.quickFind	⌘⇧F
 nav.goToPath	⌘G, ⌘⇧G
 favorites.add	
 favorites.open	⌃D
 downloads.goToLatest	⌘J
 view.showHidden	⌘⇧.
+view.toggleAutoColumnWidths	
+view.toggleColumnTags	
+view.toggleColumnSize	
+view.toggleColumnDate	
+view.toggleColumnAttributes	
 view.calculateFolderSizes	⌥⇧Enter
 view.briefMode	⌘2
 view.fullMode	⌘1
@@ -45,6 +52,8 @@ sort.byModified	⌘5, ⌘F5
 sort.bySize	⌘6, ⌘F6
 sort.byCreated	
 sort.byAdded	
+sort.byTags	
+sort.byAttributes	
 sort.ascending	
 sort.descending	
 sort.toggleOrder	
@@ -99,6 +108,7 @@ nav.firstInFull	←
 file.rename	F2, ⇧F6
 pane.commandLine	⌘L
 pane.quickFilter	⌃S
+pane.filterByTag	
 file.multiRename	⌃M
 file.editTags	⌘⇧E
 file.changeAttributes	⌃A
@@ -145,6 +155,7 @@ tags.toggleBlue
 tags.toggleYellow	
 tags.toggleRed	
 tags.toggleOrange	
+tags.edit	⌃T
 selection.toggle	Space
 selection.toggleAndDown	Insert
 selection.selectAll	⌘A
@@ -268,7 +279,7 @@ viewer.toggleSearchCase	⌘⌥C
 viewer.toggleSearchHex	⌘⌥X
 tags.close	Escape, ⌘W
 tags.switchPane	Tab
-tags.edit	F2, Enter
+tags.editValue	F2, Enter
 tags.editNumber	⇧F2
 tags.play	F3, ⌥Space
 tags.openInPlayer	⇧F3

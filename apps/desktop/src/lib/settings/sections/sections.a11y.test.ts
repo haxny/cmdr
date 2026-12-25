@@ -114,6 +114,8 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   setMcpPort: vi.fn(() => Promise.resolve()),
   getMcpRunning: vi.fn(() => Promise.resolve(false)),
   getMcpPort: vi.fn(() => Promise.resolve(57821)),
+  getAgentSocketListening: vi.fn(() => Promise.resolve(false)),
+  setAgentsEnabled: vi.fn(() => Promise.resolve(false)),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
 }))
@@ -338,6 +340,7 @@ describe('OpeningFilesSection a11y', () => {
     if (key === 'behavior.archiveEnter.zip') return 'ask'
     if (key === 'behavior.archiveEnter.ooxml') return 'open'
     if (key === 'behavior.archiveEnter.bundle') return 'ask'
+    if (key.startsWith('behavior.archiveExtensions.')) return []
     return undefined
   })
 
@@ -621,6 +624,7 @@ describe('NetworkSection a11y', () => {
   useSettings((key: string) => {
     if (key === 'network.enabled') return true
     if (key === 'network.directSmbConnection') return true
+    if (key === 'network.smbInAppOnly') return false
     if (key === 'network.shareCacheDuration') return 30000
     if (key === 'network.timeout') return 15000
     if (key === 'network.smbConcurrency') return 10

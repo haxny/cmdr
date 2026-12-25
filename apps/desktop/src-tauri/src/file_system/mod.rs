@@ -25,6 +25,8 @@ pub(crate) mod index_provider;
 /// Cmdr's own "open with this app" rules. Ungated: the wire types cross IPC on every platform;
 /// only macOS offers rules today.
 pub mod open_rules;
+/// Enter on a selection: each app started once with its files.
+pub mod open_selection;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.
@@ -37,6 +39,8 @@ pub mod send_to;
 pub mod share;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod sync_status;
+/// The tag editor's reads, staged writes, and suggestions (the ⌃T popover).
+pub mod tag_editor;
 pub mod tags;
 #[cfg(target_os = "macos")]
 pub mod tags_io;
@@ -45,7 +49,6 @@ pub mod tags_io;
 pub mod tags_io;
 #[cfg(all(test, target_os = "macos"))] // Finder tags are a macOS xattr
 mod tags_io_integration_test;
-/// A tag write's entry in the operation log, so the history can undo it.
 #[cfg(target_os = "macos")]
 pub mod tags_journal;
 /// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.
@@ -58,11 +61,9 @@ pub(crate) mod watcher;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 // Re-export volume types (some not used externally yet)
-#[allow(unused_imports, reason = "Public API re-exports for future use")]
-pub use volume::manager::VolumeManager;
 #[allow(unused_imports, reason = "Public API re-exports for future use")]
 pub use volume::{
     BatchScanResult, CopyScanResult, InMemoryVolume, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo, Volume,
@@ -91,13 +92,38 @@ static DIRECT_SMB_ENABLED: AtomicBool = AtomicBool::new(true);
 static SMB_CONCURRENCY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(10);
 
 /// Sets the direct SMB connection preference. Call from app setup after loading settings.
+///
+/// ❗ Only stores it. A person's flip goes through `smb_direct_switch::set_direct_connections_enabled`,
+/// which also closes the direct connections there are.
 pub fn set_direct_smb_enabled(enabled: bool) {
     DIRECT_SMB_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+/// [`set_direct_smb_enabled`], answering what the preference was.
+pub(crate) fn replace_direct_smb_enabled(enabled: bool) -> bool {
+    DIRECT_SMB_ENABLED.swap(enabled, Ordering::Relaxed)
 }
 
 /// Returns whether direct SMB connection is enabled.
 pub fn is_direct_smb_enabled() -> bool {
     DIRECT_SMB_ENABLED.load(Ordering::Relaxed)
+}
+
+/// Whether Cmdr's own SMB connects stay inside Cmdr: no system mount is made,
+/// and the share is served by its direct smb2 session alone (the setting
+/// `network.smbInAppOnly`, off by default). Set from the frontend at startup
+/// and live, like [`set_direct_smb_enabled`]. Mounts the OS made on its own
+/// (Finder, login items) are untouched: this only governs connects Cmdr starts.
+static SMB_IN_APP_ONLY: AtomicBool = AtomicBool::new(false);
+
+/// Sets the in-app-only SMB preference. Call from app setup after loading settings.
+pub fn set_smb_in_app_only(enabled: bool) {
+    SMB_IN_APP_ONLY.store(enabled, Ordering::Relaxed);
+}
+
+/// Returns whether SMB shares Cmdr connects to are kept inside Cmdr only.
+pub fn smb_in_app_only() -> bool {
+    SMB_IN_APP_ONLY.load(Ordering::Relaxed)
 }
 
 /// Sets the SMB concurrency value. Call from app setup after loading settings.
@@ -124,7 +150,7 @@ pub fn smb_concurrency() -> usize {
 /// - Cloud drives (Dropbox, iCloud, Google Drive, etc.)
 pub fn init_volume_manager() {
     let manager = get_volume_manager();
-    manager.register("root", crate::volumes::root_volume());
+    manager.register(&cmdr_fs::volume::root_volume_id(), crate::volumes::root_volume());
     manager.set_default("root");
 
     // Attached volumes and cloud drives are discovered and registered OFF the main
@@ -168,12 +194,7 @@ fn register_discovered_volumes() {
         let attached = crate::volumes::get_attached_volumes();
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
             get_volume_manager().register(&location.id, volume);
@@ -215,15 +236,16 @@ fn register_discovered_volumes() {
             .collect();
         log::debug!("Registering {} volume(s)", non_fav.len());
         for location in non_fav {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&location.id, volume);
+            // A share's direct session may be up before this sweep gets here, and `register` would
+            // put the slow mount back over it.
+            if location.category == crate::volumes::LocationCategory::Network {
+                get_volume_manager().register_if_absent(&location.id, volume);
+            } else {
+                get_volume_manager().register(&location.id, volume);
+            }
             log::debug!(
                 "  Registered volume: {} -> {}",
                 location.id,

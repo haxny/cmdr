@@ -8,6 +8,7 @@ use super::sorting_test_support::sort_entries;
 use super::testing::{
     TestEngine, TestListing, TestListingGuard, pending_changes, publish_replacement, replace_entries,
 };
+use crate::testing::test_listing_id;
 use cmdr_fs::entry::FileEntry;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
@@ -161,7 +162,7 @@ fn safety_successive_removes_publish_before_returning() {
 #[test]
 fn safety_stale_sort_hidden_and_consumption_refuse_without_mutating() {
     let engine = TestEngine::new();
-    use super::operations::ListingLookupError;
+    use super::lookup_error::ListingLookupError;
     let left = pane(&engine, "safety-stale", L, vec![file(L, "a", 1, 1), file(L, "b", 1, 1)]);
     let changed = left
         .engine()
@@ -490,7 +491,7 @@ fn stable_scratch_allows_guarded_consumption_and_comparison() {
 #[test]
 fn scratch_owner_expiry_refuses_each_stale_guard_then_allows_retry() {
     let engine = TestEngine::new();
-    use super::operations::ListingLookupError;
+    use super::lookup_error::ListingLookupError;
     use cmdr_fs::staging::StagingTemp;
     for consumer in 0..3 {
         let owner = std::sync::Arc::new(());
@@ -588,7 +589,7 @@ fn both_scratch_settings_publish_drift_and_reject_old_selection() {
             left.engine()
                 .inner
                 .get_selection_snapshot(left.id(), false, &[0], revision),
-            Err(super::operations::ListingLookupError::Changed { .. })
+            Err(super::lookup_error::ListingLookupError::Changed { .. })
         ));
         let batches = left.engine().inner.diffs.pending_batches(left.id());
         assert_eq!(batches.last().unwrap().total_count, count);
@@ -761,7 +762,7 @@ fn scratch_drift_on_a_dotfile_publishes_the_revision_even_with_no_visible_change
     show_safe_save(&engine, true);
     assert!(matches!(
         left.engine().inner.get_selection_snapshot(left.id(), false, &[0], 0),
-        Err(super::operations::ListingLookupError::Changed { .. })
+        Err(super::lookup_error::ListingLookupError::Changed { .. })
     ));
     let batches = left.engine().inner.diffs.pending_batches(left.id());
     assert_eq!(batches.len(), 1);
@@ -980,7 +981,7 @@ fn a_gone_listing_is_an_error_not_an_empty_answer() {
             .compare_directories(
                 left.id(),
                 false,
-                "no-such-listing",
+                &test_listing_id("no-such-listing"),
                 false,
                 CompareDirectoriesMode::Missing
             )

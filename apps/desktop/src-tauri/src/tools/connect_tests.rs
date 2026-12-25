@@ -2,6 +2,7 @@
 //! standing allows (only a saved place is dialed), the reconnect wait, Stop, and
 //! every dial outcome in the model's vocabulary.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -13,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::location::resolve::{IndexSources, VolumeFact, VolumeFacts};
-use crate::location::share_identity::ShareIdentity;
+use crate::location::share_identity;
 use crate::network::server_guid::GuidProof;
 use crate::tools::resources::volumes::VolumeKind;
 
@@ -105,8 +106,13 @@ impl ConnectPorts for Fake {
         match volume_id {
             "lan" => Some("/Volumes/testshare-2".to_string()),
             "ts" => Some("/Volumes/testshare".to_string()),
+            "sftp" => Some("sftp://test_user_1@testnas.local:22/".to_string()),
             _ => None,
         }
+    }
+
+    fn landing(&self, volume_id: &str) -> Option<String> {
+        (volume_id == "sftp").then(|| "sftp://test_user_1@testnas.local:22/home/test_user_1".to_string())
     }
 }
 
@@ -120,7 +126,7 @@ fn volume(id: &str, root: &str, live: bool, state: ConnectionState, username: &s
         connection_state: Some(state),
         earlier_roots: Vec::new(),
         index: IndexSources::none(id),
-        share: Some(ShareIdentity::new(
+        share: Some(share_identity::from_stored(
             Some((BOX, GuidProof::Authenticated)),
             "testshare",
             Some(username),
@@ -227,6 +233,36 @@ async fn a_live_volume_answers_already_connected_without_a_dial() {
     assert!(answer.get("via").is_none());
     assert!(ports.dialed().is_empty());
     assert_eq!(ports.reconnects.load(Ordering::SeqCst), 0);
+}
+
+/// A server opens in its home folder here as in a pane, by whichever move it came up.
+#[tokio::test]
+async fn a_place_that_opens_elsewhere_than_its_root_says_where() {
+    let sftp = |live, state| {
+        volume(
+            "sftp",
+            "sftp://test_user_1@testnas.local:22/",
+            live,
+            state,
+            "test_user_1",
+        )
+    };
+    let home = json!({ "volumeId": "sftp", "path": "sftp://test_user_1@testnas.local:22/home/test_user_1" });
+
+    let live = Fake::new(vec![sftp(true, ConnectionState::Direct)])
+        .standing_of("sftp", Standing::Registered(Some(ConnectionState::Direct)));
+    let mut dropped = Fake::new(vec![sftp(true, ConnectionState::Disconnected)])
+        .standing_of("sftp", Standing::Registered(Some(ConnectionState::Disconnected)));
+    dropped.reconnect_settles = Settled::Live;
+    let mut absent = Fake::new(vec![sftp(false, ConnectionState::Saved)]);
+    absent.dial_answers = Ok(ServerConnectOutcome::Connected {
+        volume_id: "sftp".to_string(),
+    });
+    for ports in [live, dropped, absent] {
+        let answer = connect(&ports, "sftp").await;
+        assert_eq!(answer["opensAt"], home, "{answer}");
+        assert_eq!(answer["location"]["path"], "sftp://test_user_1@testnas.local:22/");
+    }
 }
 
 #[tokio::test]
@@ -354,7 +390,7 @@ async fn stop_ends_a_reconnect_wait_and_answers_cancelled() {
 
 fn news(volume_id: &str, connection: VolumeConnection) -> ConnectionNews {
     ConnectionNews {
-        volume_id: volume_id.to_string(),
+        volume_id: test_volume_id(volume_id),
         connection,
     }
 }
@@ -423,7 +459,7 @@ fn every_dial_outcome_maps_to_the_models_vocabulary() {
         fingerprint: "AB:CD".to_string(),
         kind: cmdr_fs::volume::tls::CertificatePromptKind::Unknown,
     };
-    let revoked = crate::saved_servers::outcome::SftpHostKeyIdentity {
+    let revoked = crate::network::server_connect_outcome::SftpHostKeyIdentity {
         algorithm: "ssh-ed25519".to_string(),
         fingerprint: "SHA256:abc".to_string(),
     };

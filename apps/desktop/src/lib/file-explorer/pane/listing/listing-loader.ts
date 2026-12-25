@@ -14,7 +14,7 @@
  * active listing's `loadedPath`, what the pane last showed (`lastShown`) and the
  * load in flight, the `unlisten*` handles, and the `pendingLoad`
  * resolver/rejecter. The pane's lifecycle `$state`
- * (`loading` / `listingId` / `totalCount` / `error` / `friendlyError` /
+ * (`loading` / `listingId` / `totalCount` / `error` / `listingError` /
  * `openingFolder` / `loadingCount` / `loadingPhase` / `finalizingCount` / `volumeRootFromEvent` /
  * `lastSequence`) STAYS in `FilePane` (~60 non-loader read sites — selection,
  * stats, menu, MCP sync, markup, five sub-factory dep getters) and is read/
@@ -27,8 +27,8 @@
  * — this is current behavior and is preserved deliberately; do NOT add re-guards.
  */
 import { tick } from 'svelte'
-import type { ConnectionState, FriendlyError } from '../../types'
-import type { CloudDownload, ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
+import type { ConnectionState } from '../../types'
+import type { CloudDownload, ListingError, ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
 import type { BrowseUnlockRequest } from '../dialogs/dialog-props'
 import type { CancelLoadingPayload, ListingLoad, LoadDirectoryArgs, SwapState, VolumeChangePayload } from '../types'
 import {
@@ -38,6 +38,7 @@ import {
   findPathIndex,
   pathExistsChecked,
   probeSfxArchive,
+  archiveWritability,
   resolvePathVolume,
   listDirectoryEnd,
   listDirectoryStart,
@@ -53,21 +54,17 @@ import {
   type ListingCompleteEvent,
   type UnlistenFn,
 } from '#lib/tauri-commands/index.js'
-import { sweepListingTags } from '../file-operations/tag-sweep'
 import { resolveValidPath } from '../../navigation/path-resolution'
 import { noteShareParent } from '../../network/share-parent-row.svelte'
 import type { ListingTop } from '../navigate/top-folder-parent-pane.svelte'
 import { noteShareListAccount } from '../../network/share-list-label'
 import { restoredCursorIndex } from '../../navigation/history-cursor'
 import type { HistoryCursor } from '../../navigation/navigation-history'
-import { renderListingError } from '#lib/error-messages/listing-error.js'
 import { isAccessRefusal } from '#lib/error-messages/access-refusal.js'
 import { evictPerPathIconsForDir } from '#lib/icon-cache.js'
 import { cancelClickToRename } from '../../rename/rename-activation'
 import { dismissTransientToastsForPane } from '#lib/ui/toast/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import { getSetting } from '#lib/settings/index.js'
-import { hasCapability } from '#lib/platform/index.js'
 import type { ListingDirectorySortMode } from '#lib/settings/index.js'
 import type { SortColumn, SortOrder } from '../../types'
 import { basenameOf, type CanonicalPath, parentOf } from '#lib/path/canonical.js'
@@ -77,8 +74,9 @@ import * as benchmark from '#lib/benchmark.js'
 import { isEventForCurrentLoad } from './listing-token'
 import { trackLiveListing, untrackLiveListing } from './listing-liveness'
 import { beforeFirstDotDot, lastName } from '#lib/path/grammar.js'
-import { unconfirmedSfxArchiveOf } from '../volume/archive-paths'
+import { addedArchiveOf, unconfirmedSfxArchiveOf } from '../volume/archive-paths'
 import { rememberSfxArchive } from '../volume/confirmed-sfx-archives.svelte'
+import { rememberArchiveWritability } from '../volume/confirmed-writable-archives.svelte'
 
 const log = getAppLogger('fileExplorer')
 
@@ -135,6 +133,8 @@ export interface ListingLoaderDeps {
   getHasParent: () => boolean
   getIsMtpView: () => boolean
   getViewMode: () => string
+  /** The pane wants its listing's Finder tags read (`paneWantsTags`), so the backend sweeps them. */
+  getWantsTags: () => boolean
   getBriefListRef: () => ListViewAPI | undefined
   getFullListRef: () => ListViewAPI | undefined
 
@@ -151,6 +151,9 @@ export interface ListingLoaderDeps {
    */
   getHiddenCount: () => number
   setHiddenCount: (count: number) => void
+  /** The files the listing's archive holds and can't show (`unlistedCount` on `listing-complete`), zero outside one. */
+  getUnlistedCount: () => number
+  setUnlistedCount: (count: number) => void
   /**
    * The column the shown rows are ordered by (`null` before any listing landed).
    * Written only together with the rows it describes: a landed listing, a swap.
@@ -160,7 +163,8 @@ export interface ListingLoaderDeps {
   getLastSequence: () => number
   setLastSequence: (sequence: number) => void
   setError: (error: string | null) => void
-  setFriendlyError: (friendly: FriendlyError | null) => void
+  /** The typed error the pane shows, ❌ never its words: the pane renders them, so they follow a language switch. */
+  setListingError: (error: ListingError | null) => void
   setOpeningFolder: (opening: boolean) => void
   /** What the folder waits on once its volume stopped answering mid-read (`listing-stalled`), or `null`;
    *  cleared by anything else heard for the load. */
@@ -235,9 +239,14 @@ export interface ListingLoader {
   navigateToFallback: (validPath: string | null) => void
   handleCancelLoading: () => void
   whenLoadSettles: () => Promise<void>
-  resetLoadingState: (errorMessage?: string, preserveTotalCount?: boolean, friendly?: FriendlyError | null) => void
+  resetLoadingState: (errorMessage?: string, preserveTotalCount?: boolean, listingError?: ListingError | null) => void
   getSwapState: () => SwapState
   adoptListing: (state: SwapState) => void
+  /**
+   * The pane goes to rows that are no listing (search results): ends the listing or the load it had, and
+   * drops the selection, whose row numbers name other files there.
+   */
+  leaveListing: () => void
   /** Full listing teardown for the owning component's `onDestroy`. */
   cleanup: () => void
 }
@@ -327,9 +336,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     void loadDirectory({ path: loadedPath || deps.getCurrentPath(), selectName: deps.getCursorName() })
   }
 
-  function resetLoadingState(errorMessage?: string, preserveTotalCount = false, friendly?: FriendlyError | null) {
+  function resetLoadingState(errorMessage?: string, preserveTotalCount = false, listingError?: ListingError | null) {
     if (errorMessage) deps.setError(errorMessage)
-    deps.setFriendlyError(friendly ?? null)
+    deps.setListingError(listingError ?? null)
     // Tear the abandoned listing down BEFORE dropping our handle on it. Clearing
     // `listingId` alone strands the backend's listing-cache entry and its armed
     // OS watcher until the 6 h orphan reaper, because no later `loadDirectory`
@@ -340,6 +349,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     if (!preserveTotalCount) {
       deps.setTotalCount(0)
       deps.setHiddenCount(0)
+      deps.setUnlistedCount(0)
     }
     deps.setLoading(false)
     deps.setOpeningFolder(false)
@@ -399,7 +409,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
   }
 
   /**
-   * The backend refuses a pane path holding a `..` (`commands/wire_path.rs`), so one that slipped
+   * The backend refuses a pane path holding a `..` (`src-tauri/src/wire_path.rs`), so one that slipped
    * in (a tab or history entry an older build stored) lands on the folder the `..` climbed out
    * of, ❌ never a dead pane showing the refusal. Answers whether it redirected.
    */
@@ -424,6 +434,23 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       }
     } catch {
       // No answer: the listing goes ahead and says what's wrong, if anything is.
+    }
+  }
+
+  /**
+   * Asks the backend how writes into `archive` go: an archive whose extension the person added,
+   * which names no format, so the pane's write gate waits on the format the backend confirmed from
+   * its bytes (`archiveWritability`). Asked on every load inside it, a refresh included, so a file
+   * replaced under the same name is answered afresh (the backend reads its bytes once per file
+   * identity, so a repeat costs a stat). Not awaited: the listing goes ahead, and the pane's write
+   * affordances redraw when the answer lands (the store is reactive). Until then the last answer
+   * stands, and with none the archive is read-only, the safe side.
+   */
+  async function confirmAddedArchiveWritability(volumeId: string, archive: string): Promise<void> {
+    try {
+      rememberArchiveWritability(volumeId, archive, await archiveWritability(volumeId, archive))
+    } catch {
+      // No answer: the last one stands.
     }
   }
 
@@ -458,8 +485,10 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
 
     // Debug logging for diagnosing concurrent list_directory calls
     log.debug(
-      '[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={path}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}',
-      { paneId: deps.paneId, volumeId, path, selectName, loading: deps.getLoading(), listingId },
+      '[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={loadPath}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}',
+      // `loadPath`, ❌ never `path`: a pane opens folders, and one named `old.git` would log as a file with
+      // that ending, which tells an agent reading the log view which folder it was.
+      { paneId: deps.paneId, volumeId, loadPath: path, selectName, loading: deps.getLoading(), listingId },
     )
 
     // Reject any pending load from a previous navigation
@@ -482,7 +511,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.setLoadingPhase(null)
     deps.setFinalizingCount(undefined)
     deps.setError(null)
-    deps.setFriendlyError(null)
+    deps.setListingError(null)
     deps.clearSyncStatusMap()
     deps.clearIndexStatusMap()
     deps.clearFolderCoverageMap()
@@ -490,6 +519,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.selection.clearSelection()
     deps.setTotalCount(0) // Reset to show empty list immediately
     deps.setHiddenCount(0)
+    deps.setUnlistedCount(0)
     deps.clearEntryUnderCursor() // Clear old under-the-cursor entry info
 
     // Store the load for use in event handlers, and as the one a cancel would stop
@@ -512,6 +542,10 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       await confirmSfxArchive(volumeId, unconfirmedExe)
       if (thisGeneration !== loadGeneration) return
     }
+    // An archive whose extension the person added says no format by name: ask whether its bytes
+    // made it a writable zip, alongside the listing.
+    const addedArchive = addedArchiveOf(path)
+    if (addedArchive !== null) void confirmAddedArchiveWritability(volumeId, addedArchive)
 
     const includeHidden = deps.getIncludeHidden()
 
@@ -585,8 +619,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // would skip over it. `pushPath` deduplicates same-path retries. The
             // error screen is what the pane shows now, so a later cancel returns here.
             const showListingError = () => {
-              const rendered = payload.error ? renderListingError(payload.error) : undefined
-              resetLoadingState(payload.message, false, rendered)
+              resetLoadingState(payload.message, false, payload.error)
               lastShown = { volumeId, path: loadPath }
               deps.onPathChange?.(loadPath)
               // An agent reads the error screen, not an empty folder (`cmdr://state`'s `listing:`).
@@ -599,7 +632,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // walked the pane to the parent as if the folder were deleted (#1018).
             // Ahead of the MTP arm too: a phone refusing `Android/data` is still attached.
             if (isAccessRefusal(reason)) {
-              log.info('Listing of {path} refused access, showing it in place', { path: loadPath })
+              log.info('Listing of {loadPath} refused access, showing it in place', { loadPath })
               showListingError()
               return
             }
@@ -646,7 +679,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // existence probe below can only answer "couldn't tell" there, so it would
             // cost a round trip and end in this same refusal. Definitive, like the
             // password case above.
-            if (reason?.reason === 'notConnected') {
+            // An archive past Cmdr's limits is there, and the probe resolves inside it, so it
+            // would read the whole archive a second time before this screen could say so.
+            if (reason?.reason === 'notConnected' || reason?.reason === 'archiveTooLarge') {
               showListingError()
               return
             }
@@ -673,9 +708,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
                     showListingError()
                     return
                   }
-                  log.info('Listing error for deleted path, navigating to valid parent: {path}', {
-                    path: loadPath,
-                  })
+                  log.info('Listing error for deleted path, navigating to valid parent: {loadPath}', { loadPath })
                   navigateToFallback(validPath)
                 })
               } else {
@@ -708,6 +741,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
         deps.getSortOrder(),
         newListingId,
         deps.getDirectorySortMode(),
+        // The pane's tag wants ride the open, so the backend starts its sweep (or the Tags-sort
+        // hold) without a second call. `FilePane` pushes later changes (`set_listing_wants`).
+        { tags: deps.getWantsTags() },
       )
       benchmark.logEventValue('IPC listDirectoryStart RETURNED', result.listingId)
       log.debug('[FilePane] listDirectoryStart returned: status={status}', {
@@ -777,6 +813,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     if (payload.shareListAccount) noteShareListAccount(load.path, payload.shareListAccount)
     deps.setTotalCount(payload.totalCount)
     deps.setHiddenCount(payload.hiddenCount)
+    deps.setUnlistedCount(payload.unlistedCount)
     // With the count, before any await: the rows that land now are in this column's
     // order, and the rows still on screen until then keep the column they were in.
     deps.setEffectiveSortBy(payload.effectiveSortBy)
@@ -820,22 +857,6 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
 
     // Sync state to MCP for context tools
     deps.syncMcp()
-
-    // Backfill Finder tags for the WHOLE listing (not just the visible range)
-    // so scrolling shows dots instantly and a future sort/filter sees them.
-    // Cancelable via `isStale`: stops on unmount, a newer load, or a listing
-    // swap. The detached loop's logic lives in `tag-sweep.ts` (testable).
-    // `colorTags` first: off macOS the setting is hidden but keeps its default.
-    if (hasCapability('colorTags') && getSetting('listing.showTags') && deps.getCaps().hasBackendListing) {
-      const sweepGen = loadGeneration
-      const sweepListingId = deps.getListingId()
-      void sweepListingTags({
-        listingId: sweepListingId,
-        totalCount: payload.totalCount,
-        includeHidden,
-        isStale: () => isDestroyed || sweepGen !== loadGeneration || sweepListingId !== deps.getListingId(),
-      })
-    }
 
     // Scroll to cursor after DOM updates
     void tick().then(() => {
@@ -927,6 +948,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       listingId: deps.getListingId(),
       totalCount: deps.getTotalCount(),
       hiddenCount: deps.getHiddenCount(),
+      unlistedCount: deps.getUnlistedCount(),
       effectiveSortBy: deps.getEffectiveSortBy(),
       cursorIndex: deps.getCursorIndex(),
       selectedIndices: deps.selection.getSelectedIndices(),
@@ -947,6 +969,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     trackLanded(state.listingId)
     deps.setTotalCount(state.totalCount)
     deps.setHiddenCount(state.hiddenCount)
+    deps.setUnlistedCount(state.unlistedCount)
     deps.setEffectiveSortBy(state.effectiveSortBy)
     deps.setLastSequence(state.lastSequence)
 
@@ -1014,6 +1037,24 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     unlistenCancelled?.()
   }
 
+  function leaveListing(): void {
+    // `NavigationSuperseded` settles whoever waits on a load still in flight; the generation drops its answers.
+    rejectPendingLoad(new NavigationSuperseded())
+    loadGeneration++
+    inFlight = null
+    endListing()
+    deps.selection.clearSelection()
+    deps.setTotalCount(0)
+    deps.setHiddenCount(0)
+    deps.setUnlistedCount(0)
+    deps.setLoading(false)
+    deps.setOpeningFolder(false)
+    deps.setStalled(null)
+    deps.setLoadingCount(undefined)
+    deps.setLoadingPhase(null)
+    deps.setFinalizingCount(undefined)
+  }
+
   return {
     loadDirectory,
     navigateToParent,
@@ -1024,6 +1065,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     resetLoadingState,
     getSwapState,
     adoptListing,
+    leaveListing,
     cleanup,
   }
 }

@@ -471,7 +471,7 @@
     }
 
     const COMMANDS: Record<TagsCommandId, () => void> = {
-        'tags.edit': () => {
+        'tags.editValue': () => {
             if (panes.active === 'tracks') tracksPane?.editAtCursor()
             else albumPane?.editAtCursor()
         },

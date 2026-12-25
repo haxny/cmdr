@@ -248,9 +248,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "依等級為檔案列表中的檔案大小上色。彩虹使用綠、黃、橙、紅、紫色。App 使用 App 顏色的不同深淺。",
+  "settings.appearance.sizeColors.description": "在 Cmdr 各處依等級為檔案大小上色。彩虹使用綠、黃、橙、紅、紫色。App 使用 App 顏色的不同深淺。",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "無",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "依新舊程度為檔案列表中的修改日期上色。App 讓較舊的日期逐漸淡向預設的文字顏色。枯萎讓最新的檔案顯綠、漸舊顯黃、最舊顯棕。",
+  "settings.appearance.dateColors.description": "在 Cmdr 各處依新舊程度為日期上色。App 讓較舊的日期逐漸淡向預設的文字顏色。枯萎讓最新的檔案顯綠、漸舊顯黃、最舊顯棕。",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "無",
   "@settings.appearance.dateColors.opt.none": {
@@ -733,6 +733,30 @@
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "8179d90"
   },
+  "settings.fileOperations.useTrash.label": "{platform, select, windows {使用資源回收筒} other {使用垃圾桶}}",
+  "@settings.fileOperations.useTrash.label": {
+    "sourceHash": "320a123"
+  },
+  "settings.fileOperations.useTrash.description": "{platform, select, windows {開啟時，「刪除」會把項目移到資源回收筒，之後還能找回來。關閉時，「刪除」會永久刪除項目，怎麼都找不回來，「還原」也不行。刪除對話方塊一定會先問你。} other {開啟時，「刪除」會把項目移到垃圾桶，之後還能找回來。關閉時，「刪除」會永久刪除項目，怎麼都找不回來，「還原」也不行。刪除對話方塊一定會先問你。}}",
+  "@settings.fileOperations.useTrash.description": {
+    "sourceHash": "50740dd"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmTitle": "{platform, select, windows {要停用資源回收筒嗎？} other {要停用垃圾桶嗎？}}",
+  "@settings.fileOperations.useTrash.turnOffConfirmTitle": {
+    "sourceHash": "0d1e19f"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirm": "{platform, select, windows {停用資源回收筒後，「刪除」會永久刪除檔案。你無法找回這些檔案：「還原」和「復原」也無法把它們回復。每次刪除前，Cmdr 仍會先問你。} other {停用垃圾桶後，「刪除」會永久刪除檔案。你無法找回這些檔案：「還原」和「復原」也無法把它們回復。每次刪除前，Cmdr 仍會先問你。}}",
+  "@settings.fileOperations.useTrash.turnOffConfirm": {
+    "sourceHash": "0ab07d1"
+  },
+  "settings.fileOperations.useTrash.turnOffConfirmButton": "停用",
+  "@settings.fileOperations.useTrash.turnOffConfirmButton": {
+    "sourceHash": "06f0e21"
+  },
+  "settings.fileOperations.useTrash.keywords": "{platform, select, windows {回收筒, 回收, 刪除, 永久, 永久刪除, 還原, 回復, 找回, 清除} other {垃圾, 刪除, 永久, 永久刪除, 還原, 回復, 找回, 清除}}",
+  "@settings.fileOperations.useTrash.keywords": {
+    "sourceHash": "ad6d1b8"
+  },
   "settings.fileOperations.defaultConflictPolicy.label": "檔案已經存在時",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "sourceHash": "8824317"
@@ -777,7 +801,7 @@
   "@settings.fileOperations.defaultConflictPolicy.opt.stop": {
     "sourceHash": "5d74b49"
   },
-  "settings.archives.card.archives": "壓縮檔",
+  "settings.archives.card.archives": "封存檔",
   "@settings.archives.card.archives": {
     "sourceHash": "e404aa8"
   },
@@ -785,7 +809,19 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "壓縮檔",
+  "settings.behavior.enterOpensSelection.label": "開啟所有選取的檔案",
+  "@settings.behavior.enterOpensSelection.label": {
+    "sourceHash": "2131a82"
+  },
+  "settings.behavior.enterOpensSelection.description": "選取多個檔案時，按 Enter 鍵會把它們全部開啟，每個 App 會一次收到要由它開啟的所有檔案。關閉這一項時，或同時選取了資料夾時，Enter 鍵只會作用於游標所在的項目。",
+  "@settings.behavior.enterOpensSelection.description": {
+    "sourceHash": "390b23d"
+  },
+  "settings.behavior.enterOpensSelection.keywords": "多個, 多選, 批次, 一起, 同時, 一次, 全部, 所選, 啟動, 執行, 播放列表, 播放清單, 輸入鍵, 回車",
+  "@settings.behavior.enterOpensSelection.keywords": {
+    "sourceHash": "d948f30"
+  },
+  "settings.archives.zip.label": "封存檔",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
   },
@@ -793,9 +829,9 @@
   "@settings.behavior.archiveEnter.zip.keywords": {
     "sourceHash": "493848e"
   },
-  "settings.archives.zip.enterDescription": "在封存檔上按 Enter 鍵時的行為：{extensions}。",
+  "settings.archives.zip.enterDescription": "在封存檔上按 Enter 鍵時的行為。",
   "@settings.archives.zip.enterDescription": {
-    "sourceHash": "1d89619"
+    "sourceHash": "e9ca85b"
   },
   "settings.archives.ooxml.label": "文件和套件",
   "@settings.archives.ooxml.label": {
@@ -805,9 +841,9 @@
   "@settings.behavior.archiveEnter.ooxml.keywords": {
     "sourceHash": "19e7eca"
   },
-  "settings.archives.ooxml.enterDescription": "在文件或套件上按 Enter 鍵時的行為：{extensions}。",
+  "settings.archives.ooxml.enterDescription": "在文件或套件上按 Enter 鍵時的行為。",
   "@settings.archives.ooxml.enterDescription": {
-    "sourceHash": "49b687f"
+    "sourceHash": "e4b3ec4"
   },
   "settings.archives.bundle.label": "App 套件",
   "@settings.archives.bundle.label": {
@@ -817,9 +853,61 @@
   "@settings.behavior.archiveEnter.bundle.keywords": {
     "sourceHash": "fa1c3b6"
   },
-  "settings.archives.bundle.enterDescription": "在 App 套件上按 Enter 鍵時的行為：{extensions}。",
+  "settings.archives.bundle.enterDescription": "在 App 套件上按 Enter 鍵時的行為。",
   "@settings.archives.bundle.enterDescription": {
-    "sourceHash": "f09889d"
+    "sourceHash": "8c5054f"
+  },
+  "settings.archiveExtensions.zip.label": "封存檔副檔名",
+  "@settings.archiveExtensions.zip.label": {
+    "sourceHash": "aa65054"
+  },
+  "settings.archiveExtensions.zip.description": "以這些副檔名結尾的檔案是可以瀏覽的封存檔。請用逗號分隔。",
+  "@settings.archiveExtensions.zip.description": {
+    "sourceHash": "e8ae8ee"
+  },
+  "settings.behavior.archiveExtensions.zip.keywords": "檔案類型, 結尾, 字尾, 尾碼, 格式, 加入, 移除, 刪除, 列表",
+  "@settings.behavior.archiveExtensions.zip.keywords": {
+    "sourceHash": "1e6144f"
+  },
+  "settings.archiveExtensions.ooxml.label": "文件和套件副檔名",
+  "@settings.archiveExtensions.ooxml.label": {
+    "sourceHash": "ee4c9a4"
+  },
+  "settings.archiveExtensions.ooxml.description": "以這些副檔名結尾的檔案會被視為文件和套件。請用逗號分隔。",
+  "@settings.archiveExtensions.ooxml.description": {
+    "sourceHash": "eedbaa3"
+  },
+  "settings.behavior.archiveExtensions.ooxml.keywords": "檔案類型, 結尾, 字尾, 尾碼, 格式, 加入, 移除, 刪除, 列表, 文書, 電子書",
+  "@settings.behavior.archiveExtensions.ooxml.keywords": {
+    "sourceHash": "b3524a6"
+  },
+  "settings.archiveExtensions.bundle.label": "App 套件副檔名",
+  "@settings.archiveExtensions.bundle.label": {
+    "sourceHash": "9f4dc0b"
+  },
+  "settings.archiveExtensions.bundle.description": "以這些副檔名結尾的資料夾會被視為 App 套件。請用逗號分隔。",
+  "@settings.archiveExtensions.bundle.description": {
+    "sourceHash": "eb3f972"
+  },
+  "settings.behavior.archiveExtensions.bundle.keywords": "結尾, 字尾, 尾碼, 加入, 移除, 刪除, 列表, 套件, 應用程式, 程式",
+  "@settings.behavior.archiveExtensions.bundle.keywords": {
+    "sourceHash": "28dace7"
+  },
+  "settings.archiveExtensions.problem.duplicate": "{extension} 也在「{list}」列表裡。請只保留在一個列表中。",
+  "@settings.archiveExtensions.problem.duplicate": {
+    "sourceHash": "51a3d3d"
+  },
+  "settings.archiveExtensions.problem.reserved": "這裡不能加入 {extension}。含有封存檔的 .exe 檔案，Cmdr 已經能進去瀏覽。",
+  "@settings.archiveExtensions.problem.reserved": {
+    "sourceHash": "f5c5c18"
+  },
+  "settings.archiveExtensions.problem.invalid": "「{text}」不能當作副檔名。請拿掉其中的空格、斜線和多餘的點。",
+  "@settings.archiveExtensions.problem.invalid": {
+    "sourceHash": "0b8609a"
+  },
+  "settings.archiveExtensions.problem.onlyDots": "單獨一個點不是副檔名。請在點後面加上副檔名的其餘部分，或移除這個點。",
+  "@settings.archiveExtensions.problem.onlyDots": {
+    "sourceHash": "bd325bc"
   },
   "settings.archives.hint.openInstead": "按 <openKey></openKey> 可改用對應的 App 開啟。",
   "@settings.archives.hint.openInstead": {
@@ -889,9 +977,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "這一切完全在你的 Mac 上，透過 Apple 內建的 Vision 框架執行。你的影像絕不離開你的電腦，也不涉及任何 AI 提供者或 API 金鑰。",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {這一切完全在你的 Mac 上，透過 Apple 內建的 Vision 框架執行。你的影像絕不離開你的電腦，也不涉及任何 AI 提供者或 API 金鑰。} windows {這一切完全在你的電腦上執行。你的影像絕不會離開它，也不涉及任何 AI 提供者或 API 金鑰。} other {這一切完全在你的電腦上執行。你的影像絕不會離開它，也不涉及任何 AI 提供者或 API 金鑰。}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "語意搜尋",
   "@settings.mediaIndex.clip.title": {
@@ -1576,13 +1664,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統裝載仍會保留，供 Finder 和其他 App 使用。} windows {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統連線仍會保留，供檔案總管和其他 App 使用。} other {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統掛載仍會保留，供你的檔案管理程式和其他 App 使用。}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統裝載仍會保留，供 Finder 和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。} windows {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統連線仍會保留，供檔案總管和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。} other {開啟後，Cmdr 會直接連接到 SMB 共享，讓檔案操作更快。系統掛載仍會保留，供你的檔案管理程式和其他 App 使用。關閉後，這些直接連線會立即中斷，即使正在傳輸也一樣。}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "直接, 快速, 連線, 網路, 效能, 速度",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.smbInAppOnly.label": "僅在 Cmdr 內使用 SMB 共享資料夾",
+  "@settings.network.smbInAppOnly.label": {
+    "sourceHash": "919d3c8"
+  },
+  "settings.network.smbInAppOnly.description": "{platform, select, macos {開啟後，Cmdr 連接的共享資料夾永遠不會出現在你的 Mac 上：Finder 中不會有裝載，其中的檔案也只能在 Cmdr 內開啟。你的 Mac 自行裝載的共享資料夾維持不變。} windows {開啟後，Cmdr 連接的共享資料夾永遠不會出現在你的電腦上：檔案總管中不會有連線，其中的檔案也只能在 Cmdr 內開啟。你的電腦自行連線的共享資料夾維持不變。} other {開啟後，Cmdr 連接的共享資料夾永遠不會出現在你的電腦上：你的檔案管理程式中不會有掛載，其中的檔案也只能在 Cmdr 內開啟。你的電腦自行掛載的共享資料夾維持不變。}}",
+  "@settings.network.smbInAppOnly.description": {
+    "sourceHash": "584068a"
+  },
+  "settings.network.smbInAppOnly.keywords": "App 內, 內部, 私密, 隱藏, 裝載, 掛載, 不裝載, 系統裝載",
+  "@settings.network.smbInAppOnly.keywords": {
+    "sourceHash": "98691ca"
   },
   "settings.network.requireSmbEncryption.label": "一律要求 SMB 加密",
   "@settings.network.requireSmbEncryption.label": {
@@ -1815,6 +1915,18 @@
   "settings.viewer.searchCaseSensitive.label": "檢視器搜尋區分大小寫",
   "@settings.viewer.searchCaseSensitive.label": {
     "sourceHash": "76e3ed3"
+  },
+  "settings.agents.enabled.label": "讓代理程式使用 Cmdr",
+  "@settings.agents.enabled.label": {
+    "sourceHash": "34ccef1"
+  },
+  "settings.agents.enabled.description": "{platform, select, macos {代理程式透過 `cmdr mcp` 指令連線。這個選項開啟時，關閉視窗後 Cmdr 會在選單列中繼續執行，讓代理程式保持連線。} windows {代理程式透過 `cmdr mcp` 指令連線。這個選項開啟時，關閉視窗後 Cmdr 會在通知區域中繼續執行，讓代理程式保持連線。} other {代理程式透過 `cmdr mcp` 指令連線。這個選項開啟時，關閉視窗後 Cmdr 會在系統匣中繼續執行，讓代理程式保持連線。}}",
+  "@settings.agents.enabled.description": {
+    "sourceHash": "8339c37"
+  },
+  "settings.agents.enabled.keywords": "人工智慧, 助理, 助手, 自動化, 控制, 連接, 權限, 開放, 允許, 外部 App",
+  "@settings.agents.enabled.keywords": {
+    "sourceHash": "fdd75e5"
   },
   "settings.developer.mcpEnabled.label": "{platform, select, windows {開啟 MCP 伺服器} other {啟用 MCP 伺服器}}",
   "@settings.developer.mcpEnabled.label": {
@@ -2728,6 +2840,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>你是用 Homebrew 安裝 Cmdr 的，所以執行「brew uninstall」之前，請先關掉這一項。</lead>macOS 仍會把「在 Finder 中顯示」送到這裡，而 Cmdr 一旦不在了，這些點擊就會悄悄沒有反應。",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "把 Cmdr 移到「應用程式」資料夾，才能開啟這一項。從它目前執行的位置，移動或刪除 Cmdr 會讓每一次「在 Finder 中顯示」的點擊都指向空的地方。",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
@@ -2836,7 +2952,7 @@
   "@settings.behavior.openTerminalHereToastSeen.keywords": {
     "sourceHash": "a7e75dc"
   },
-  "settings.section.archives": "壓縮檔",
+  "settings.section.archives": "封存檔",
   "@settings.section.archives": {
     "sourceHash": "e404aa8"
   },
@@ -2887,6 +3003,18 @@
   "settings.behavior.shareParentRowHintSeen.keywords": "共享, 伺服器, 上層, 上一層, 最上層, 通知, 小提醒",
   "@settings.behavior.shareParentRowHintSeen.keywords": {
     "sourceHash": "6b1ec34"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.label": "不顯示「開啟所有選取的檔案」提示",
+  "@settings.behavior.enterOpensSelectionHintSeen.label": {
+    "sourceHash": "4412f9d"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.description": "你第一次在選取多個檔案時按 Enter 鍵，Cmdr 會告訴你哪個設定可以把它們全部開啟。關閉這一項，就能再看一次這個提示。",
+  "@settings.behavior.enterOpensSelectionHintSeen.description": {
+    "sourceHash": "074594b"
+  },
+  "settings.behavior.enterOpensSelectionHintSeen.keywords": "小提醒, 通知, 訊息, 多個, 多選, 批次, 所選, 輸入鍵",
+  "@settings.behavior.enterOpensSelectionHintSeen.keywords": {
+    "sourceHash": "4ec121f"
   },
   "settings.behavior.serversPinHintSeen.keywords": "伺服器, 釘選, 取消釘選, 網路, 切換器, 列表, 提示",
   "@settings.behavior.serversPinHintSeen.keywords": {
@@ -3099,9 +3227,9 @@
   "@settings.askCmdr.spendPause.label": {
     "sourceHash": "0d0fa3b"
   },
-  "settings.askCmdr.spendPause.description": "一次回答可能會進行很多次查詢。預估費用超過這個金額時，Cmdr 會暫停回答，先問你再繼續花費。估算依定價計算，快取通常會讓實際費用更低。",
+  "settings.askCmdr.spendPause.description": "一次回答可能會進行很多次查詢。預估費用超過這個金額時，Cmdr 會暫停回答，先問你再繼續。估算依定價計算，快取的 token 以較低的價格計算。",
   "@settings.askCmdr.spendPause.description": {
-    "sourceHash": "089be96"
+    "sourceHash": "b38127e"
   },
   "settings.askCmdr.spendPause.opt.never": "從不",
   "@settings.askCmdr.spendPause.opt.never": {
@@ -3328,11 +3456,11 @@
   "@settings.summary.navigationAndFileOps": {
     "sourceHash": "68e38d0"
   },
-  "settings.summary.archives": "製作 zip 和 7z 壓縮檔：格式和壓縮層級。",
+  "settings.summary.archives": "製作 zip 和 7z 封存檔：格式和壓縮層級。",
   "@settings.summary.archives": {
     "sourceHash": "50a9931"
   },
-  "settings.summary.openingFiles": "在壓縮檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
+  "settings.summary.openingFiles": "在封存檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
   "@settings.summary.openingFiles": {
     "sourceHash": "9439c22"
   },
@@ -3400,6 +3528,18 @@
   "@settings.control.resetToDefault": {
     "sourceHash": "bc5b45a"
   },
+  "settings.control.copyLink": "複製這項設定的連結",
+  "@settings.control.copyLink": {
+    "sourceHash": "aca225f"
+  },
+  "settings.control.linkCopied": "已複製這項設定的連結。",
+  "@settings.control.linkCopied": {
+    "sourceHash": "dc000ef"
+  },
+  "settings.control.linkCopyRefused": "剪貼板沒有收下連結。要再試一次嗎？",
+  "@settings.control.linkCopyRefused": {
+    "sourceHash": "a6dc26e"
+  },
   "settings.control.restartRequired": "需要重新啟動",
   "@settings.control.restartRequired": {
     "sourceHash": "b468711"
@@ -3450,6 +3590,14 @@
   },
   "settings.managed.summary.usageStatsOff": "已關閉",
   "@settings.managed.summary.usageStatsOff": {
+    "sourceHash": "ca7981b"
+  },
+  "settings.managed.summary.agentAccess": "代理程式存取",
+  "@settings.managed.summary.agentAccess": {
+    "sourceHash": "f504d02"
+  },
+  "settings.managed.summary.agentAccessOff": "已關閉",
+  "@settings.managed.summary.agentAccessOff": {
     "sourceHash": "ca7981b"
   },
   "settings.managed.summary.reports": "當機和錯誤報告",
@@ -3618,9 +3766,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "在你的裝置上完整執行一個小型語言模型。隱私最大化：沒有任何內容離開你的電腦。可以離線運作。佔用約 2 GB 磁碟空間和約 400 MB 記憶體（隨上下文大小而變）。需要 Apple 晶片（M1 以上）和 macOS 14 或以上版本。",
+  "settings.ai.tooltipLocal": "在你的裝置上完整執行一個小型語言模型。隱私最大化：沒有任何內容離開你的電腦。可以離線運作。佔用約 2 GB 磁碟空間和約 7 GB 記憶體（隨上下文大小而變）。需要 Apple 晶片（M1 以上）和 macOS 14 或以上版本。",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "本機 AI 需要 Apple 晶片（M1 或更新）。請改用雲端 AI。",
   "@settings.ai.tooltipLocalDisabled": {
@@ -3670,9 +3818,9 @@
   "@settings.appearance.card.theme": {
     "sourceHash": "efb52e7"
   },
-  "settings.appearance.card.listColoring": "列表著色",
-  "@settings.appearance.card.listColoring": {
-    "sourceHash": "6e50578"
+  "settings.appearance.card.colorsAndStripes": "顏色和條紋",
+  "@settings.appearance.card.colorsAndStripes": {
+    "sourceHash": "9ff5d4a"
   },
   "settings.appearance.card.dateAndTime": "日期和時間",
   "@settings.appearance.card.dateAndTime": {
@@ -3904,6 +4052,10 @@
   "settings.mcp.runningOnPort": "伺服器正在連接埠 {runningPort} 上執行",
   "@settings.mcp.runningOnPort": {
     "sourceHash": "a9dd980"
+  },
+  "settings.mcp.listeningForAgents": "代理程式透過 `cmdr mcp` 指令連線",
+  "@settings.mcp.listeningForAgents": {
+    "sourceHash": "058b9d7"
   },
   "settings.mcp.ephemeral": "（臨時）",
   "@settings.mcp.ephemeral": {
@@ -4320,5 +4472,57 @@
   "settings.servers.smbLinkConsents.confirm": "下次 {server} 上的連結指向 {target} 時，Cmdr 會再次詢問。",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
+  },
+  "settings.section.background": "背景執行",
+  "@settings.section.background": {
+    "sourceHash": "ea2b8a8"
+  },
+  "settings.summary.background": "關閉視窗後讓 Cmdr 繼續執行，並在登入時開啟。",
+  "@settings.summary.background": {
+    "sourceHash": "934f7dc"
+  },
+  "settings.behavior.keepRunningInBackground.label": "關閉視窗時讓 Cmdr 繼續執行",
+  "@settings.behavior.keepRunningInBackground.label": {
+    "sourceHash": "19e5dce"
+  },
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {傳輸和建立索引會繼續進行，Cmdr 會留在選單列中。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {傳輸和建立索引會繼續進行，Cmdr 會留在通知區域中。要停止它，請在那裡選擇「結束 Cmdr」。} other {傳輸和建立索引會繼續進行，Cmdr 會留在系統匣中。要停止它，請在那裡選擇「結束 Cmdr」。}}",
+  "@settings.behavior.keepRunningInBackground.description": {
+    "sourceHash": "73af373"
+  },
+  "settings.behavior.keepRunningInBackground.keywords": "背景, 常駐, 選單列, 系統匣, 通知區域, 托盤, 工作列, 關閉視窗, 不結束, 隱藏, 結束",
+  "@settings.behavior.keepRunningInBackground.keywords": {
+    "sourceHash": "f06296e"
+  },
+  "settings.behavior.openAtLogin.label": "登入時開啟 Cmdr",
+  "@settings.behavior.openAtLogin.label": {
+    "sourceHash": "b1b0006"
+  },
+  "settings.behavior.openAtLogin.description": "{platform, select, macos {Cmdr 會在選單列中啟動，不會開啟視窗。} windows {Cmdr 會在通知區域中啟動，不會開啟視窗。} other {Cmdr 會在系統匣中啟動，不會開啟視窗。}}",
+  "@settings.behavior.openAtLogin.description": {
+    "sourceHash": "476bfcf"
+  },
+  "settings.behavior.openAtLogin.keywords": "開機, 啟動, 自動啟動, 自動開啟, 開機啟動, 登入項目, 登入",
+  "@settings.behavior.openAtLogin.keywords": {
+    "sourceHash": "71cabd3"
+  },
+  "settings.behavior.openAtLogin.needsApproval": "{platform, select, macos {要完成設定，請在「系統設定 > 一般 > 登入項目與延伸功能」中允許 Cmdr。} other {要完成設定，請在你的系統設定中允許 Cmdr 在登入時啟動。}}",
+  "@settings.behavior.openAtLogin.needsApproval": {
+    "sourceHash": "0b94d83"
+  },
+  "settings.behavior.openAtLogin.unavailable": "只有已安裝的 App 才能在登入時開啟。",
+  "@settings.behavior.openAtLogin.unavailable": {
+    "sourceHash": "1d2a5fe"
+  },
+  "settings.behavior.backgroundCloseSheetShown.label": "隱藏「繼續執行」提醒",
+  "@settings.behavior.backgroundCloseSheetShown.label": {
+    "sourceHash": "9b4c266"
+  },
+  "settings.behavior.backgroundCloseSheetShown.description": "你第一次在 Cmdr 繼續於背景執行時關閉視窗，Cmdr 會告訴你它去了哪裡。關閉這一項，就能再看一次這個提醒。",
+  "@settings.behavior.backgroundCloseSheetShown.description": {
+    "sourceHash": "0316693"
+  },
+  "settings.behavior.backgroundCloseSheetShown.keywords": "背景, 關閉視窗, 選單列, 系統匣, 通知區域, 提示, 提醒, 說明",
+  "@settings.behavior.backgroundCloseSheetShown.keywords": {
+    "sourceHash": "1bfc47c"
   }
 }

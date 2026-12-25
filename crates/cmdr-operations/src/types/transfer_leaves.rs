@@ -99,6 +99,12 @@ impl TransferLeaves {
         }
     }
 
+    /// Whether every source keeps its own name: nothing to validate, so a start that would
+    /// convert its paths just to check leaves skips the conversion.
+    pub(crate) fn names_nothing(&self) -> bool {
+        matches!(self.form, Form::Own)
+    }
+
     /// The single-source leaf, for the validation that refuses it on a batch.
     pub(crate) fn single_leaf(&self) -> Option<&str> {
         match &self.form {
@@ -164,6 +170,18 @@ impl TransferLeaves {
                         })
                         .collect(),
                 ),
+            },
+            form @ (Form::Own | Form::Single(_)) => Self { form },
+        }
+    }
+
+    /// The same leaves with each source where `to` puts it, for a start that moves its sources
+    /// the same way (`serving_root.rs`).
+    #[must_use]
+    pub(crate) fn placed(self, to: impl Fn(AppPathBuf) -> AppPathBuf) -> Self {
+        match self.form {
+            Form::PerSource(names) => Self {
+                form: Form::PerSource(names.into_iter().map(|(source, leaf)| (to(source), leaf)).collect()),
             },
             form @ (Form::Own | Form::Single(_)) => Self { form },
         }

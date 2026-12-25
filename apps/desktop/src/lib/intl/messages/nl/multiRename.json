@@ -1095,6 +1095,18 @@
   "@multiRename.tags.trackCount": {
     "sourceHash": "20a56bf"
   },
+  "multiRename.tags.totalLength": "{length} total",
+  "@multiRename.tags.totalLength": {
+    "sourceHash": "4289552"
+  },
+  "multiRename.tags.selectedLength": "{countText} selected, {length}",
+  "@multiRename.tags.selectedLength": {
+    "sourceHash": "1467172"
+  },
+  "multiRename.tags.playingLength": "Playing track: {length}",
+  "@multiRename.tags.playingLength": {
+    "sourceHash": "0c627ef"
+  },
   "multiRename.tags.error": "Couldn’t read the tags.",
   "@multiRename.tags.error": {
     "sourceHash": "fc228a3"

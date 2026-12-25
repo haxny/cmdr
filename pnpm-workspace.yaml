@@ -18,6 +18,21 @@ packages:
 # patches.
 minimumReleaseAge: 4320
 
+# David approved skipping the 3-day window for tsrs 7.1.0 on 2026-12-21 (it runs the api-server
+# typecheck and both svelte-check lanes; `docs/guides/update-dependencies.md` § "The TypeScript migration"). Scoped to exactly
+# that version and its platform packages. Remove this block once 7.1.0 is three days old (after
+# 2026-12-21T18:41Z).
+minimumReleaseAgeExclude:
+  - tsrs@7.1.0
+  - '@tsrs/darwin-arm64@7.1.0'
+  - '@tsrs/darwin-x64@7.1.0'
+  - '@tsrs/linux-arm64-gnu@7.1.0'
+  - '@tsrs/linux-arm64-musl@7.1.0'
+  - '@tsrs/linux-x64-gnu@7.1.0'
+  - '@tsrs/linux-x64-musl@7.1.0'
+  - '@tsrs/win32-arm64@7.1.0'
+  - '@tsrs/win32-x64@7.1.0'
+
 # Refuse to install a package whose trust level has dropped since the last
 # successful resolve (publisher loses verified status, package transferred to
 # an unknown owner). Default is `off`. The win is mitigation against the
@@ -60,13 +75,7 @@ blockExoticSubdeps: true
 
 # Pin transitive deps to fix CVEs in older indirect ranges.
 overrides:
-  serialize-javascript: '>=7.0.3'
   lodash: '>=4.17.23'
-  # cookie <0.7.0 accepts out-of-bounds characters in name/value
-  # (GHSA-pxg6-pf52-xh8x). Scoped to the vulnerable range so every parent keeps
-  # its own major: SvelteKit 3 needs cookie 2's renamed API, while astro and
-  # express still ask for the older lines.
-  cookie@<0.7.0: ^0.7.0
   tmp: '>=0.2.4'
   # Dependabot fixes for transitive deps whose parents still request the vulnerable
   # version. All are dev/build-time only (lint, test, Lighthouse CI, wrangler,
@@ -76,6 +85,11 @@ overrides:
   brace-expansion@1: ^1.1.21
   brace-expansion@5: ^5.0.12
   compression@1: ^1.8.2
+  # Cross-major: `htmlparser2` 9 (only under `postcss-html`, which hands `stylelint` our Svelte
+  # `<style>` blocks) asks for `^3`, and all six fixes are only in 4.1 (GHSA-42h4-gpjh-8xhf and
+  # five more). `htmlparser2` only re-exports it; the parser itself never calls it. Drop once
+  # `postcss-html` moves to an `htmlparser2` past 9.
+  domutils@3: ^4.1.2
   fast-uri@3: ^3.1.9
   # `@astrojs/rss` asks for `^5.5.7`, which still allows the quadratic stop-node scan
   # (GHSA-474x-hrwr-fgx4). It parses only our own feed XML at build time.
@@ -84,7 +98,10 @@ overrides:
   fflate@0.7: ^0.8.0
   http-cache-semantics@4: ^4.3.0
   ip-address@10: ^10.7.4
-  postcss-selector-parser@7: ^7.1.6
+  # `hast-util-raw` (Astro's Markdown build) still asks for `^7`; the fix is only in 8
+  # (GHSA-wp8c-jm64-5g84). It parses only our own pages.
+  parse5@7: ^8.1.1
+  postcss-selector-parser@7: ^7.1.8
   proxy-addr@2: ^2.0.8
   qs@6: ^6.16.1
   # `miniflare` (under `wrangler` and `@cloudflare/vitest-plugin`) pins these exactly.
@@ -96,18 +113,6 @@ overrides:
   zod@4: ^4.6.6
   smol-toml@1: ^1.9.0
   source-map-js@1: ^1.2.2
-  # Cross-major, only under `@lhci/cli` (Lighthouse CI) via `get-uri`, whose latest
-  # release still asks for `basic-ftp` 5. 6's only break is refusing a separate FTP
-  # transfer host, and lhci never fetches over FTP.
-  # At least 6.2.4: earlier 6.x crash on a hostile listing or a CR/LF in a password
-  # (GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr).
-  basic-ftp@5: ^6.2.4
-  # Cross-major, only under `@lhci/cli` 0.16.1 (still its latest), which asks for
-  # `chrome-launcher ^0.13.4`. 0.13 pulls `rimraf` 3 and so `glob` 7, which has no
-  # fixed 7.x for GHSA-c6wh-w8c3-cv3g (fixed in 14.0.6). lhci only calls
-  # `Launcher.getInstallations()`, which 1.x keeps; 1.x is ESM, which lhci's
-  # `require()` loads on Node 22.12+ (checked 2026-12-07 with node 26).
-  chrome-launcher@0.13: ^1.2.3
   # Dependabot alerts #201–#206 (2026-12-01). `eslint` 10.15.0 still asks for
   # `cross-spawn` 7.0.x; `miniflare`, `happy-dom`, `puppeteer-core`, and others
   # pin `ws` below 8.23.0; `@typescript-eslint/*` and `eslint` resolve `minimatch`
@@ -131,6 +136,12 @@ overrides:
   # (github.com/svg/svgo/issues/2349).
   svgo@4>css-select: ^7.0.0
   svgo@4>css-what: ^8.1.0
+  # typescript-eslint (8.74+) declares `@typescript/native` 7.1+ as an optional peer for its
+  # experimental `tsgo` backend, which we don't enable; our `@typescript/native` alias stays on
+  # 7.0 for `svelte-check --tsgo` (guide `docs/guides/update-dependencies.md` § "The TypeScript
+  # migration"). Dropping the peer declaration keeps pnpm from pairing the two. Remove this once
+  # the alias moves to 7.1.
+  '@typescript-eslint/typescript-estree>@typescript/native:peer': '-'
 
 # pnpm 11 requires explicit per-package build-script approval. The legacy
 # `pnpm.onlyBuiltDependencies` field in package.json is ignored.
@@ -139,26 +150,5 @@ allowBuilds:
   sharp: true
   workerd: true
 
-# Peer ranges that lag a major we've verified. Drop an entry once its package
-# publishes a range that covers the version (then `pnpm peers check` stays clean
-# without it).
-peerDependencyRules:
-  allowedVersions:
-    # 3.0.0 asks for `stylelint ^17`, but it only calls `createPlugin` and the
-    # rule utils that 18 keeps; its rule still reports on 18 (checked
-    # 2026-11-10 by linting a probe `.svelte` file with `width` under
-    # `display: inline`).
-    stylelint-declaration-block-no-ignored-properties>stylelint: '18'
-    # 3.2.6 (under puppeteer-core under Lighthouse CI) asks for the optional peer
-    # `proxy-agent >=8.0.1`, but `@lhci/cli` 0.16.0 brings 6.5.0. Only its
-    # browser-download path (`lib/httpUtil.js`) imports it, and lhci launches the
-    # installed Chrome through chrome-launcher, so it never downloads one
-    # (checked 2026-11-11 by grepping the installed package).
-    '@puppeteer/browsers>proxy-agent': '6'
-    # typescript-eslint 8.74.0 added `@typescript/native` (TS 7.1+) as an optional
-    # peer for its experimental `tsgo` backend, which we don't enable; our 7.0.2
-    # alias exists for `svelte-check --tsgo` only (checked 2026-12-01). Drop this
-    # once `@typescript/native` moves to 7.1 (guide § "The TypeScript migration").
-    '@typescript-eslint/typescript-estree>@typescript/native': '7'
 patchedDependencies:
   '@srsholmes/tauri-playwright@0.4.1': patches/@srsholmes__tauri-playwright@0.4.1.patch

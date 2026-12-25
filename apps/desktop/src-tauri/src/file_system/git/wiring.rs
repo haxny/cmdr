@@ -21,7 +21,6 @@ use tauri::AppHandle;
 use tauri_specta::Event;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::volume::Volume;
 
 use cmdr_git::{GitPortal, GitStateSink, RepoInfo, no_git_state_sink};
 
@@ -114,7 +113,7 @@ pub fn portal() -> &'static Arc<GitPortal> {
 /// `fileExplorer.git.showVirtualGitPortal` setting at startup and on every
 /// toggle.
 ///
-/// THE one app-side switch: the route (`volume/manager/git_routing.rs`) consults
+/// THE one app-side switch: the route (`volume_registry/git_routing.rs`) consults
 /// it before routing and [`GitPortalOverlay`](super::overlay::GitPortalOverlay)
 /// before contributing, so `false` means a `.git` tree is whatever is on disk.
 static VIRTUAL_PORTAL_ENABLED: AtomicBool = AtomicBool::new(true);
@@ -143,17 +142,6 @@ pub fn is_virtual_portal_enabled() -> bool {
 /// instead; this is for the guards that have only a path.
 pub fn portal_serves(path: &AppPath) -> bool {
     is_virtual_portal_enabled() && cmdr_git::portal_route(path).is_some()
-}
-
-/// Whether `volume`'s paths are ones `gix` can open: a local disk or an
-/// OS-mounted share, never a protocol-only backend (direct SMB, MTP, ADB) or
-/// another routed volume.
-///
-/// An app question rather than a git one, which is why it lives here: it reads a
-/// `Volume` capability, and both askers are the app's two seams. The route and
-/// the overlay share it so the portal appears in exactly one set of places.
-pub fn volume_holds_real_repos(volume: &dyn Volume) -> bool {
-    volume.local_path().is_some()
 }
 
 /// Re-reads every open listing a repo change can have moved, so a pane standing
@@ -189,7 +177,7 @@ pub(crate) fn refresh_virtual_listings(repo_root: &Path) {
 ///
 /// Split out from the refresh so the choice can be asserted on without
 /// driving a re-read.
-pub(crate) fn listings_a_repo_change_re_reads(repo_root: &Path) -> Vec<(String, AppPathBuf)> {
+pub(crate) fn listings_a_repo_change_re_reads(repo_root: &Path) -> Vec<(cmdr_fs::volume::VolumeId, AppPathBuf)> {
     listings_matching(|listing_path| {
         // A worktree root crosses to the OS to meet the watcher's canonical one.
         repo_a_listing_shows(listing_path)
@@ -231,7 +219,7 @@ fn canonical(path: &Path) -> PathBuf {
 /// The one walk of the listing cache both selections go through, so "which
 /// listings does this change reach?" is answered by a predicate rather than by a
 /// second copy of the iteration.
-fn listings_matching(wanted: impl Fn(&AppPath) -> bool) -> Vec<(String, AppPathBuf)> {
+fn listings_matching(wanted: impl Fn(&AppPath) -> bool) -> Vec<(cmdr_fs::volume::VolumeId, AppPathBuf)> {
     let listings = crate::listing_host::listings();
     let mut out = Vec::new();
     for entry in listings.summaries() {
@@ -267,24 +255,16 @@ fn listings_matching(wanted: impl Fn(&AppPath) -> bool) -> Vec<(String, AppPathB
 /// mutation may touch. That distinction is exactly what the deleted
 /// `local_posix` guards got wrong.
 pub fn refresh_all_virtual_listings_after_toggle() {
-    use cmdr_fs::volume::DirectoryChange;
+    crate::listing_host::refresh_listings_where(is_inside_a_dot_git);
+}
 
-    for (volume_id, path) in listings_inside_a_dot_git() {
-        crate::listing_host::directory_changed(&volume_id, &path, DirectoryChange::FullRefresh);
-    }
+/// Whether `path` IS a `.git` directory or sits inside one.
+fn is_inside_a_dot_git(path: &AppPath) -> bool {
+    path.names().any(|name| name == ".git")
 }
 
 /// Every cached listing whose path IS a `.git` directory or sits inside one.
-pub(crate) fn listings_inside_a_dot_git() -> Vec<(String, AppPathBuf)> {
-    let listings = crate::listing_host::listings();
-    listings
-        .summaries()
-        .into_iter()
-        .filter_map(|entry| {
-            listings
-                .location(&entry.listing_id)
-                .map(|(_, path)| (entry.volume_id, path))
-        })
-        .filter(|(_, path)| path.names().any(|name| name == ".git"))
-        .collect()
+#[cfg(test)]
+pub(crate) fn listings_inside_a_dot_git() -> Vec<(cmdr_fs::volume::VolumeId, AppPathBuf)> {
+    crate::listing_host::listings_where(is_inside_a_dot_git)
 }

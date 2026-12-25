@@ -1,9 +1,9 @@
 /**
  * Shared E2E fixture helper for creating deterministic test directories.
  *
- * Both macOS and Linux wdio configs import this to set up the fixture tree
- * that CMDR_E2E_START_PATH points to. Runs in the wdio Node.js process,
- * not in the browser.
+ * Every E2E launcher (Playwright on macOS, the Linux Docker and Windows scripts) and the i18n capture
+ * call this to set up the fixture tree that CMDR_E2E_START_PATH points to. Runs in Node, not in the
+ * browser.
  *
  * On macOS, when an instance ID is provided, bulk `.dat` files are hardlinked
  * from a shared content cache at `/tmp/cmdr-e2e-fixtures-cache/` instead of
@@ -52,10 +52,9 @@ const archiveFixtures = [
   { rel: 'left/sample.zip', source: 'sample.zip' },
   { rel: 'left/sample.tar.gz', source: 'sample.tar.gz' },
   // A REAL OOXML document (`[Content_Types].xml` + `_rels/` + `word/` +
-  // `docProps/`, a genuine `PK\x03\x04` zip). Browsable, and read-only however
-  // the write is reached: `ArchiveFormat::Ooxml` never satisfies the write
-  // guard. Committed, like the others, so the bytes the backend magic-sniffs
-  // stay deterministic.
+  // `docProps/`, a genuine `PK\x03\x04` zip). Browsable, and editable like any
+  // zip (#1736). Committed, like the others, so the bytes the backend
+  // magic-sniffs stay deterministic.
   { rel: 'left/sample.docx', source: 'sample.docx' },
 ] as const
 
@@ -107,6 +106,26 @@ const CACHE_ROOT = `${TMP_ROOT}/cmdr-e2e-fixtures-cache`
 const CACHE_TMP_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-cache-tmp-`
 const FIXTURE_PREFIX = `${TMP_ROOT}/cmdr-e2e-fixtures-`
 const LEGACY_PREFIX = `${TMP_ROOT}/cmdr-e2e-`
+
+/**
+ * Set by the containerized translator capture (`scripts/capture-host.ts`): the same tree at the
+ * same path with the same dates on every run, so two runs photograph the same panes. Every other
+ * run wants the opposite, a path no concurrent run shares.
+ */
+const steady = process.env.CMDR_E2E_STEADY_FIXTURES === '1'
+const STEADY_ROOT = `${LEGACY_PREFIX}files`
+const STEADY_DATE = new Date('2026-03-14T09:26:00Z')
+
+/** In a steady run, gives the whole tree under `dir`, itself included, the steady date. Children first: a write moves its folder's. */
+export function pinDates(dir: string): void {
+  if (!steady) return
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) pinDates(full)
+    else fs.lutimesSync(full, STEADY_DATE, STEADY_DATE)
+  }
+  fs.utimesSync(dir, STEADY_DATE, STEADY_DATE)
+}
 
 /** Writes `sizeMb` MiB of zeros, a MiB at a time, in Node so it runs on every OS (no `dd` on Windows). */
 function generateDatFile(filePath: string, sizeMb: number): void {
@@ -316,7 +335,9 @@ export function createFixtures(instanceId?: string): string {
   const timestamp = Date.now()
   const rootPath = instanceId
     ? `${FIXTURE_PREFIX}${instanceId}-${String(timestamp)}`
-    : `${LEGACY_PREFIX}${String(timestamp)}`
+    : steady
+      ? STEADY_ROOT
+      : `${LEGACY_PREFIX}${String(timestamp)}`
 
   for (const dir of fixtureLayout.directories) {
     fs.mkdirSync(path.join(rootPath, dir), { recursive: true })
@@ -343,6 +364,7 @@ export function createFixtures(instanceId?: string): string {
     }
   }
 
+  pinDates(rootPath)
   console.log(`Fixtures created at ${rootPath} (~170 MB${instanceId ? ', bulk hardlinked from cache' : ''})`)
   return rootPath
 }
@@ -481,6 +503,7 @@ export function recreateFixtures(rootPath: string): void {
   copyArchiveFixtures(rootPath)
 
   // Bulk .dat files are NOT recreated; they persist from createFixtures()
+  pinDates(rootPath)
 }
 
 // Allow running directly for testing: npx tsx apps/desktop/test/e2e-shared/fixtures.ts

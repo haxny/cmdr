@@ -340,9 +340,9 @@
   "@aboutThis.cmdrOperation.noRecord": {
     "sourceHash": "53a886d"
   },
-  "aboutThis.cmdrOperation.done": "{who, select, you {{kind, select, copy {Zkopírovali jste to sem} move {Přesunuli jste to sem} rename {Dali jste tomu tento název} create {Vytvořili jste to} extract {Rozbalili jste to sem} compress {Vytvořili jste tento archiv} other {Přesunuli jste to sem při mazání}}} askCmdr {Ask Cmdr {kind, select, copy {to sem zkopíroval} move {to sem přesunul} rename {tomu dal tento název} create {to vytvořil} extract {to sem rozbalil} compress {vytvořil tento archiv} other {to sem přesunul při mazání}}} other {Klient AI {kind, select, copy {to sem zkopíroval} move {to sem přesunul} rename {tomu dal tento název} create {to vytvořil} extract {to sem rozbalil} compress {vytvořil tento archiv} other {to sem přesunul při mazání}}}} v Cmdru <date></date>.",
+  "aboutThis.cmdrOperation.done": "{who, select, you {{kind, select, copy {Zkopírovali jste to sem} move {Přesunuli jste to sem} rename {Dali jste tomu tento název} create {Vytvořili jste to} extract {Rozbalili jste to sem} compress {Vytvořili jste tento archiv} other {Přesunuli jste to sem při mazání}}} askCmdr {Vestavěný agent {kind, select, copy {to sem zkopíroval} move {to sem přesunul} rename {tomu dal tento název} create {to vytvořil} extract {to sem rozbalil} compress {vytvořil tento archiv} other {to sem přesunul při mazání}}} other {Klient AI {kind, select, copy {to sem zkopíroval} move {to sem přesunul} rename {tomu dal tento název} create {to vytvořil} extract {to sem rozbalil} compress {vytvořil tento archiv} other {to sem přesunul při mazání}}}} v Cmdru <date></date>.",
   "@aboutThis.cmdrOperation.done": {
-    "sourceHash": "10a4037"
+    "sourceHash": "c46f18c"
   },
   "aboutThis.cmdrOperation.datesChanged": "Jde o stejnou položku, jen se od té doby změnily její časové údaje.",
   "@aboutThis.cmdrOperation.datesChanged": {
@@ -1289,6 +1289,10 @@
   "@aboutThis.verdict.given.firstPage": {
     "sourceHash": "15b0aab"
   },
+  "aboutThis.verdict.given.sheetRows": "Z údajů na kartě, názvů listů a prvních řádků.",
+  "@aboutThis.verdict.given.sheetRows": {
+    "sourceHash": "111431f"
+  },
   "aboutThis.verdict.given.entryNames": "Z údajů na kartě a názvů prvních souborů uvnitř.",
   "@aboutThis.verdict.given.entryNames": {
     "sourceHash": "b32f391"
@@ -1369,13 +1373,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Otevře nový chat v Ask Cmdr o této položce. Nic se neodešle, dokud to sami neodešlete.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Otevře nový chat v Ask Cmdr, který vychází z této karty. Nic se neodešle, dokud se na něco nezeptáte.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Povězte mi o tom víc.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Název",
   "@aboutThis.label.name": {

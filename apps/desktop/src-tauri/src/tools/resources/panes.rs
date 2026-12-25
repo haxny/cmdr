@@ -2,11 +2,12 @@
 //! pane state used by ordinary MCP resources.
 
 use cmdr_fs::app_path::shown_name;
+use cmdr_menu::columns::{FullColumn, FullColumnSet};
 
 use super::StateOptions;
 use crate::search::{format_local_datetime, format_size};
 use crate::tools::read::holds_escape;
-use crate::ui_state::pane_state::{DisplayedDate, PaneFileEntry, PaneListing, PaneState, TabInfo};
+use crate::ui_state::pane_state::{ColumnTrack, DisplayedDate, PaneFileEntry, PaneListing, PaneState, TabInfo};
 
 /// The `listing:` value for a pane whose listing isn't settled, or `None` for one that is.
 pub(crate) fn listing_marker(listing: PaneListing) -> Option<&'static str> {
@@ -14,6 +15,7 @@ pub(crate) fn listing_marker(listing: PaneListing) -> Option<&'static str> {
         PaneListing::Settled => None,
         PaneListing::Loading => Some("loading"),
         PaneListing::Stalled => Some("stalled (the volume isn't answering; retrying in the background)"),
+        PaneListing::ReadingTags => Some("reading tags (the rows below keep their old order until it sorts by tags)"),
         PaneListing::Error => Some("error (see recentErrors)"),
     }
 }
@@ -196,13 +198,7 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
     let mut lines = Vec::new();
 
     // Tabs (first, gives context for which tab is active before showing its content)
-    if !state.tabs.is_empty() {
-        lines.push(format!("{}tabs:", indent));
-        for (idx, tab) in state.tabs.iter().enumerate() {
-            let formatted = format_tab_compact(tab, idx);
-            lines.push(format!("{}  - {}", indent, formatted));
-        }
-    }
+    lines.extend(tab_lines(&state.tabs, indent));
 
     // Volume and path
     lines.push(format!(
@@ -315,6 +311,12 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
         // YAML still shows the section exists.
         lines.push(format!("{}files: <omitted: compact=true>", indent));
     } else {
+        // Beside the rows it names, never in a compact read: a fresh revision with no rows would
+        // vouch for row numbers read off an older list.
+        lines.push(match state.row_revision {
+            Some(revision) => format!("{indent}rowRevision: {revision}"),
+            None => format!("{indent}rowRevision: none (name files instead)"),
+        });
         lines.push(format!("{}files:", indent));
 
         let is_full_mode = state.view_mode == "full";
@@ -341,21 +343,57 @@ pub(crate) fn build_pane_yaml_with_options(state: &PaneState, indent: &str, opts
     lines.join("\n")
 }
 
+/// The `tabs:` block, nothing for a pane without tabs.
+pub(crate) fn tab_lines(tabs: &[TabInfo], indent: &str) -> Vec<String> {
+    if tabs.is_empty() {
+        return Vec::new();
+    }
+    let listed = tabs.iter().enumerate();
+    std::iter::once(format!("{indent}tabs:"))
+        .chain(listed.map(|(idx, tab)| format!("{indent}  - {}", format_tab_compact(tab, idx))))
+        .collect()
+}
+
 /// Format a tab entry in compact format.
-/// Format: `i:INDEX id:TAB_ID [active] [pinned] FolderName (/full/path)`
+/// Format: `i:INDEX id:TAB_ID [active] [pinned] [manual columns] [columns: tags date] FolderName (/full/path)`.
+/// The Full-view columns show only off their default (Size and Date, in the default order), so a usual tab costs no
+/// tokens. A reordered tab adds its whole order after the shown ones:
+/// `[columns: size date; order: date size git ext tags attributes]`.
 pub(crate) fn format_tab_compact(tab: &TabInfo, index: usize) -> String {
     let path = shown_name(&tab.path);
     let folder_name = path.rsplit('/').find(|s| !s.is_empty()).unwrap_or(&path);
 
-    let mut markers = Vec::new();
+    let mut markers: Vec<String> = Vec::new();
     if tab.active {
-        markers.push("[active]");
+        markers.push("[active]".into());
     }
     if tab.pinned {
-        markers.push("[pinned]");
+        markers.push("[pinned]".into());
+    }
+    if tab.manual_column_widths {
+        markers.push("[manual columns]".into());
+    }
+    let reordered = !tab.column_order.is_empty() && tab.column_order != ColumnTrack::DEFAULT_ORDER;
+    if tab.visible_columns != FullColumnSet::DEFAULT || reordered {
+        let shown: Vec<&str> = FullColumn::ALL
+            .into_iter()
+            .filter(|&column| tab.visible_columns.contains(column))
+            .map(FullColumn::word)
+            .collect();
+        let shown = if shown.is_empty() {
+            "none".to_string()
+        } else {
+            shown.join(" ")
+        };
+        if reordered {
+            let order: Vec<&str> = tab.column_order.iter().map(|track| track.word()).collect();
+            markers.push(format!("[columns: {shown}; order: {}]", order.join(" ")));
+        } else {
+            markers.push(format!("[columns: {shown}]"));
+        }
     }
     if holds_escape(&tab.path) {
-        markers.push("[unaddressable]");
+        markers.push("[unaddressable]".into());
     }
 
     if markers.is_empty() {

@@ -13,11 +13,11 @@ step judged by the step oracle. What it has found so far, and the case for crash
   volume call (§ "Interrupts").
 - **Not covered, deliberately**: real backend code (SMB bytes, MTP over USB, WebDAV and S3 quirks), which stays on the
   Docker conformance suites and hardware tests (`docs/tooling/testing.md`); the local-disk engine (`transfer/copy/`,
-  `transfer/move_op/`: a double has no `local_path`, so `copy_between_volumes`' both-local shortcut never fires); a
-  process crash mid-op and the startup recovery after it (the in-flight ledger runs unpersisted under
-  `TestOperations::new()`, so `LandingNotRecorded` is out of reach); journal undo through `rollback::Reversal` of
-  anything but an attributes change; trash, rename as an op, bulk rename, and fresh compress; compressed tar and 7z
-  sources (`sequential_extract.rs`: the world builds zips only).
+  `transfer/move_op/`: a double has no `local_path`, so `copy_between_volumes`' both-local shortcut never fires), which
+  has programs of its own, undo included (`local/DETAILS.md`); a process crash mid-op and the startup recovery after it
+  (the in-flight ledger runs unpersisted under `TestOperations::new()`, so `LandingNotRecorded` is out of reach);
+  journal undo through `rollback::Reversal` of anything but an attributes change; trash, rename as an op, bulk rename,
+  and fresh compress; compressed tar and 7z sources (`sequential_extract.rs`: the world builds zips only).
 
 ## Decisions
 
@@ -39,13 +39,26 @@ step judged by the step oracle. What it has found so far, and the case for crash
   fails the day its `find` stops occurring; a switch is a second hand-written copy of the bug beside the real code, it
   would plant mutant branches in `src/` and in the hunted build, and an input-level switch would be flipped by libFuzzer
   and reported as a finding.
-- **Own CI jobs, one corpus**: the `fuzz` and `property-mutants` jobs were full, so this target runs in
-  `fuzz-write-sequences` and `property-mutants-write-sequences` (§ "The fuzz target and its jobs"). The weekly five-hour
-  hunt is the same job with a longer clock: one corpus cache, one `report` wiring, one budget.
+- **Own CI job, one corpus**: the `fuzz` job was full, so this target fuzzes in `fuzz-write-sequences` (§ "The fuzz
+  target and its jobs"); its mutant records run in `property-mutants` with the rest. The weekly five-hour hunt is the
+  same job with a longer clock: one corpus cache, one `report` wiring, one budget.
 - **Replay budget**: at most 64 seeds in eight shards, each well under nextest's 8 s cap with no override and ❌ no
   timing assert (it flakes on a loaded runner). A seed that pushes a shard past about 2.5 s gets a shorter program.
 - **`-max_len` is `MAX_INPUT_LEN`** (56), so libFuzzer spends no mutation on bytes the decoder ignores; a Go test reads
   the Rust constant so the two can't drift.
+
+## Agent programs
+
+A program with the agent bit runs every copy and move as an agent's start: `StartAnswers` (a clash answers Skip, or
+KeepBoth for a Rename policy, whatever the step's policy bits say) with `requires_rollbackable`, so nothing parks on a
+person and each step's recorded policy reads as the answer (`Step::answers_for`). Zip steps, deletes, and attribute
+steps stay a person's. The oracle judges it as any step. What it reaches: the answered resolvers, the held config, and
+the skip list on the volume engine, and a folder meeting a folder on a same-volume move (a copy first gives the folder
+its twin), which the move leaves whole (`Transfer::skips_folder_merges`, clause 10), on S3 too, whose folder renames
+copy. A move across volumes still merges. What it can't: the staged cross-filesystem move whose rows are taken back, the
+local engines'; their fault cells are `transfer/move_op/move_agent_tests.rs` and
+`cmdr-operation-log/src/capture/retract_tests.rs`. Bit 7 of byte 5 was free: a pinned raw input that had it set was
+re-spelled with it cleared.
 
 ## Personalities
 
@@ -74,7 +87,7 @@ Each row copies its backend's `Volume` overrides, cited on the row (verified by 
 - **Local**: local, atomic replace rename, unknown-length writes, continuable writes; no session.
 - **SMB**: atomic replace rename, copy within, composed names, unknown-length and continuable writes, single-shot drawn.
 - **SFTP**: copy within, composed names, unknown-length writes.
-- **WebDAV**: copy within, cut-off writes land late, composed names.
+- **WebDAV**: copy within, cut-off writes land late, composed names, unknown-length writes.
 - **S3**: whole publish, object-store renames (`with_object_store_renames`: a file renames in one call, a server copy
   then a delete; a folder's `rename_work` is copy-then-delete; every world file sits under S3's part floor), composed
   names, unknown-length writes.
@@ -135,7 +148,7 @@ Header:
 - **Byte 0** low two bits: the `Layout` (Flat, Nested, Deep, Mirrored; append-only).
 - **Bytes 1–4**: side A's and side B's personality bits (§ "Personalities").
 - **Byte 5**: bit 0 same-volume pair, bits 1–2 the zip side (none, A, B; B reads as A in a same-volume pair), bits 3–5
-  files per side minus one, bit 6 barriers at the end (else after every note), bit 7 free.
+  files per side minus one, bit 6 barriers at the end (else after every note), bit 7 agent (§ "Agent programs").
 - **Bytes 6–7**: the tree seed.
 
 Each step is six bytes:
@@ -148,7 +161,8 @@ Each step is six bytes:
   OverwriteOlder).
 - **b3**: bits 0–2 the Stop answer (the five non-Stop policies), bits 3–4 the zip edit (delete, rename, mkdir).
 - **b4**: bits 0–3 the interrupt kind (none, fail, cancel, cancel with rollback, pause then resume, pause then cancel,
-  session blip, session gone, late landing), bits 4–5 the fault for a fail (I/O, permission, full, disconnected).
+  session blip, session gone, late landing, name taken; a value past the list folds onto the first nine), bits 4–5 the
+  fault for a fail (I/O, permission, full, disconnected).
 - **b5**: the interrupt's call index `k` (zero when the kind is none), leaning toward a step's first calls
   (`program.rs::decode_k`): bytes 0–191 fold onto `k` 0–47 (a byte below 48 reads as itself, so every listed seed kept
   its bytes), and 192–255 reach 48–237 in steps of three. Why: a step makes 20–60 calls, and with `k` uniform over a
@@ -233,6 +247,10 @@ edit, and b2's folder index picks among the archive's folders (root first) for a
     the engine's next call on that write's target, once that call returns, the partial (`late<step>|…`, unique bytes)
     appears there if nothing is, the way a server that reads the dropped request late stores it. `Fired::planted` says
     whether it did.
+  - **name taken**: at an `exists` that finds nothing at a name no scratch file wears, somebody else's file
+    (`taken<step>|…`, unique bytes) appears there once the call returned. The judge's before snapshot gets it too, so
+    the step owes it what it owes every file it found. Only in a move within one volume, which renames onto the name,
+    and not on S3, where a file and a folder can share one; in any other step it never fires.
 - **What it records**: `InterruptFate::Fired(Fired { at, side, method, paths, planted })`, or `NeverFired` when `k` is
   past the step's last call where the kind can fire (the oracle then judges an uninterrupted step), or `NoneDrawn`.
 - **What the oracle learns**: a session gone exempts its side's scratch for that step, and a delete the interrupt fired
@@ -327,7 +345,7 @@ different calls or ended differently until the named fix.
   names equal but for case by map order (now by bytes); `move_same.rs`' orphaned displaced destinations went home in map
   order (now a `BTreeMap`, reachable only once a move stops between its resolver and its rename). The double's
   `record_subtree` also walks in path order now (the same map shape, fixed alongside). Read and safe (lookups only):
-  `source_sweep.rs` `files` / `walked_dirs` (the sweep's doomed list is a `Vec` in walk order), `held_sweeps.rs`
+  `source_ledger.rs` `files` / `walked_dirs` (the sweep's doomed list is a `Vec` in walk order), `held_sweeps.rs`
   `skipped`, `source_hints` and `pre_skip_paths` in the copy and move drivers, `merge.rs`' `seen`, `already_gone.rs`'
   `probed`. Not reached yet: `sequential_extract.rs`' `writes` (compressed tar sources; the zip world builds zips only).
 - **Real-clock cadences**: the held-source sweep runs on the barrier interval, which the program draws (`ZERO` or
@@ -393,10 +411,10 @@ different calls or ended differently until the named fix.
   change or a new seed: `CMDR_SEQ_WRITE_SEEDS=1 cargo nextest run -p cmdr-operations every_seed_file` rewrites the
   folder. At most 64 seeds.
 - **A seed's `k` is a call count, so it moves when the engine's calls do**: a change to how many calls a step makes
-  before its target (a remote archive's byte source asking for a held handle and reading in windows did) leaves the
-  interrupt on another call, and the seed and its `judge_tests.rs` twin fail. Re-pin `k` onto the SAME call (method,
-  paths, and its occurrence in the step), found by tracing the program before and after the change, ❌ never by
-  searching for a `k` that passes.
+  before its target (a remote archive's byte source asking for a held handle and reading in windows did, and a copy
+  asking an archive which picks are links) leaves the interrupt on another call, and the seed and its `judge_tests.rs`
+  twin fail. Re-pin `k` onto the SAME call (method, paths, and its occurrence in the step), found by tracing the program
+  before and after the change, ❌ never by searching for a `k` that passes.
 - **The per-land replay** is eight `#[test]` shards (`replay_shard_0`…`7`, seed index modulo 8), each replaying its
   seeds from the committed bytes twice, then again in reverse. Each run passes the oracle, makes no call off the
   runtime, leaves the fallback runtime unbuilt, refuses no start (but the one step a seed names in `refused_at`, a fixed
@@ -415,16 +433,18 @@ different calls or ended differently until the named fix.
   an owner's access revoked (contents first, the undo opens the folder first) and granted (the folder first), a file
   locked beside a selected link, an SMB share's read-only never on a folder, a folders-only change, a change cancelled
   midway, a write the volume refuses, an undo that leaves what a later change moved on, and a WebDAV change refused at
-  its start. Nine fixed findings are seeds too, the same bytes `judge_tests.rs` pins (#1695's move into a zip whose
-  source stays, #1696's refused swap after a blip, a copy of the zip moved into it, which the oracle read as lost until
-  the snapshot expanded an archive held inside another, and #1697's move out of an S3 zip whose session went mid-swap,
-  whose failure now names the original's aside, and a move into a zip whose swap the share cut off, whose dest-only
-  entries clause 2 now finds at that named aside, and a cross-type Overwrite whose folder aside the share couldn't
-  classify, which the tree sweep read as gone and retired its record, #881, and a move out of a zip whose swap the share
-  cut off, whose skipped entries clause 5 now finds at that named aside, #881, and an entry named like its archive moved
-  out beside it, which replaced the archive and is now refused at the start, #881, `../archive_edit/DETAILS.md` § "Onto
-  its own archive", and a file an earlier cancel rescued to ` (recovered)`, moved under that name, which clause 1 read
-  as a fresh rescue).
+  its start. 11 fixed findings are seeds too, the same bytes `judge_tests.rs` pins (#1695's move into a zip whose source
+  stays, #1696's refused swap after a blip, a copy of the zip moved into it, which the oracle read as lost until the
+  snapshot expanded an archive held inside another, and #1697's move out of an S3 zip whose session went mid-swap, whose
+  failure now names the original's aside, and a move into a zip whose swap the share cut off, whose dest-only entries
+  clause 2 now finds at that named aside, and a cross-type Overwrite whose folder aside the share couldn't classify,
+  which the tree sweep read as gone and retired its record, #881, and a move out of a zip whose swap the share cut off,
+  whose skipped entries clause 5 now finds at that named aside, #881, and an entry named like its archive moved out
+  beside it, which replaced the archive and is now refused at the start, #881, `../archive_edit/DETAILS.md` § "Onto its
+  own archive", and a file an earlier cancel rescued to ` (recovered)`, moved under that name, which clause 1 read as a
+  fresh rescue, and an Overwrite of a folder from an SMB zip whose session blipped, whose files at the folder's named
+  aside clauses 1 and 8 read as unreported until a reported path covered what's under it, and an agent's move of a
+  folder onto its own copy, which clause 4 judged as a person's merge until clause 10 held the folder it skips).
 
 ## Routes (`routes.rs`)
 
@@ -491,8 +511,8 @@ event, which clause 9's no-outcome arm reports.
   it in about 20 s, against a 2-minute ASan rebuild per try in the fuzz build.
 - **CI** (`.github/workflows/slow-checks.yml`, `docs/tooling/ci.md` § Slow checks cadence): `fuzz-write-sequences` runs
   the seeds twice under `CMDR_SEQ_DIGEST_OUT` and diffs the two folders, then fuzzes for 30 minutes (five hours on a
-  scheduled Sunday) and uploads the corpus and libFuzzer's log as `fuzz-seq-corpus`; `property-mutants-write-sequences`
-  runs the records. Neither the `fuzz` nor the `property-mutants` job builds or runs this target.
+  scheduled Sunday) and uploads the corpus and libFuzzer's log as `fuzz-seq-corpus`; `property-mutants` runs the
+  records. The `fuzz` job doesn't build or run this target.
 
 ## Shrinking (`shrink.rs`)
 
@@ -507,8 +527,8 @@ one step at its lowest `k`.
 To shrink a fuzz artifact:
 `CMDR_SEQ_SHRINK=<path> cargo test -p cmdr-operations --features testing,fuzzing --lib shrink_the_artifact -- --nocapture`
 (past nextest's 8 s cap, so `cargo test`). It prints the shrunk program's listing, its failure, and its bytes in hex,
-ready for a seed and a regression test. Its tokio RNG is unseeded, so an artifact that fails only in the fuzz build
-reads as passing here, and the cell says so.
+ready for a seed and a regression test. `shrink_through` is the same loop over any kind of program (`local/`). Its tokio
+RNG is unseeded, so an artifact that fails only in the fuzz build reads as passing here, and the cell says so.
 
 Decision: one shrinker, ❌ not `cargo fuzz tmin`. Why: a byte deleted inside the steps region re-frames every later
 step, and `-minimize_crash=1` drifts to any cheaper crash, so a byte pass adds a mechanism and a guard against itself

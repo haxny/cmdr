@@ -151,9 +151,9 @@
   "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
     "sourceHash": "400db48"
   },
-  "ai.cloudConsent.aboutThis.lookInside": "Krátké nahlédnutí do souboru: kousek textu, první stránka a název PDF, seznam souborů v archivu nebo u fotky údaje z fotoaparátu bez místa pořízení",
+  "ai.cloudConsent.aboutThis.lookInside": "Krátké nahlédnutí do souboru, které může zahrnovat kousek textu, první stránku a název PDF, názvy listů a některé řádky tabulky, část textu kancelářského dokumentu (třeba souboru Wordu nebo prezentace), seznam souborů v archivu nebo u fotky údaje z fotoaparátu bez místa pořízení",
   "@ai.cloudConsent.aboutThis.lookInside": {
-    "sourceHash": "a78e673"
+    "sourceHash": "6bcc52b"
   },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, když chatuješ nebo když sám zahájí konverzaci:",
   "@ai.cloudConsent.askCmdr.title": {
@@ -171,9 +171,9 @@
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Části souborů, které Cmdr otevře, aby ti odpověděl: kousek textu, stránky PDF, co je uvnitř archivu, a u fotky údaje z fotoaparátu a místo pořízení",
+  "ai.cloudConsent.askCmdr.item.contents": "Části souborů, které Cmdr otevře, což může zahrnovat kousek textu, stránky PDF, názvy listů a některé řádky tabulky, část textu kancelářského dokumentu (třeba souboru Wordu nebo prezentace), to, co je uvnitř archivu, u fotky údaje z fotoaparátu a místo pořízení, a text, který Cmdr rozpoznal ve fotkách",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "550fb11"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Na co se právě díváš: tvoje aktuální složka, kurzor, výběr a připojené disky",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, ale bez nahlédnutí dovnitř",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, kromě nahlédnutí dovnitř a toho, jak často složku v Cmdru otevíráte. Pokud z karty položky pokračujete v Ask Cmdr, odešle se i to, co na kartu napsala AI, a v tom může být zmíněn jak obsah souboru, tak to, jak často složku otevíráte",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Podrobnosti o fotkách a skladbách, když je přejmenování použije: datum pořízení, fotoaparát, název, interpret, album a podobně",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Co Cmdr právě dělá: probíhající a minulé operace, otevřená dialogová okna, oblíbené, uložená místa, indexování disků a na kterých složkách nejvíc záleží",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "Názvy serverů ve vaší konfiguraci SSH, když Cmdr hledá server, který má pro vás přidat. Jen názvy, nikdy adresy, uživatelská jména ani klíče, které za nimi stojí",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Vaše nastavení Cmdru a klávesové zkratky, včetně složek, které jste vybrali pro indexování obrázků, a adresy vaší služby AI. Všechno, co vypadá jako heslo, klíč nebo token, je zamaskované, stejně jako vaše e‑mailová adresa",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -207,9 +211,13 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr nikdy neodesílá celé soubory, fotky ani miniatury. Když se zeptáš na nějaký soubor, může z něj přečíst omezenou část: několik řádků textu, jen některé stránky PDF spolu s jeho názvem a autorem, seznam souborů v archivu nebo u fotky údaje z fotoaparátu včetně místa, kde byla pořízena. Hledání ve fotkách funguje stejně: text, který Cmdr rozpoznal v odpovídajících fotkách, a jejich značky putují k tvému poskytovateli, aby je mohl najít. Cmdr může navrhovat přejmenování, přesunutí a úklid, ale se souborem se nic nestane, dokud to neschválíš.",
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Co jste napsali do vlastního souboru CMDR.md, pokud ho máte, odesílané znovu s každou zprávou",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr nikdy neodesílá celé soubory, fotky ani miniatury. Když potřebuje o nějakém souboru zjistit víc, může z něj přečíst omezenou část: několik řádků textu, několik stránek PDF spolu s jeho názvem a autorem, názvy listů a některé řádky tabulky, část textu kancelářského dokumentu (třeba souboru Wordu nebo prezentace), seznam souborů v archivu nebo u fotky údaje z fotoaparátu včetně místa, kde byla pořízena. Hledání ve fotkách funguje stejně: text, který Cmdr rozpoznal v odpovídajících fotkách, a jejich značky putují k vašemu poskytovateli, aby je mohl najít.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "a227873"
   },
   "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, vaše svazky klíčů, data prohlížečů, Mail, Zprávy, Poznámky, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.} windows {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, přihlašovací údaje systému Windows, data prohlížečů, e‑mailová data, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.} other {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, vaše klíčenky, data prohlížečů, e‑mailová data, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.}}",
   "@ai.cloudConsent.askCmdr.protectedContents": {
@@ -238,6 +246,26 @@
   "ai.cloudConsent.turnOffAnyTime": "Vypnout to můžeš kdykoli a Cmdr okamžitě zastaví odesílání. Tvoje služba, klíč i chaty zůstanou tak, jak jsou.",
   "@ai.cloudConsent.turnOffAnyTime": {
     "sourceHash": "464c39f"
+  },
+  "ai.cloudConsent.changed.documents.title": "Cloudová AI je vypnutá, protože se trochu změnilo, co Cmdr odesílá",
+  "@ai.cloudConsent.changed.documents.title": {
+    "sourceHash": "37d54b7"
+  },
+  "ai.cloudConsent.changed.documents.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Novinky jsou jen čtyři. Agent teď může nahlížet do tabulek, dokumentů a prezentací, aby vám je pomohl líp uspořádat atd. Pokud z karty „Povězte mi o tom“ pokračujete v Ask Cmdr, odešle se i to, co na kartu napsala AI. Ask Cmdr se může podívat na názvy serverů ve vaší konfiguraci SSH, když ho požádáte, aby některý přidal. A seznam teď taky uvádí váš soubor CMDR.md, pokud ho máte: Cmdr ho už odesílal, když jste chatovali, a bude ho odesílat také tehdy, když sám zahájí konverzaci. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
+  "@ai.cloudConsent.changed.documents.body": {
+    "sourceHash": "2c5ae68"
+  },
+  "ai.cloudConsent.changed.fileFacts.title": "Cloudová AI je vypnutá, protože se změnilo, co Cmdr odesílá",
+  "@ai.cloudConsent.changed.fileFacts.title": {
+    "sourceHash": "36146a5"
+  },
+  "ai.cloudConsent.changed.fileFacts.body": "Seznam toho, co Cmdr odesílá, je z 99 % stejný jako verze, se kterou jste dřív souhlasili. Novinky jsou jen čtyři. Agent a „Povězte mi o tom“ teď můžou zjišťovat informace o vašich souborech, třeba odkud jste je stáhli, kdo je podepsal, jaký mají stav v gitu a co je v dokumentech. Pokud z karty „Povězte mi o tom“ pokračujete v Ask Cmdr, odešle se i to, co na kartu napsala AI. Ask Cmdr se může podívat na názvy serverů ve vaší konfiguraci SSH, když ho požádáte, aby některý přidal. A seznam teď taky uvádí váš soubor CMDR.md, pokud ho máte: Cmdr ho už odesílal, když jste chatovali, a bude ho odesílat také tehdy, když sám zahájí konverzaci. Jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
+  "@ai.cloudConsent.changed.fileFacts.body": {
+    "sourceHash": "8d29e9e"
+  },
+  "ai.cloudConsent.changed.several.body": "Od verze, se kterou jste dřív souhlasili, se změnilo docela dost věcí. Podívejte se na seznam níže, a jestli je to pro vás v pořádku, cloudovou AI zase zapněte.",
+  "@ai.cloudConsent.changed.several.body": {
+    "sourceHash": "c559ee9"
   },
   "ai.cloudConsent.notSaved": "Cmdr nedokázal uložit tvoji volbu. Zkusíš to znovu?",
   "@ai.cloudConsent.notSaved": {

@@ -42,6 +42,10 @@ export interface PaneStatusInput {
   filterPattern: string | null
   /** The quick filter kept its pattern after the first Esc (the badge no longer takes input). */
   filterCommitted: boolean
+  /** A Finder tag filters the rows, alone or with a name. */
+  isFilteringByTag: boolean
+  /** What the badge says when the rows can't tell: a tag unfinished, unknown, or not read yet. */
+  filterHint: string | null
 }
 
 export interface PaneStatusAnnouncerDeps {
@@ -54,8 +58,12 @@ function messageFor(from: PaneStatusInput, to: PaneStatusInput): string | null {
   if (to.filterPattern !== null && to.filterCommitted && !from.filterCommitted) {
     return tString('fileExplorer.quickFilter.committedHint')
   }
-  if (to.filterPattern !== null && (to.filterPattern !== from.filterPattern || to.entryCount !== from.entryCount)) {
-    return tString('fileExplorer.pane.filterMatches', {
+  if (
+    to.filterPattern !== null &&
+    (to.filterPattern !== from.filterPattern || to.entryCount !== from.entryCount || to.filterHint !== from.filterHint)
+  ) {
+    if (to.filterHint !== null) return to.filterHint
+    return tString(to.isFilteringByTag ? 'fileExplorer.pane.tagFilterMatches' : 'fileExplorer.pane.filterMatches', {
       count: to.entryCount,
       countText: formatInteger(to.entryCount),
       pattern: to.filterPattern,

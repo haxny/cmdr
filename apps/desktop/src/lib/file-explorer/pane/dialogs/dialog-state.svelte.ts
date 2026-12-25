@@ -32,13 +32,16 @@ import { addToast, type NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { getSetting } from '#lib/settings/index.js'
 import { dismissQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { OUT_OF_REACH_TOAST } from '#lib/file-operations/transfer/out-of-reach-toast.js'
 import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
 import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
 import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
 import AttributesCompleteToastContent from '#lib/file-operations/attributes/AttributesCompleteToastContent.svelte'
 import { attributesCompleteToastId } from '#lib/file-operations/attributes/attributes-undo.js'
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
+import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
 import { deleteItemCount } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { isOperationLogRecording } from '#lib/operation-log/recording.js'
 import {
@@ -54,6 +57,8 @@ import { createTransferPaneEffects } from '../file-operations/transfer-pane-effe
 import { createAdoptedOperation } from '../file-operations/adopted-operation.svelte'
 import { createUnlockFlow, containerName } from './unlock-flow.svelte'
 import { createAttributesDialog } from './attributes-dialog.svelte'
+import { createTagEditorSlots, type TagEditorOpening } from './tag-editor-slots.svelte'
+import { createTagFilterSlot } from './tag-filter-slot.svelte'
 import {
   createBackgroundOperations,
   type ArchiveNeedsPasswordError,
@@ -61,10 +66,18 @@ import {
 import { createWhenDialogsClear } from './when-dialogs-clear.svelte'
 import { createProgrammaticConfirm } from './programmatic-confirm'
 import { skippedDeleteConfirmation, skippedTransferConfirmation } from './confirmation-skip'
+import { applyTrashPreference } from './trash-preference'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { openRenameOnDuplicate } from '../file-operations/duplicate-rename'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import { renameInSourcePane } from '../file-operations/rename-in-place'
+import {
+  KEPT_ORIGINALS_TOAST,
+  keptOriginalsMessage,
+  removeCompressedSources,
+} from '../file-operations/compress-move-sources'
+import { cloudOnlineOnlyRouting } from '../file-operations/cloud-trash-routing'
+import { statPathsKinds } from '#lib/tauri-commands/index.js'
 import type { TransferOperationType, WriteOperationError } from '../../types'
 import type {
   AdoptedOperationData,
@@ -83,9 +96,11 @@ import type {
   TransferErrorPropsData,
   TransferProgressPropsData,
   BrowseUnlockRequest,
+  ConfirmedDialog,
 } from './dialog-props'
+import { connectDirectly } from '../../network/direct-connect'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
-import type { AttributeChangeRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
+import type { AttributeChangeRequest, TagRenameRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import { announceOperationBlocked } from '../file-operations/operation-start-gate'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
@@ -113,7 +128,14 @@ const log = getAppLogger('fileExplorer')
  */
 export function retryPropsFrom(props: TransferProgressPropsData): TransferProgressPropsData | null {
   if (holdsCompressPassword(props)) return null
-  return { ...props, previewId: null, preKnownConflicts: undefined, mcpRequestId: undefined, initiator: 'user' }
+  return {
+    ...props,
+    previewId: null,
+    preKnownConflicts: undefined,
+    warnedOfLostStreams: undefined,
+    mcpRequestId: undefined,
+    initiator: 'user',
+  }
 }
 
 /** A trash of `paths` (the items a cloud drive refused) allowed to ask Finder, from the props of
@@ -202,7 +224,9 @@ export function createDialogState(deps: DialogStateDeps) {
       showTransferErrorDialog ||
       unlockFlow.showDialog ||
       showDeleteDialog ||
-      attributesDialog.props !== null
+      attributesDialog.props !== null ||
+      tagEditor.isOpen ||
+      tagFilter.opening !== null
     )
   }
 
@@ -256,6 +280,7 @@ export function createDialogState(deps: DialogStateDeps) {
     level: NonErrorToastLevel,
     refusedMessage: string | null,
     durabilityMessage: string | null,
+    keptMessage: string | null,
     sourceFolderPath: string | undefined,
     trashed: TrashedItems,
     askFinder: (() => void) | null = null,
@@ -271,6 +296,7 @@ export function createDialogState(deps: DialogStateDeps) {
     if (durabilityMessage !== null) {
       addToast(durabilityMessage, { level: 'warn', dismissal: 'persistent' })
     }
+    if (keptMessage !== null) addToast(keptMessage, KEPT_ORIGINALS_TOAST)
   }
 
   /** The outcome's own toast: a trash's and an attributes change's carry Undo, any other is plain. */
@@ -284,7 +310,7 @@ export function createDialogState(deps: DialogStateDeps) {
   ): void {
     if (op === 'trash' && settledOperationId) {
       // With the operation log off, the trash was never journaled: no Undo, and nothing for Edit > Undo trash.
-      const undoable = isOperationLogRecording()
+      const undoable = isOperationLogRecording() && trashed.canBePutBack
       // A trash that found every item already gone moved nothing: no Undo to remember.
       if (undoable && trashed.itemCount > 0) rememberTrashForUndo(settledOperationId, trashed)
       if (message !== null) {
@@ -329,11 +355,18 @@ export function createDialogState(deps: DialogStateDeps) {
       appearedDuringMove,
       topLevelSkipped,
       refused,
+      mayBeDeleted,
       metadataLeftBehind,
       lockedKept,
       durabilityUnconfirmed,
       alreadyGone,
       attributeSkips,
+      leftOut,
+      skipReasons,
+      outOfReach,
+      askedAboutArchive,
+      keptAside,
+      unlistedInArchive,
     }: TransferCompletePayload,
     settledOperationId: string | null,
     view: CompletionView = { keptOpen: false },
@@ -373,6 +406,12 @@ export function createDialogState(deps: DialogStateDeps) {
         durabilityUnconfirmed,
         alreadyGone,
         attributeSkips,
+        leftOut,
+        skipReasons,
+        outOfReach,
+        askedAboutArchive,
+        keptAside,
+        unlistedInArchive,
         onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
       { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
@@ -384,15 +423,20 @@ export function createDialogState(deps: DialogStateDeps) {
       plan.level,
       plan.refused,
       plan.durability,
+      plan.kept,
       props?.sourceFolderPath,
       {
         sourcePaths: props?.sourcePaths ?? [],
         itemCount: filesProcessed,
+        // With an item nobody can find, the operation log can't undo the trash either.
+        canBePutBack: mayBeDeleted === null,
       },
       askFinderAction(props, refused),
     )
+    if (plan.outOfReach !== null) addToast(plan.outOfReach, OUT_OF_REACH_TOAST)
     // Last, so it lands newest: the items a delete or trash found already gone.
     maybeShowAlreadyGoneToast(alreadyGone)
+    raiseMayBeDeletedToast(mayBeDeleted)
   }
 
   /** Opens the error dialog, claiming the failure so the corner chip and the
@@ -616,9 +660,41 @@ export function createDialogState(deps: DialogStateDeps) {
       // the background stays quiet, as a job sent off with Queue does.
       // A trash that moved nothing (every item left while it queued) has nothing to undo; the
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`).
-      if (props.operationType === 'trash' && payload.filesProcessed > 0) announceCompletion(props, payload, operationId)
+      // A compress that asked about its archive says how that ended: Cmdr can't open the new
+      // archive, or it's a zip now.
+      const saysMore = props.operationType === 'trash' ? payload.filesProcessed > 0 : payload.askedAboutArchive !== null
+      if (saysMore) announceCompletion(props, payload, operationId)
+      afterCompress(props, payload, operationId)
     },
   })
+
+  /**
+   * "Move into the archive": once a compress COMPLETED, its originals go through
+   * the ordinary delete flow, or stay with a word why (`compress-move-sources.ts`).
+   * Called from both completions a birth context reaches, the progress dialog's
+   * and a background job's; a cancel or an error calls nothing, so the originals stay.
+   */
+  function afterCompress(
+    props: TransferProgressPropsData | null,
+    payload: TransferCompletePayload,
+    operationId: string | null,
+  ): void {
+    if (!props) return
+    void removeCompressedSources(props, payload, operationId, {
+      getVolumes,
+      usesTrash: () => getSetting('fileOperations.useTrash'),
+      cloudRouting: cloudOnlineOnlyRouting,
+      statKinds: (paths) => statPathsKinds(paths),
+      startTrash: (trash) => void background.start(trash, { keepsSelection: true }),
+      // Held while the progress dialog's done state (or any dialog) is still up.
+      confirmDelete: (dialog) => {
+        whenDialogsClear.run(() => {
+          state.showDeleteConfirmation(dialog)
+        })
+      },
+      keptOriginals: (kept) => addToast(keptOriginalsMessage(kept), KEPT_ORIGINALS_TOAST),
+    })
+  }
 
   const adopted = createAdoptedOperation({
     hasBirthContext: () => transferProgressProps !== null,
@@ -694,12 +770,33 @@ export function createDialogState(deps: DialogStateDeps) {
       itemSizes,
       mcpRequestId: origin?.mcpRequestId,
       initiator: deleteDialogProps.initiator,
+      acceptHiddenLinks: origin?.acceptHiddenLinks,
+      askedIn: { kind: 'delete', props: deleteDialogProps },
+      ...(deleteDialogProps.packedBy !== undefined ? { packedBy: deleteDialogProps.packedBy } : {}),
       // A delete creates nothing, so there is never a copy to name.
       duplicateFollowUp: 'nothing',
     }
   }
 
+  /** Opens a confirmed dialog again, as it was: the person decides once more, over what Cmdr can
+   *  tell now. Held while another dialog is up. ❗ Without the keys typed ahead of the first one
+   *  (`pending-press-keys.ts`), or an old Enter would answer it for them. */
+  function reopen(dialog: ConfirmedDialog): void {
+    whenDialogsClear.run(() => {
+      if (dialog.kind === 'delete') state.showDeleteConfirmation({ ...dialog.props, queuedKey: undefined })
+      else state.showTransfer({ ...dialog.props, queuedKey: undefined, queuedOperations: undefined })
+    })
+  }
+
+  /** Connects to the share directly, which turns its switch on: the press is the consent. The
+   *  flow says itself why no connection came of it, and then nothing more happens. */
+  function connectAndAskAgain(error: Pick<HiddenLinksDoubt, 'volumeId' | 'share'>, askAgain: () => void): void {
+    void connectDirectly({ volumeId: error.volumeId, shareName: error.share, onConnected: askAgain })
+  }
+
   const attributesDialog = createAttributesDialog({ startBirthOperation, onRefocus: deps.onRefocus })
+  const tagEditor = createTagEditorSlots({ startBirthOperation, onRefocus: deps.onRefocus })
+  const tagFilter = createTagFilterSlot({ onRefocus: deps.onRefocus })
 
   const programmaticConfirm = createProgrammaticConfirm({
     isTransferDialogOpen: () => showTransferDialog && transferDialogProps !== null,
@@ -768,6 +865,15 @@ export function createDialogState(deps: DialogStateDeps) {
     get attributesDialogProps() {
       return attributesDialog.props
     },
+    get tagEditorProps() {
+      return tagEditor.editor
+    },
+    get tagRenameProps() {
+      return tagEditor.rename
+    },
+    get tagFilterProps() {
+      return tagFilter.opening
+    },
 
     // --- Methods to open dialogs (called from DualPaneExplorer) ---
 
@@ -816,13 +922,43 @@ export function createDialogState(deps: DialogStateDeps) {
     },
 
     /** Opens the delete/trash confirmation, or, with confirmations skipped
-     *  (`confirmation-skip.ts`), trashes right away. A permanent delete always asks. */
-    showDeleteConfirmation(props: DeleteDialogPropsData) {
+     *  (`confirmation-skip.ts`), trashes right away. A permanent delete always asks,
+     *  and with the trash turned off (`trash-preference.ts`) every delete is one. */
+    showDeleteConfirmation(requested: DeleteDialogPropsData) {
+      const props = applyTrashPreference(requested, getSetting('fileOperations.useTrash'))
       deleteDialogProps = props
       const skipped = deps.skipsConfirmations() ? skippedDeleteConfirmation(props) : null
-      if (skipped) state.handleDeleteConfirm(skipped.previewId, skipped.isPermanent)
+      // An F2 typed while the press waited is the dialog's own F2.
+      if (skipped && props.queuedKey === 'F2') state.handleTrashInBackground(skipped.previewId)
+      else if (skipped) state.handleDeleteConfirm(skipped.previewId, skipped.isPermanent)
       else showDeleteDialog = true
     },
+
+    /** Opens the tag editor popover (`tag-editor-slots.svelte.ts`). */
+    showTagEditor(opening: TagEditorOpening) {
+      tagEditor.showEditor(opening)
+    },
+
+    handleTagEditorClose() {
+      tagEditor.closeEditor()
+    },
+
+    /** ⌘R in the tag editor: its rename dialog takes the popover's place. */
+    showTagRename(tag: { name: string; color: number }) {
+      tagEditor.showRename(tag)
+    },
+
+    handleTagRenameConfirm(request: TagRenameRequest, itemCount: number) {
+      tagEditor.confirmRename(request, itemCount)
+    },
+
+    handleTagRenameCancel() {
+      tagEditor.cancelRename()
+    },
+
+    /** Opens "Filter by tag…" (`tag-filter-slot.svelte.ts`). */
+    showTagFilter: tagFilter.show,
+    handleTagFilterClose: tagFilter.closeAndRefocus,
 
     /** Opens the Change attributes dialog (`attributes-dialog.svelte.ts`). */
     showChangeAttributes(props: AttributesDialogPropsData) {
@@ -856,6 +992,8 @@ export function createDialogState(deps: DialogStateDeps) {
       osJunkFiles,
       compressPassword,
       compressEncryptFilenames,
+      compressMovesSources,
+      warnedOfLostStreams,
       newName,
       renameInPlace,
       startInBackground,
@@ -893,12 +1031,15 @@ export function createDialogState(deps: DialogStateDeps) {
         ...(operationType === 'compress' && compressPassword
           ? { compressPassword, ...(compressEncryptFilenames ? { compressEncryptFilenames } : {}) }
           : {}),
+        ...(operationType === 'compress' && compressMovesSources ? { compressMovesSources: true } : {}),
+        ...(operationType === 'move' && warnedOfLostStreams ? { warnedOfLostStreams: true } : {}),
         fileCount: transferDialogProps.fileCount,
         folderCount: transferDialogProps.folderCount,
         mcpRequestId,
         initiator: transferDialogProps.initiator,
         duplicateFollowUp: destinationName ? 'nothing' : transferDialogProps.duplicateFollowUp,
         newName,
+        askedIn: { kind: 'transfer', props: transferDialogProps },
       }
 
       showTransferDialog = false
@@ -963,6 +1104,7 @@ export function createDialogState(deps: DialogStateDeps) {
       const settledOperationId = getForegroundOperationId()
 
       announceCompletion(props, payload, settledOperationId, view)
+      afterCompress(props, payload, settledOperationId)
 
       paneEffects.refreshPanesAfterTransfer()
       paneEffects.clearSourcePaneAfterTransfer()
@@ -1145,6 +1287,40 @@ export function createDialogState(deps: DialogStateDeps) {
       startAgainFromErrorDialog(retry && { ...retry, spaceShortfall: 'proceed' }, 'started anyway')
     },
 
+    /** The error dialog's "Go on anyway", where nobody can tell a share's links from its
+     *  folders: the same operation again, which the person now knows may follow one. */
+    handleTransferErrorGoOnAnyway() {
+      const retry = transferErrorProps?.retry ?? null
+      startAgainFromErrorDialog(retry && { ...retry, acceptHiddenLinks: true }, 'went on despite hidden links')
+    },
+
+    /** The error dialog's "Turn on direct connection" / "Connect directly": connects, then asks
+     *  the question the person had confirmed again (`connectAndAskAgain`). */
+    handleTransferErrorConnectDirectly() {
+      const error = transferErrorProps?.error
+      const retry = transferErrorProps?.retry ?? null
+      if (error?.type !== 'folders_may_be_links' && error?.type !== 'link_on_mount') return
+      settleTransferError()
+      deps.onRefocus()
+      connectAndAskAgain(error, () => {
+        if (retry?.askedIn) reopen(retry.askedIn)
+        // Nothing asked before this one started (a paste), so what the person pressed for is the start.
+        else if (retry) startBirthOperation(retry)
+      })
+    },
+
+    /** The delete dialog's own button for the same: it steps aside for a sign-in sheet, and
+     *  comes back once Cmdr can tell. */
+    handleDeleteConnectDirectly(error: HiddenLinksDoubt) {
+      const props = deleteDialogProps
+      state.handleDeleteCancel()
+      if (props) {
+        connectAndAskAgain(error, () => {
+          reopen({ kind: 'delete', props })
+        })
+      }
+    },
+
     /** The error dialog's "Ask Finder to delete" after a cloud drive refused the trash: a new
      *  trash of exactly the items it kept, allowed to ask Finder (`ask-finder.ts`). */
     handleTransferErrorAskFinder() {
@@ -1250,6 +1426,8 @@ export function createDialogState(deps: DialogStateDeps) {
         deps.onRefocus()
       }
       if (attributesDialog.close()) deps.onRefocus()
+      if (tagEditor.close()) deps.onRefocus()
+      tagFilter.closeAndRefocus()
     },
 
     /**
@@ -1281,6 +1459,8 @@ export function createDialogState(deps: DialogStateDeps) {
       showDeleteDialog = false
       deleteDialogProps = null
       attributesDialog.close()
+      tagEditor.close()
+      tagFilter.close()
       deps.onRefocus()
     },
 
@@ -1290,7 +1470,9 @@ export function createDialogState(deps: DialogStateDeps) {
         showNewFileDialog ||
         showTransferDialog ||
         showDeleteDialog ||
-        attributesDialog.props !== null
+        attributesDialog.props !== null ||
+        tagEditor.isOpen ||
+        tagFilter.opening !== null
       )
     },
 

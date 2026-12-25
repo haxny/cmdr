@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Zeptejte se na víc…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Odeslat zprávu",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -83,6 +87,14 @@
   "askCmdr.tool.listDir.done": "Vypsána složka",
   "@askCmdr.tool.listDir.done": {
     "sourceHash": "5746fef"
+  },
+  "askCmdr.tool.folderSizes.doing": "Počítají se velikosti",
+  "@askCmdr.tool.folderSizes.doing": {
+    "sourceHash": "be764bc"
+  },
+  "askCmdr.tool.folderSizes.done": "Velikosti spočítány",
+  "@askCmdr.tool.folderSizes.done": {
+    "sourceHash": "6463a7b"
   },
   "askCmdr.tool.importantFolders.doing": "Hledají se tvoje důležité složky",
   "@askCmdr.tool.importantFolders.doing": {
@@ -211,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Připraven návrh serveru",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Kontrolují se názvy ve vaší konfiguraci SSH",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Názvy ve vaší konfiguraci SSH zkontrolovány",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Zvažuje se, jestli to stojí za zmínku",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -529,6 +549,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "přímá připojení jsou vypnutá",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "není mezi uloženými servery",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"
@@ -632,6 +656,34 @@
   "askCmdr.tool.preview.status.unreadable": "nelze přečíst",
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
+  },
+  "askCmdr.tool.preview.status.permission": "chybí oprávnění ke čtení",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "vyžaduje heslo",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "poškozený",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "ve formátu, který Cmdr neumí přečíst",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "příliš velký na nahlédnutí dovnitř",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "příliš velký na extrahování",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "nic v něm neodpovídá hledání",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
   },
   "askCmdr.tool.preview.status.unreachable": "mimo dosah",
   "@askCmdr.tool.preview.status.unreachable": {
@@ -825,6 +877,14 @@
   "@askCmdr.spendPause.estimateNote": {
     "sourceHash": "0ca2362"
   },
+  "askCmdr.spendPause.questionNoPrice": "Tato odpověď možná stála víc, než kolik jste nastavili. Pokračovat?",
+  "@askCmdr.spendPause.questionNoPrice": {
+    "sourceHash": "926e4e7"
+  },
+  "askCmdr.spendPause.noPriceNote": "Cmdr nezná cenu tohoto modelu, takže se pro jistotu ptá.",
+  "@askCmdr.spendPause.noPriceNote": {
+    "sourceHash": "ebf24e7"
+  },
   "askCmdr.spendPause.keepGoing": "Pokračovat",
   "@askCmdr.spendPause.keepGoing": {
     "sourceHash": "9d7fd0e"
@@ -832,6 +892,10 @@
   "askCmdr.spendPause.stop": "Zastavit",
   "@askCmdr.spendPause.stop": {
     "sourceHash": "cae7d57"
+  },
+  "askCmdr.spendPause.adjust": "Upravit nebo vypnout",
+  "@askCmdr.spendPause.adjust": {
+    "sourceHash": "d927764"
   },
   "askCmdr.limit.fixed": "Je to pevný limit a žádné nastavení ho nezmění. Pokud ti vadí, <feedback>dej nám vědět</feedback>.",
   "@askCmdr.limit.fixed": {
@@ -848,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Tahle odpověď pořád opakovala stejné vyhledávání a nikam se nedostala. Zkus se zeptat jinak.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr už tuto kartu nemá, takže se vaše zpráva neodeslala. Text je zpátky v poli pro zprávu. Pokud se chcete zeptat s kartou, otevřete u položky znovu „Povězte mi o tom“ a pokračujte odtamtud.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Odpověď se nedokončila. Zkusíš to znovu?",
   "@askCmdr.error.unfinishedReply": {
@@ -896,6 +964,14 @@
   "askCmdr.find.loadedOnly": "Hledá se v načtených zprávách",
   "@askCmdr.find.loadedOnly": {
     "sourceHash": "8b4e09d"
+  },
+  "askCmdr.activity.open": "Aktivita AI",
+  "@askCmdr.activity.open": {
+    "sourceHash": "004ebca"
+  },
+  "askCmdr.wake.activity": "Aktivita AI",
+  "@askCmdr.wake.activity": {
+    "sourceHash": "004ebca"
   },
   "askCmdr.threads.open": "Chaty",
   "@askCmdr.threads.open": {
@@ -1048,6 +1124,14 @@
   "askCmdr.gate.cloudOff.openSettings": "Otevřít nastavení AI",
   "@askCmdr.gate.cloudOff.openSettings": {
     "sourceHash": "973a020"
+  },
+  "askCmdr.gate.consentChanged.title": "Cloudová AI potřebuje váš souhlas s drobnými změnami",
+  "@askCmdr.gate.consentChanged.title": {
+    "sourceHash": "4463d05"
+  },
+  "askCmdr.gate.consentChanged.body": "{platform, select, windows {Cmdr teď může nahlížet do některých dokumentů. Mrkněte prosím v Nastavení, co se změnilo, a cloudovou AI tam zase zapněte.} linuxGnome {Cmdr teď může nahlížet do některých dokumentů. Mrkněte prosím v Předvolbách, co se změnilo, a cloudovou AI tam zase zapněte.} linuxKde {Cmdr teď může nahlížet do některých dokumentů. Mrkněte prosím v okně Nastavit Cmdr, co se změnilo, a cloudovou AI tam zase zapněte.} other {Cmdr teď může nahlížet do některých dokumentů. Mrkněte prosím v Nastavení, co se změnilo, a cloudovou AI tam zase zapněte.}}",
+  "@askCmdr.gate.consentChanged.body": {
+    "sourceHash": "2887258"
   },
   "askCmdr.forget.title": "Zapomenout všechno, co si o tobě Cmdr pamatuje?",
   "@askCmdr.forget.title": {
@@ -1398,6 +1482,22 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "f13c021"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Cmdr nechal položku „{name}“ beze změny: něco ji používá, možná jiná aplikace.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Cmdr nechal {countText} položku beze změny: něco ji používá, možná jiná aplikace.} few {Cmdr nechal {countText} položky beze změny: něco je používá, možná jiná aplikace.} many {Cmdr nechal {countText} položky beze změny: něco je používá, možná jiná aplikace.} other {Cmdr nechal {countText} položek beze změny: něco je používá, možná jiná aplikace.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Položka „{name}“ je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} položka je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.} few {{countText} položky jsou teď pod oběma názvy. Smažte ty, které nepotřebujete.} many {{countText} položky je teď pod oběma názvy. Smažte ty, které nepotřebujete.} other {{countText} položek je teď pod oběma názvy. Smažte ty, které nepotřebujete.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr nemohl odvolat {countText} {count, plural, one {dávku} few {dávky} many {dávky} other {dávek}}. Podrobnosti najdeš v protokolu operací.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1437,6 +1537,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Nastavení.} linuxGnome {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Předvolbách.} linuxKde {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v okně Nastavit Cmdr.} other {Poskytovatel {provider} byl pro Ask Cmdr na pozadí nedostupný, a tak teď Ask Cmdr kontroluje změny méně často. Zkontrolujte klíč API nebo model v Nastavení.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Co je {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Co Cmdr zjistil",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Stav k <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Nedokončeno",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Zkopírovat text od AI",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Pokračovat bez karty",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Co se změnilo: {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}",
   "@askCmdr.wakeDigest.summary": {
@@ -1677,6 +1801,78 @@
   "askCmdr.tool.copy.tried": "Pokus o otevření dialogu kopírování",
   "@askCmdr.tool.copy.tried": {
     "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.copyItems.doing": "Kopírují se soubory",
+  "@askCmdr.tool.copyItems.doing": {
+    "sourceHash": "9d62832"
+  },
+  "askCmdr.tool.copyItems.done": "Požadavek na kopírování vyřízen",
+  "@askCmdr.tool.copyItems.done": {
+    "sourceHash": "705edbe"
+  },
+  "askCmdr.tool.copyItems.tried": "Pokus o kopírování souborů",
+  "@askCmdr.tool.copyItems.tried": {
+    "sourceHash": "a1404a5"
+  },
+  "askCmdr.tool.renameItems.doing": "Přejmenovávají se soubory",
+  "@askCmdr.tool.renameItems.doing": {
+    "sourceHash": "c4c9db3"
+  },
+  "askCmdr.tool.renameItems.done": "Požadavek na přejmenování vyřízen",
+  "@askCmdr.tool.renameItems.done": {
+    "sourceHash": "5a9d1d4"
+  },
+  "askCmdr.tool.renameItems.tried": "Pokus o přejmenování souborů",
+  "@askCmdr.tool.renameItems.tried": {
+    "sourceHash": "e139b10"
+  },
+  "askCmdr.tool.compressItems.doing": "Komprimují se soubory",
+  "@askCmdr.tool.compressItems.doing": {
+    "sourceHash": "e73644e"
+  },
+  "askCmdr.tool.compressItems.done": "Požadavek na komprimování vyřízen",
+  "@askCmdr.tool.compressItems.done": {
+    "sourceHash": "c4b01df"
+  },
+  "askCmdr.tool.compressItems.tried": "Pokus o komprimování souborů",
+  "@askCmdr.tool.compressItems.tried": {
+    "sourceHash": "3a751b9"
+  },
+  "askCmdr.tool.moveItems.doing": "Přesouvají se soubory",
+  "@askCmdr.tool.moveItems.doing": {
+    "sourceHash": "a5860e0"
+  },
+  "askCmdr.tool.moveItems.done": "Požadavek na přesun vyřízen",
+  "@askCmdr.tool.moveItems.done": {
+    "sourceHash": "2654aee"
+  },
+  "askCmdr.tool.moveItems.tried": "Pokus o přesun souborů",
+  "@askCmdr.tool.moveItems.tried": {
+    "sourceHash": "3e4bfd6"
+  },
+  "askCmdr.tool.trashItems.doing": "Odstraňují se soubory",
+  "@askCmdr.tool.trashItems.doing": {
+    "sourceHash": "52d686d"
+  },
+  "askCmdr.tool.trashItems.done": "Požadavek na odstranění vyřízen",
+  "@askCmdr.tool.trashItems.done": {
+    "sourceHash": "521b63b"
+  },
+  "askCmdr.tool.trashItems.tried": "Pokus o odstranění souborů",
+  "@askCmdr.tool.trashItems.tried": {
+    "sourceHash": "6003533"
+  },
+  "askCmdr.tool.extractArchive.doing": "Extrahuje se archiv",
+  "@askCmdr.tool.extractArchive.doing": {
+    "sourceHash": "c83a55a"
+  },
+  "askCmdr.tool.extractArchive.done": "Požadavek na extrahování vyřízen",
+  "@askCmdr.tool.extractArchive.done": {
+    "sourceHash": "50301b9"
+  },
+  "askCmdr.tool.extractArchive.tried": "Pokus o extrahování archivu",
+  "@askCmdr.tool.extractArchive.tried": {
+    "sourceHash": "d596bd7"
   },
   "askCmdr.tool.move.doing": "Otevírá se dialog přesouvání",
   "@askCmdr.tool.move.doing": {
@@ -2245,5 +2441,13 @@
   "askCmdr.tool.outcome.protected": "ponecháno v soukromí",
   "@askCmdr.tool.outcome.protected": {
     "sourceHash": "6a22c60"
+  },
+  "askCmdr.tool.operationStatus.doing": "Kontroluje se operace",
+  "@askCmdr.tool.operationStatus.doing": {
+    "sourceHash": "aa1cae0"
+  },
+  "askCmdr.tool.operationStatus.done": "Operace zkontrolována",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "e6069eb"
   }
 }

@@ -95,6 +95,11 @@ export interface SelectionInfoFeed {
   applyFolderSizes: (folders: FolderSizes[]) => void
   /** Drop the entry (the listing loader calls this when a new listing starts). */
   clearEntry: () => void
+  /**
+   * Drop the entry and the stats, for a pane that left its folder with no listing to follow
+   * (a picked server still connecting): the footer would go on counting the old folder's files.
+   */
+  clear: () => void
   /** Cancel the pending debounce/throttle. Call from `onDestroy`. */
   cleanup: () => void
 }
@@ -202,13 +207,15 @@ export function createSelectionInfoFeed(deps: SelectionInfoFeedDeps): SelectionI
     try {
       // Backend rows (the `..` row taken out), in the shape the selection already holds.
       const selection = toBackendSelection(deps.getMirrorSelection(), deps.getHasParent())
-      stats = await getListingStats(
+      const read = await getListingStats(
         listingId,
         deps.getIncludeHidden(),
         isEmptySelection(selection) ? undefined : selection,
       )
+      // Counts of a listing the pane has left belong to the old folder.
+      if (deps.getListingId() === listingId) stats = read
     } catch {
-      stats = null
+      if (deps.getListingId() === listingId) stats = null
     }
   }
 
@@ -248,7 +255,7 @@ export function createSelectionInfoFeed(deps: SelectionInfoFeedDeps): SelectionI
 
     const cursorIndex = deps.getCursorIndex()
     const e = snap.entries[cursorIndex]
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- runtime bounds guard; cursor can point past entries after delete-sync (see comment above)
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- runtime bounds guard; cursor can point past entries after delete-sync (see comment above)
     if (!e) {
       entry = null
       return
@@ -307,6 +314,10 @@ export function createSelectionInfoFeed(deps: SelectionInfoFeedDeps): SelectionI
     },
     clearEntry: () => {
       entry = null
+    },
+    clear: () => {
+      entry = null
+      stats = null
     },
     cleanup: () => {
       debouncedFetchEntry.cancel()

@@ -39,7 +39,7 @@ pub(super) fn folder(tag: &str, volume: &str, files: &[(&str, Vec<u8>)]) -> (Tes
     let listing = TestListing::new()
         .volume(volume)
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
 }
@@ -508,10 +508,10 @@ fn a_tag_session_whose_rename_session_vanished_is_removed_on_next_use() {
 
 #[test]
 fn a_reachable_non_root_volume_is_listed_but_read_only() {
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     use cmdr_local::LocalPosixVolume;
     get_volume_manager().register_if_absent(
-        "tag-editor-share",
+        &cmdr_fs::volume::VolumeId::from_wire("tag-editor-share"),
         std::sync::Arc::new(LocalPosixVolume::local_folder("Share", "/", crate::volume_host::host())),
     );
     let (dir, listing) = folder("tag-editor-share-dir", "tag-editor-share", &[("a.mp3", mp3_frames())]);
@@ -820,9 +820,10 @@ fn book(tag: &str) -> (TestDir, TestListingGuard, String) {
     let listing = TestListing::new()
         .volume("root")
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
-    let opened = crate::multi_rename::session::open_for_tags(listing.id(), true, Some(&[0]), 0).expect("opens");
+    let opened =
+        crate::multi_rename::session::open_for_tags(listing.id().as_str(), true, Some(&[0]), 0).expect("opens");
     (dir, listing, opened.session_id)
 }
 
@@ -837,9 +838,10 @@ fn one_folder_opened_from_its_parent_shows_bare_file_names() {
     let listing = TestListing::new()
         .volume("root")
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
-    let opened = crate::multi_rename::session::open_for_tags(listing.id(), true, Some(&[0]), 0).expect("opens");
+    let opened =
+        crate::multi_rename::session::open_for_tags(listing.id().as_str(), true, Some(&[0]), 0).expect("opens");
     let id = opened.session_id;
     let view = open(&id, false).expect("the tag session opens");
     let names: Vec<&str> = view.tracks.iter().map(|row| row.file_name.as_str()).collect();

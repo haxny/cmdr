@@ -10,11 +10,11 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use super::reading::{ListingDir, located, single_entry};
+use super::reading::{LinkFollow, ListingDir, located, single_entry};
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{DirectoryChange, MutationEvent};
+use cmdr_fs::volume::{DirectoryChange, MutationEvent, VolumeId};
 
 /// Patches the listing cache after a mutation on a LOCAL-FS-backed volume: stats
 /// the affected entry through `std::fs` and turns it into the right
@@ -37,7 +37,7 @@ use cmdr_fs::volume::{DirectoryChange, MutationEvent};
 /// has already succeeded and a watcher event may still land.
 pub fn patch_listing_after_local_mutation(
     listings: &dyn ListingHost,
-    volume_id: &str,
+    volume_id: &VolumeId,
     parent_path: &Path,
     mutation: MutationEvent,
 ) {
@@ -68,7 +68,7 @@ pub fn patch_listing_after_local_mutation(
         listings,
         volume_id,
         &host_path,
-        &ListingDir::new(os, app.as_deref().map(Cow::Borrowed)),
+        &ListingDir::new(os, app.as_deref().map(Cow::Borrowed), LinkFollow::of(listings)),
         mutation,
     );
 }
@@ -77,13 +77,15 @@ pub fn patch_listing_after_local_mutation(
 /// hears of as its app path `parent_path`.
 pub(crate) fn patch_after_local_mutation(
     listings: &dyn ListingHost,
-    volume_id: &str,
+    volume_id: &VolumeId,
     parent_path: &AppPath,
     parent: &ListingDir<'_>,
     mutation: MutationEvent,
 ) {
+    // One answer per mutation, never per entry.
+    let follow = LinkFollow::of(listings);
     let restat = |name: &str| match parent.named_child(name) {
-        Some((os, row)) => single_entry(&os, row).map_err(|e| {
+        Some((os, row)) => single_entry(&os, row, &follow).map_err(|e| {
             log::warn!("notify_mutation: couldn't stat {}: {}", LogPrivate::path(&os), e);
         }),
         None => {

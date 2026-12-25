@@ -12,7 +12,7 @@
 //! retained failure.
 //!
 //! **A retry is a NEW operation**, with the same sources, destination, and
-//! conflict policy, and four things reset, the same four the foreground's
+//! conflict policy, and five things reset, the same five the foreground's
 //! `retryPropsFrom` resets (❗ keep the two in step):
 //!
 //! - **No preview**: the backend refuses a second claim on one preview, and the
@@ -24,6 +24,8 @@
 //! - **No source binding**: the binding is a promise to whoever started the
 //!   original (`source_binding.rs`), and the person clicking Retry is looking at
 //!   the row, not at that promise.
+//! - **No warning about lost data** (`warned_of_lost_streams`): the dialog that
+//!   showed it is long gone, so a move keeps what the destination can't store.
 //!
 //! Everything else a start does, the retry does too, because it IS a start: it
 //! queues behind a busy lane like any operation, and one that waited checks its
@@ -41,6 +43,7 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::StartAgain;
 use super::super::types::{VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::Presence;
 use cmdr_operation_log::types::Initiator;
 
 /// Which start a retry runs again.
@@ -81,6 +84,7 @@ impl RetryRecipe {
         VolumeCopyConfig {
             preview_id: None,
             pre_known_conflicts: Vec::new(),
+            warned_of_lost_streams: false,
             ..self.config.clone()
         }
     }
@@ -106,11 +110,14 @@ impl RetryRecipe {
                     .await
             }
             RetryStart::Move => {
+                // A move that failed part way already moved some sources: re-sending them
+                // would fail the retry on the first one, so only what's still there goes.
+                let sources = self.sources_still_there(engine).await?;
                 engine
                     .start_volume_move(
                         events,
                         self.source_volume_id.clone(),
-                        self.source_paths.clone(),
+                        sources,
                         self.dest_volume_id.clone(),
                         self.dest_path.clone(),
                         config,
@@ -119,6 +126,29 @@ impl RetryRecipe {
                     )
                     .await
             }
+        }
+    }
+
+    /// The recipe's sources the source volume still has. Only ever shortens the list, so it
+    /// can't lose anything; when none is left the retry refuses typed, naming the first.
+    async fn sources_still_there(&self, engine: &Operations) -> Result<Vec<AppPathBuf>, WriteOperationError> {
+        let Some(volume) = engine.host().volumes().get(&self.source_volume_id) else {
+            // The route says what's wrong with the volume.
+            return Ok(self.source_paths.clone());
+        };
+        let mut left = Vec::with_capacity(self.source_paths.len());
+        for source in &self.source_paths {
+            // Dropped only when the volume SAYS it's gone: a refusal or a dropped session is
+            // `Unknown`, and the retry keeps that source for its own start to answer.
+            if volume.presence(source).await != Presence::Absent {
+                left.push(source.clone());
+            }
+        }
+        match (left.is_empty(), self.source_paths.first()) {
+            (true, Some(first)) => Err(WriteOperationError::SourceNotFound {
+                path: crate::transfer::volume::failed_path_text(first),
+            }),
+            _ => Ok(left),
         }
     }
 }
@@ -154,6 +184,7 @@ mod tests {
             pre_known_conflicts: vec!["a.txt".into()],
             leaves: crate::types::TransferLeaves::single("renamed.txt"),
             conflict_resolution: crate::types::ConflictResolution::Skip,
+            warned_of_lost_streams: true,
             ..VolumeCopyConfig::default()
         };
         let recipe = RetryRecipe {
@@ -170,6 +201,7 @@ mod tests {
 
         assert_eq!(retry.preview_id, None);
         assert!(retry.pre_known_conflicts.is_empty());
+        assert!(!retry.warned_of_lost_streams, "no warning is on screen at a Retry");
         assert_eq!(retry.leaves, crate::types::TransferLeaves::single("renamed.txt"));
         assert_eq!(retry.conflict_resolution, crate::types::ConflictResolution::Skip);
     }

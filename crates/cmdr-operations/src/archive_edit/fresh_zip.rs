@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::Runtime as Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -21,6 +22,8 @@ use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{AesMode, CompressionMethod, System, ZipWriter};
 
 use super::super::types::{ArchivePassword, CompressSettings};
+use super::fresh_sidecars::SidecarWork;
+pub(super) use super::fresh_zip_error::FreshZipError;
 
 use cmdr_fs::volume::{StreamLength, VolumeError, VolumeReadStream};
 
@@ -191,18 +194,6 @@ impl FreshZipCancellation {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum FreshZipError {
-    Cancelled,
-    Source { entry: String, message: String },
-    CountMismatch { entry: String, expected: u64, actual: u64 },
-    Zip(String),
-    OutputClosed,
-    SourceChannelClosed,
-    WorkerStart(String),
-    ProducerPanicked,
-}
-
 pub(super) struct FreshZipOutput {
     stream: FreshZipStream,
     completion: FreshZipCompletion,
@@ -356,7 +347,13 @@ pub(super) fn spawn_fresh_zip(
         level,
         ..CompressSettings::default()
     };
-    spawn_fresh_zip_with_progress(entries, &settings, None, FreshZipCancellation::new(None))
+    spawn_fresh_zip_with_progress(
+        entries,
+        &settings,
+        None,
+        FreshZipCancellation::new(None),
+        SidecarWork::default(),
+    )
 }
 
 /// Starts the producer thread. It takes its own clone of the level and the
@@ -367,6 +364,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
     settings: &CompressSettings,
     progress: Option<FreshZipProgressObserver>,
     cancellation: FreshZipCancellation,
+    sidecars: SidecarWork,
 ) -> Result<FreshZipOutput, FreshZipError> {
     let level = settings.level;
     let password = settings.password().cloned();
@@ -383,6 +381,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
                 output_tx,
                 &worker_cancellation,
                 progress.as_ref(),
+                &sidecars,
             );
             let _ = terminal_tx.send(result);
         })
@@ -458,7 +457,17 @@ fn produce(
     tx: mpsc::Sender<OutputMessage>,
     cancellation: &FreshZipCancellation,
     progress: Option<&FreshZipProgressObserver>,
+    sidecars: &SidecarWork,
 ) -> Result<u64, FreshZipError> {
+    sidecars.start_over();
+    let readers = sidecars.readers;
+    let note_held = |index: usize, sidecar: &[u8]| {
+        if let Some(held) = &sidecars.held
+            && let Some(print) = cmdr_archive::mutator::sidecar_holds(sidecar)
+        {
+            held.lock_ignore_poison().insert(index, print);
+        }
+    };
     let output = ChannelWriter {
         tx,
         pending: Vec::with_capacity(CHUNK_BYTES),
@@ -468,7 +477,7 @@ fn produce(
     let mut zip = ZipWriter::new_stream(output);
     let mut source_bytes_done = 0;
     let mut entries_done = 0;
-    for mut entry in entries {
+    for (index, mut entry) in entries.into_iter().enumerate() {
         checkpoint(cancellation)?;
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
@@ -496,9 +505,11 @@ fn produce(
                 .map_err(map_zip)?;
             // A folder made from a local one carries its xattrs in a sidecar.
             if let FreshZipSource::Local(path) = &entry.source
-                && let Some(sidecar) = cmdr_archive::mutator::local_folder_sidecar(path)
+                && let Some(sidecar) = (readers.at)(path)
             {
+                sidecars.take(&entry.name)?;
                 write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
+                note_held(index, &sidecar);
             }
             entries_done += 1;
             report_progress(progress, entries_done, source_bytes_done)?;
@@ -513,7 +524,7 @@ fn produce(
         let carries_sidecar = matches!(entry.source, FreshZipSource::Local(_));
         let actual = match &mut entry.source {
             FreshZipSource::Local(path) | FreshZipSource::LocalWithoutSidecar(path) => {
-                let mut file = std::fs::File::open(&*path).map_err(|error| FreshZipError::Source {
+                let mut file = cmdr_fs::disk::open(&*path).map_err(|error| FreshZipError::Source {
                     entry: entry.name.clone(),
                     message: error.to_string(),
                 })?;
@@ -527,7 +538,7 @@ fn produce(
                     progress,
                 )?;
                 if carries_sidecar {
-                    sidecar = cmdr_archive::mutator::local_file_sidecar(&file);
+                    sidecar = (readers.of_file)(&file);
                 }
                 actual
             }
@@ -575,7 +586,9 @@ fn produce(
             });
         }
         if let Some(sidecar) = sidecar {
+            sidecars.take(&entry.name)?;
             write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
+            note_held(index, &sidecar);
         }
         entries_done += 1;
         report_progress(progress, entries_done, source_bytes_done)?;

@@ -52,7 +52,6 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
-  moveFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   onWriteProgress: vi.fn((cb: (event: Record<string, unknown>) => void) => {
@@ -427,6 +426,17 @@ describe('TransferProgressDialog Rollback — while a move removes the originals
     expect(rollback.disabled, 'a disabled button drops out of the tab order, taking the why with it').toBe(false)
     expect(readTooltipOnFocus(rollback)).toBe(ALREADY_LANDED_TOOLTIP)
   })
+
+  it.each(['crossVolumeMove', 'archiveRewrite'] as const)(
+    'says so for a move that never could roll back too (%s): its own reason is about the time before',
+    async (support) => {
+      registry.rollbackSupport = support
+      const target = await sweeping()
+      const rollback = buttonByText(target, 'Rollback')
+      expect(rollback, 'Rollback button present').toBeTruthy()
+      if (rollback) expect(readTooltipOnFocus(rollback)).toBe(ALREADY_LANDED_TOOLTIP)
+    },
+  )
 
   it('leaves Cancel enabled, which is the button that still does something', async () => {
     const target = await sweeping()

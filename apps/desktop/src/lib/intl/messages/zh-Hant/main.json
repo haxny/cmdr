@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr 沒有連線，因為環境變數 {variable} 裡的代理伺服器位址無法使用。在你修正或刪除這個變數並重新啟動 Cmdr 之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr 沒有連線，因為「{systemSettings} > 網路」裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。} windows {Cmdr 沒有連線，因為「設定 > 網路和網際網路」裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。} other {Cmdr 沒有連線，因為系統的網路設定裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "已開啟 {opened, plural, other {# 個資料夾}}。還有 {dropped} 個放不下，因為一個窗格最多只能有 {limit} 個分頁。",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"
@@ -282,5 +290,25 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr 想從 /usr/local/bin 移除「cmdr」指令。",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr 會在選單列中繼續執行} windows {Cmdr 會在通知區域中繼續執行} other {Cmdr 會在系統匣中繼續執行}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。} other {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "77e1ed1"
+  },
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。} other {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。}}",
+  "@main.backgroundClose.bodyAgents": {
+    "sourceHash": "5b78706"
+  },
+  "main.backgroundClose.gotIt": "知道了",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {結束 Cmdr} other {結束 Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

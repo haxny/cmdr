@@ -334,9 +334,10 @@ Navigation routing:
 - `navigate()`'s `commitPathFromListing` drop-foreign-listings policy treats `'search-results'` like `'network'`: a
   landed path that doesn't start with `search-results://` is dropped (the two virtual namespaces are uniformly opaque to
   `isPathOnVolume`). See § "The stale-listing token + drop-foreign-listings policy" in Gotchas below.
-- `openSearchSnapshotInPane(snapshotId, pane?)` is the public entry point the SearchDialog calls (via +page.svelte's
-  `handleOpenSearchInPane`). It routes through `navigate({ to: { snapshot }, source: 'user' })` so pushed history
-  entries flow through `pushHistoryEntry`, which increments the snapshot refcount via the snapshot-store integration.
+- `openSearchSnapshotInPane(snapshotId, pane?, { inPlace }?)` is the public entry point the SearchDialog calls (via
+  +page.svelte's `handleOpenSearchInPane`). It opens a new tab first (⌥⏎) unless `inPlace` (quick find, which reuses the
+  current tab). It routes through `navigate({ to: { snapshot }, source: 'user' })` so pushed history entries flow
+  through `pushHistoryEntry`, which increments the snapshot refcount via the snapshot-store integration.
 
 Breadcrumb: `VolumeBreadcrumb` recognises `volumeId === 'search-results'` and reads the friendly label from
 `getSnapshot(id).label` (with "Search" as fallback). The label itself is the snapshot's `label` field, which the search
@@ -565,15 +566,17 @@ and actionable error experience.
 
 ### How it works
 
-1. `listing-error` Tauri event arrives with `{ message, friendly?: ListingError }`
+1. `listing-error` Tauri event arrives with `{ message, error?: ListingError }`
 2. Does the path still exist? → if gone, auto-navigate to nearest valid parent (not an error state)
-3. Path exists but listing failed → render `ErrorPane` (if `friendly` is present) or raw error div (if not)
+3. Path exists but listing failed → render `ErrorPane` (if `error` is present) or raw error div (if not)
 
 ### `ErrorPane.svelte`
 
-Receives a typed `ListingError` from Rust and words it here: Rust classifies (reason, category, provider, action kind,
-retry hint) and ships zero prose, `renderListingError` picks the message factory and applies the provider override. The
-pipeline and both sides' recipes: `docs/guides/error-handling.md`.
+`FilePane` keeps the typed `ListingError` (`listingError`) and derives the words `ErrorPane` shows (`friendlyError`), ❌
+never storing the rendered copy: a stored one stayed in the old language after a language switch (#2235). Rust
+classifies (reason, category, provider, action kind, retry hint) and ships zero prose, `renderListingError` picks the
+message factory and applies the provider override. The pipeline and both sides' recipes:
+`docs/guides/error-handling.md`.
 
 - **Title**: large text, always in accent color. A glyph via `<Icon>` signals severity: ⚠ `triangle-alert` in warning
   color for transient, ⊘ `circle-alert` in error color for serious, no icon for needs-action
@@ -596,7 +599,7 @@ pipeline and both sides' recipes: `docs/guides/error-handling.md`.
 ### For future agents
 
 The error messages and provider suggestions live on the **frontend** (`#lib/error-messages/`); Rust ships only a typed,
-word-free `ListingError` (reason + params + category + detected provider). `ErrorPane` resolves the copy via
+word-free `ListingError` (reason + params + category + detected provider). `FilePane` resolves the copy via
 `renderListingError` (`#lib/error-messages/listing-error.ts`), which picks the base message from the listing/git factory
 and applies the provider-suggestion override. To change wording, add an error state, or add a provider: edit
 `#lib/error-messages/` (and keep the frozen parity test green). See
@@ -611,9 +614,9 @@ button types, or new sections). The content flexibility comes from markdown rend
 The debug window has an "Error pane preview" section that can trigger any error state on either pane. The flow is
 cross-window: debug page calls `preview_friendly_error` (Tauri command, `#[cfg(debug_assertions)]` only) to get a real
 `ListingError` from Rust, then emits `debug-inject-error` via `emitTo('main', ...)`. The main window's `+page.svelte`
-listens for this event and calls `explorerRef.injectError(pane, friendly)`, which delegates to
-`FilePane.injectError(friendly)` setting the `friendlyError` state directly. Reset works via `debug-reset-error` which
-re-navigates the pane (clearing `friendlyError` in `loadDirectory`).
+listens for this event and calls `explorerRef.injectError(pane, error)`, which delegates to
+`FilePane.injectError(error)` setting the `listingError` state directly. Reset works via `debug-reset-error` which
+re-navigates the pane (clearing `listingError` in `loadDirectory`).
 
 ## Key decisions
 

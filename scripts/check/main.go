@@ -43,12 +43,12 @@ type cliFlags struct {
 	appNames          []string
 	checkNames        []string
 	ciMode            bool
-	includeSlow       bool
+	includeSlow       bool // add the slow lanes (scoped to the branch unless `all`)
 	onlySlow          bool
 	fast              bool
 	preRelease        bool // run only the IsPreRelease checks (before a release tag, and nightly in CI)
-	preLand           bool // the `pre-land` preset: `--fast` plus what CI catches beyond it, scoped to the branch (`preland.go`)
-	withFixtures      bool // with `pre-land`: add the Docker fixture lane, scoped to the branch's crates
+	all               bool // the whole suite, whatever the branch touches (`branch_scope.go`)
+	withFixtures      bool // on a branch-scoped run: add the Docker fixture lane, scoped to the branch's crates
 	failFast          bool
 	noLog             bool
 	quiet             bool   // the default: collapse passing checks into a one-line count; stream only warns, failures, skips, and changes. `-v` turns it off
@@ -58,9 +58,10 @@ type cliFlags struct {
 	graph             bool   // render the DependsOn graph (with weights + lanes) and exit
 	graphFormat       string // tree (default) | mermaid | dot
 	docsGraph         bool   // render the doc-discoverability tree (rooted at AGENTS.md) and exit
+	moduleMap         bool   // print the app crate's top-level module map and exit
 	printNightly      bool   // print the pinned nightly toolchain (used by CI) and exit
 	printCargoModules bool   // print the pinned cargo-modules version (used by CI) and exit
-	printNextest      bool   // print the pinned cargo-nextest version (used by CI) and exit
+	installNextest    bool   // install the pinned cargo-nextest (used by CI) and exit
 	printCargoFuzz    bool   // print the pinned cargo-fuzz version (used by CI) and exit
 	// print the CMDR_RUST_TEST_SCOPE value for the change since this ref ("-": paths on stdin) and exit
 	printRustTestScope string
@@ -167,7 +168,7 @@ func main() {
 	}
 
 	checksToRun = applyLaneFilters(checksToRun, flags)
-	checksToRun = scopePreLand(rootDir, flags, checksToRun)
+	checksToRun = scopeToBranch(rootDir, flags, checksToRun)
 
 	// Plan the input-fingerprint cache BEFORE pnpm install and fixture bring-up, so
 	// a run whose container/node checks are all cache hits never starts containers
@@ -176,8 +177,8 @@ func main() {
 	checksToRun = plan.toRun
 
 	// After planning, so a run whose Rust lanes are all cache hits never scans
-	// `target/` (`rcgu_prune.go`).
-	pruneStaleRcguIfNeeded(rootDir, checksToRun)
+	// `target/` (`target_prune.go`).
+	pruneTargetIfNeeded(rootDir, checksToRun)
 
 	ensurePnpmIfNeeded(ctx, checksToRun, flags.quiet)
 
@@ -191,7 +192,7 @@ func main() {
 		defer fixtures.Stop()
 	}
 
-	runChecks(ctx, checksToRun, plan, flags.failFast, flags.noLog, flags.quiet, namedOnly(flags))
+	runChecks(ctx, checksToRun, plan, shareMachine(flags), flags.failFast, flags.noLog, flags.quiet, namedOnly(flags))
 }
 
 // namedOnly is the checks a run asked for by name, or nil when it also used an
@@ -233,12 +234,16 @@ func ensurePnpmIfNeeded(ctx *checks.CheckContext, checksToRun []checks.CheckDefi
 // lane rules, in the established order. Extracted from main() to keep it under
 // the gocyclo threshold.
 func applyLaneFilters(checksToRun []checks.CheckDefinition, flags *cliFlags) []checks.CheckDefinition {
-	checksToRun = checks.FilterDisabledChecks(checksToRun, laneFilterNames(flags))
+	checksToRun = checks.FilterDisabledChecks(checksToRun, flags.checkNames)
 	checksToRun = checks.FilterPreReleaseChecks(checksToRun, flags.preRelease, flags.checkNames)
 	checksToRun = checks.FilterSlowChecks(checksToRun, flags.includeSlow)
-	checksToRun = checks.FilterCIOnlyChecks(checksToRun, flags.ciMode, laneFilterNames(flags))
+	checksToRun = checks.FilterCIOnlyChecks(checksToRun, flags.ciMode, flags.checkNames)
 	checksToRun = checks.FilterFastChecks(checksToRun, flags.fast, flags.checkNames)
-	return filterOnlySlow(checksToRun, flags.onlySlow)
+	checksToRun = filterOnlySlow(checksToRun, flags.onlySlow)
+	if isMilestoneRun(flags) {
+		checksToRun = addMilestoneLanes(checksToRun)
+	}
+	return checksToRun
 }
 
 // handleGraphFlag renders the dependency graph and reports whether it handled
@@ -253,21 +258,6 @@ func handleGraphFlag(flags *cliFlags, checksToRun []checks.CheckDefinition) bool
 		os.Exit(1)
 	}
 	return true
-}
-
-// filterOnlySlow keeps only the slow checks when --only-slow is set, else
-// returns the input unchanged.
-func filterOnlySlow(checksToRun []checks.CheckDefinition, onlySlow bool) []checks.CheckDefinition {
-	if !onlySlow {
-		return checksToRun
-	}
-	var slow []checks.CheckDefinition
-	for _, c := range checksToRun {
-		if c.IsSlow {
-			slow = append(slow, c)
-		}
-	}
-	return slow
 }
 
 // setupStackOrchestratorIfNeeded inspects the planned check set for any check
@@ -294,7 +284,7 @@ func setupStackOrchestratorIfNeeded(rootDir string, checksToRun []checks.CheckDe
 // positional selectors (and by --app / the group flags). ValidateCheckNames
 // rejects any check ID/nickname that would shadow one, because positional
 // resolution tries check names first.
-var reservedSelectorNames = []string{"desktop", "website", "api-server", "dashboard", "scripts", "crates", "rust", "svelte", "go", preLandSelector}
+var reservedSelectorNames = []string{"desktop", "website", "api-server", "dashboard", "scripts", "crates", "rust", "svelte", "go"}
 
 // parseFlags parses command-line flags and positional selectors (check
 // names, app names, and tech groups, in any order and mix; commas work too).
@@ -313,11 +303,12 @@ func parseFlags(args []string) (*cliFlags, error) {
 		checkNames        stringSlice
 		ciMode            = fs.Bool("ci", false, "Disable auto-fixing (for CI)")
 		verbose           = fs.Bool("verbose", false, "Print a line per check instead of the collapsed summary")
-		includeSlow       = fs.Bool("include-slow", false, "Include slow checks (excluded by default)")
+		includeSlow       = fs.Bool("include-slow", false, "Add the slow lanes the branch can affect (every slow lane with --all)")
 		onlySlow          = fs.Bool("only-slow", false, "Run only slow checks")
 		fast              = fs.Bool("fast", false, "Run only the curated fast pre-commit check set")
 		preRelease        = fs.Bool("pre-release", false, "Run only the pre-release gates (release.sh runs them before tagging)")
-		withFixtures      = fs.Bool("with-fixtures", false, "With pre-land: add the Docker fixture lane, scoped to the crates the branch touches")
+		all               = fs.Bool("all", false, "Run every lane, not only those the branch can affect (slow ones with --include-slow)")
+		withFixtures      = fs.Bool("with-fixtures", false, "Add the Docker fixture lane to a branch-scoped run, for the crates the branch touches")
 		failFast          = fs.Bool("fail-fast", false, "Stop on first failure")
 		noLog             = fs.Bool("no-log", false, "Disable CSV stats logging")
 		allowMain         = fs.Bool("allow-main", false, "Allow running in the main clone instead of a worktree")
@@ -326,9 +317,10 @@ func parseFlags(args []string) (*cliFlags, error) {
 		graph             = fs.Bool("graph", false, "Render the check dependency graph (with CPU weights + size lanes) and exit")
 		graphFormat       = fs.String("graph-format", "tree", "Graph output format: tree | mermaid | dot")
 		docsGraph         = fs.Bool("docs-graph", false, "Render the doc-discoverability tree (CLAUDE.md / DETAILS.md / docs, rooted at AGENTS.md) and exit")
+		moduleMap         = fs.Bool("module-map", false, "Print which top-level module of the app crate uses which, with the two-way pairs, and exit")
 		printNightly      = fs.Bool("print-nightly", false, "Print the pinned nightly toolchain cargo-udeps runs on, and exit")
 		printCargoModules = fs.Bool("print-cargo-modules-version", false, "Print the pinned cargo-modules version module-cycles runs on, and exit")
-		printNextest      = fs.Bool("print-nextest-version", false, "Print the pinned cargo-nextest version the test lanes run on, and exit")
+		installNextest    = fs.Bool("install-nextest", false, "Install the pinned cargo-nextest the test lanes run on, unless it's there, and exit")
 		printCargoFuzz    = fs.Bool("print-cargo-fuzz-version", false, "Print the pinned cargo-fuzz version the fuzz lane runs on, and exit")
 		printRustScope    = fs.String("print-rust-test-scope", "", "Print the Rust test scope (CMDR_RUST_TEST_SCOPE) for the change since this ref, or for the paths on stdin with -, and exit")
 		printHostArgs     = fs.Bool("print-host-cargo-args", false, "Print the package selection and features every host cargo lane passes, one argument per line, and exit")
@@ -371,6 +363,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		onlySlow:     *onlySlow,
 		fast:         *fast,
 		preRelease:   *preRelease,
+		all:          *all,
 		withFixtures: *withFixtures,
 		failFast:     *failFast,
 		noLog:        *noLog || *ciMode,
@@ -384,9 +377,10 @@ func parseFlags(args []string) (*cliFlags, error) {
 		graph:              *graph,
 		graphFormat:        *graphFormat,
 		docsGraph:          *docsGraph,
+		moduleMap:          *moduleMap,
 		printNightly:       *printNightly,
 		printCargoModules:  *printCargoModules,
-		printNextest:       *printNextest,
+		installNextest:     *installNextest,
 		printCargoFuzz:     *printCargoFuzz,
 		printRustTestScope: *printRustScope,
 		printHostCargoArgs: *printHostArgs,
@@ -400,10 +394,10 @@ func parseFlags(args []string) (*cliFlags, error) {
 		return nil, err
 	}
 
-	// Named checks (positional or --check) run even when slow, and so do the
-	// pre-land preset's hand-picked lanes; group/app selectors keep the default lanes.
-	flags.includeSlow = slowIncluded(flags, *includeSlow || *onlySlow)
-	if err := validatePreLandFlags(flags); err != nil {
+	// Named checks (positional or --check) run even when slow; group/app selectors
+	// keep the default lanes.
+	flags.includeSlow = *includeSlow || *onlySlow || len(flags.checkNames) > 0
+	if err := validateScopeFlags(flags); err != nil {
 		return nil, err
 	}
 	return flags, nil
@@ -481,8 +475,6 @@ func applySelector(flags *cliFlags, name string) bool {
 		flags.svelteOnly = true
 	case "go":
 		flags.goOnly = true
-	case preLandSelector:
-		flags.preLand = true
 	default:
 		return false
 	}
@@ -493,7 +485,7 @@ func applySelector(flags *cliFlags, name string) bool {
 // run's passes into the cache, and prints the summary.
 // `named` is the checks the caller asked for by name (empty for any other
 // selection), which the quiet summary spells out.
-func runChecks(ctx *checks.CheckContext, checksToRun []checks.CheckDefinition, plan *cachePlan, failFast, noLog, quiet bool, named []string) {
+func runChecks(ctx *checks.CheckContext, checksToRun []checks.CheckDefinition, plan *cachePlan, budget cpuBudget, failFast, noLog, quiet bool, named []string) {
 	if !quiet {
 		total := len(checksToRun) + len(plan.cached)
 		if len(plan.cached) > 0 {
@@ -513,6 +505,7 @@ func runChecks(ctx *checks.CheckContext, checksToRun []checks.CheckDefinition, p
 
 	startTime := time.Now()
 	runner := NewRunner(ctx, checksToRun, plan.cached, failFast, noLog, quiet)
+	runner.budget = budget
 	failed, failedChecks := runner.Run()
 
 	// Record this run's passing fingerprints (no-op when caching is disabled).
@@ -529,6 +522,7 @@ func runChecks(ctx *checks.CheckContext, checksToRun []checks.CheckDefinition, p
 			fmt.Printf("%s⏱️  Total runtime: %s%s\n", colorYellow, formatDuration(totalDuration), colorReset)
 			printFailure(failedChecks)
 		}
+		printLandingNotice(runner.RunStates())
 		printAutoFixNotice(dirtyBefore, gitDirtyFiles(ctx.RootDir))
 		// After the auto-fix notice, so it's the very last thing read: when it
 		// fires, every failure above it is noise from a stale build cache and the
@@ -537,6 +531,7 @@ func runChecks(ctx *checks.CheckContext, checksToRun []checks.CheckDefinition, p
 		os.Exit(1)
 	}
 	printSuccess(quiet, runner, totalDuration, named)
+	printLandingNotice(runner.RunStates())
 	// Last line of the run, on purpose: the summary is where a reader stops, and a
 	// rewrite of a committed file is the one thing a green summary hides.
 	printAutoFixNotice(dirtyBefore, gitDirtyFiles(ctx.RootDir))
@@ -694,11 +689,12 @@ func showUsage() {
 	fmt.Println("    --ci                     Disable auto-fixing (for CI)")
 	fmt.Println("    --allow-main, -m         Allow running in the main clone instead of a worktree")
 	fmt.Println("    -v, --verbose            Print a line per check and every output whole, uncapped (--ci implies it)")
-	fmt.Println("    --include-slow           Include slow checks (excluded by default)")
-	fmt.Println("    --only-slow              Run only slow checks")
+	fmt.Println("    --include-slow           Add the slow lanes the branch can affect (with --all: every slow lane)")
+	fmt.Println("    --only-slow              Run only the slow checks, all of them")
 	fmt.Println("    --fast                   Run only the curated fast pre-commit check set")
 	fmt.Println("    --pre-release            Run only the pre-release gates (release.sh runs them before tagging)")
-	fmt.Println("    --with-fixtures          With pre-land: add the Docker fixture lane, scoped to the branch's crates")
+	fmt.Println("    --all                    Run every lane, not only those the branch can affect (slow ones with --include-slow)")
+	fmt.Println("    --with-fixtures          Add the Docker fixture lane to a branch-scoped run, for the branch's crates")
 	fmt.Println("    --fresh                  Bypass the input-fingerprint cache: run everything selected, then refresh it")
 	fmt.Println("                             (named checks run fresh anyway, except svelte-tests-related and eslint-typecheck-*)")
 	fmt.Println("    --exact                  Run only the selected checks, without the doc lanes a scoped run adds")
@@ -707,9 +703,10 @@ func showUsage() {
 	fmt.Println("    --graph                  Render the check dependency graph (weights + lanes) and exit")
 	fmt.Println("    --graph-format FORMAT    Graph output format: tree (default) | mermaid | dot")
 	fmt.Println("    --docs-graph             Render the doc-discoverability tree (rooted at AGENTS.md) and exit")
+	fmt.Println("    --module-map             Print which top-level module of the app crate uses which, with the two-way pairs, and exit")
 	fmt.Println("    --print-nightly          Print the pinned nightly toolchain cargo-udeps runs on, and exit")
 	fmt.Println("    --print-cargo-modules-version  Print the pinned cargo-modules version module-cycles runs on, and exit")
-	fmt.Println("    --print-nextest-version  Print the pinned cargo-nextest version the test lanes run on, and exit")
+	fmt.Println("    --install-nextest        Install the pinned cargo-nextest the test lanes run on, unless it's there, and exit")
 	fmt.Println("    --print-cargo-fuzz-version  Print the pinned cargo-fuzz version the fuzz lane runs on, and exit")
 	fmt.Println("    --print-rust-test-scope REF  Print which crates' Rust tests the change since REF can affect (- reads paths from stdin), and exit")
 	fmt.Println("    --print-host-cargo-args  Print the package selection and features every host cargo lane passes, one per line, and exit")
@@ -717,19 +714,19 @@ func showUsage() {
 	fmt.Println("    --ensure-e2e-binary     Build the E2E binary unless the one on disk matches this tree, print its path, and exit")
 	fmt.Println("    -h, --help               Show this help message")
 	fmt.Println()
-	fmt.Println("If nothing is named, runs all non-slow checks for all apps.")
+	fmt.Println("If nothing is named, runs the checks this branch can affect (all of them on main, or with --all).")
 	fmt.Println("Passing checks collapse into one summary line; warns, failures, skips, and changes always print.")
 	fmt.Println("An output over 40 lines prints as an excerpt plus the path to its full text (-v prints it whole).")
 	fmt.Println()
 	fmt.Println("EXAMPLES:")
-	fmt.Println("    pnpm check                       # Run all checks")
+	fmt.Println("    pnpm check                       # Per milestone and before landing: what the branch can affect")
+	fmt.Println("    pnpm check --all                 # Every default lane, whatever the branch touches")
 	fmt.Println("    pnpm check oxfmt                 # Run one check")
 	fmt.Println("    pnpm check clippy rustfmt        # Run several checks")
 	fmt.Println("    pnpm check rust                  # Run the Rust group")
 	fmt.Println("    pnpm check website -v            # Run website checks, one line per check")
-	fmt.Println("    pnpm check --include-slow        # Include slow checks")
+	fmt.Println("    pnpm check --include-slow        # The same, plus the slow lanes the branch can affect (E2E)")
 	fmt.Println("    pnpm check --fast                # Pre-commit lane (fastest)")
-	fmt.Println("    pnpm check pre-land              # Before pnpm land: --fast plus what CI catches beyond it, scoped to the branch")
 	fmt.Println("    pnpm check --ci --fail-fast      # CI mode, stop on first failure")
 	fmt.Println()
 	fmt.Println("Available checks:")

@@ -16,7 +16,7 @@
  * mocks explorer/viewer modules nothing else here touches.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
@@ -29,7 +29,12 @@ import type { ContextUsage } from './ask-cmdr-context-usage'
 const { triggerState, flags, costMock, consentState, railSettings, dismissSessions } = vi.hoisted(() => {
   // Plain mutable objects, so the gate blocks can move them before mounting. Annotations, not
   // `as`: the lint auto-fix strips an assertion it thinks is unnecessary.
-  const consentState: { accepted: boolean | null; acceptedAt: number | null } = { accepted: true, acceptedAt: null }
+  const consentState: { accepted: boolean | null; acceptedAt: number | null; changed: 'documents' | 'several' | null } =
+    {
+      accepted: true,
+      acceptedAt: null,
+      changed: null,
+    }
   const railSettings: Record<string, unknown> = { 'askCmdr.enabled': true, 'ai.provider': 'off' }
   return {
     consentState,
@@ -40,6 +45,7 @@ const { triggerState, flags, costMock, consentState, railSettings, dismissSessio
       conversationId: null as number | null,
       messages: [] as unknown[],
       attachments: [] as unknown[],
+      returnedText: null,
     },
     flags: { longChat: false },
     costMock: vi.fn<(id: number) => Promise<unknown>>(),
@@ -52,6 +58,7 @@ const { triggerState, flags, costMock, consentState, railSettings, dismissSessio
 // changes nothing for the others.
 vi.mock('./ask-cmdr-trigger.svelte', () => ({
   askCmdrState: triggerState,
+  unstoredCard: () => null,
   longChatNudge: () => (flags.longChat ? 'soft' : null),
   dismissLongChatNudge: vi.fn(),
   hasOlderMessages: () => false,
@@ -232,6 +239,36 @@ describe('AskCmdrGate a11y', () => {
   it('the cloud AI off gate has no a11y violations', async () => {
     const target = await mountGate('cloudOff')
     await expectNoA11yViolations(target)
+    target.remove()
+  })
+
+  it('the cloud gate says the terms changed for someone who had agreed to an earlier version', async () => {
+    consentState.changed = 'documents'
+    onTestFinished(() => {
+      consentState.changed = null
+    })
+    const target = await mountGate('cloudOff')
+    const gate = target.querySelector('.ask-cmdr-gate')
+    expect(gate?.querySelector('h2')?.textContent).toBe('Cloud AI needs your consent to slight changes')
+    const body = gate?.querySelector('p')
+    expect(body?.textContent).toBe(
+      'Cmdr can now look into some docs. Pls see what changed in Settings, and turn cloud AI back on there.',
+    )
+    // Focus lands on the button, so the group has to carry the text along with its name.
+    expect(gate?.getAttribute('aria-describedby')).toBe(body?.id)
+    await expectNoA11yViolations(target)
+    gate?.querySelector('button')?.click()
+    expect(openCloudConsentSettings).toHaveBeenCalledWith('ask-cmdr-cloud-gate')
+    target.remove()
+  })
+
+  it('never calls it a slight change for someone from the oldest consent', async () => {
+    consentState.changed = 'several'
+    onTestFinished(() => {
+      consentState.changed = null
+    })
+    const target = await mountGate('cloudOff')
+    expect(target.querySelector('.ask-cmdr-gate h2')?.textContent).toBe('Cloud AI is off')
     target.remove()
   })
 
@@ -655,6 +692,7 @@ describe('AskCmdrToolLine a11y', () => {
               sizeBytes: 1200,
               line: 4,
               snippet: 'hello',
+              matches: ['docs/hello.txt'],
               status: null,
             },
             {
@@ -664,6 +702,7 @@ describe('AskCmdrToolLine a11y', () => {
               sizeBytes: null,
               line: null,
               snippet: null,
+              matches: [],
               status: 'missing',
             },
           ],

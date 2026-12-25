@@ -279,9 +279,9 @@ func TestEveryWorkspaceMemberIsOwned(t *testing.T) {
 }
 
 // rustLaneFilters are the ci.yml filters that start a Rust test lane: the Linux
-// lane, the fixtures lane, and the macOS lane. They share `rust-inputs` (a YAML
+// lane, the fixtures lane, the macOS lane, and the Windows lane. They share `rust-inputs` (a YAML
 // anchor) and each adds its own lane file and composite actions.
-var rustLaneFilters = []string{"rust", "rust-fixtures", "rust-macos"}
+var rustLaneFilters = []string{"rust", "rust-fixtures", "rust-macos", "rust-windows"}
 
 // rustFilterPaths returns the include patterns of the Rust lanes' filters in
 // ci.yml, anchors expanded (`parseCIFilters`), `!` exclusions dropped, deduplicated.
@@ -468,7 +468,9 @@ func resolveLiteral(root, sourceDir, memberDir, literal string) []string {
 		// hit it (`.git/config`, `.git/HEAD`) name paths inside temp repos the git tests
 		// build, and they only resolve here where `.git` is a directory (a plain clone, as
 		// on CI); in a worktree it's a file. Seen on PR #968's CI, 2026-11-05.
-		if rel == ".git" || strings.HasPrefix(rel, ".git"+string(filepath.Separator)) {
+		// Nor is what cargo built: `target/debug/cmdr-cli` names a path in a temp folder too, and
+		// is really there once somebody built the CLI.
+		if top, _, _ := strings.Cut(filepath.ToSlash(rel), "/"); top == ".git" || top == "target" {
 			continue
 		}
 		if _, err := os.Stat(c); err == nil {
@@ -476,6 +478,29 @@ func resolveLiteral(root, sourceDir, memberDir, literal string) []string {
 		}
 	}
 	return out
+}
+
+// TestABuiltFileIsNoRead: the answer can't depend on what was built here.
+func TestABuiltFileIsNoRead(t *testing.T) {
+	root := t.TempDir()
+	member := filepath.Join(root, "crates", "tool")
+	for _, file := range []string{"target/debug/tool", "docs/targets.md"} {
+		at := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(at, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, literal := range []string{"target/debug/tool", "../../target/debug/tool"} {
+		if got := resolveLiteral(root, member, member, literal); len(got) != 0 {
+			t.Errorf("%s counts as a read of %v", literal, got)
+		}
+	}
+	if got := resolveLiteral(root, member, member, "docs/targets.md"); len(got) != 1 {
+		t.Errorf("a committed file resolved to %v", got)
+	}
 }
 
 func onlyHops(segments []string) bool {
@@ -512,10 +537,10 @@ var manifestDirHopRE = regexp.MustCompile(`CARGO_MANIFEST_DIR(?:[^\n]*\n){0,6}?[
 // hop, each with why its read needs no rule. A new one fails the test until it
 // lands here or its read lands in `rustTestScopeRules`.
 var rustScopeHopFiles = map[string]string{
-	"apps/desktop/src-tauri/src/operations_host/backend_suites/copy_bench.rs": "climbs out of the repo to the sibling smb2 checkout's `.env`",
-	"crates/cmdr-git/src/bench.rs":                                            "locates `target/` for its generated fixture; reads nothing tracked",
-	"crates/cmdr-operations/src/golden_trace_tests.rs":                        "the `.parent()` creates the dir of an in-crate golden file",
-	"apps/desktop/src-tauri/src/tools/read/inspect/tests.rs":                  "the `.parent()` spells the encoding fixtures' path with no `..`; `rustTestScopeRules` classifies them",
+	"crates/cmdr-operations/tests/backend_suites/copy_bench.rs": "climbs out of the repo to the sibling smb2 checkout's `.env`",
+	"crates/cmdr-git/src/bench.rs":                              "locates `target/` for its generated fixture; reads nothing tracked",
+	"crates/cmdr-operations/src/golden_trace_tests.rs":          "the `.parent()` creates the dir of an in-crate golden file",
+	"apps/desktop/src-tauri/src/tools/read/inspect/tests.rs":    "the `.parent()` spells the encoding fixtures' path with no `..`; `rustTestScopeRules` classifies them",
 }
 
 // TestNoUnseenManifestDirHops covers the scan's blind spot: a path built by
@@ -597,6 +622,18 @@ func TestEveryOutOfCrateReadIsClassified(t *testing.T) {
 		if !slices.Contains(d.Seeds, r.reader) {
 			t.Errorf("%s reads %s (%q), but a change there seeds %v, not %s: add %s to the readers of its rule",
 				r.source, r.path, r.literal, d.Seeds, r.reader, r.reader)
+		}
+	}
+}
+
+// TestTheBuiltRunnerIsNoChange: the lanes build the check tool into the checkout before
+// they scope, and an untracked file counts as changed. The Windows lane's `check.exe` wasn't
+// ignored, so every scope there came out as "all" (run 50952369214, 2026-12-22).
+func TestTheBuiltRunnerIsNoChange(t *testing.T) {
+	root := repoRootForTest(t)
+	for _, binary := range []string{"scripts/check/check", "scripts/check/check.exe"} {
+		if _, err := gitStdout(root, "check-ignore", "-q", binary); err != nil {
+			t.Errorf("%s isn't git-ignored, so building it widens every Rust test scope to %q: %v", binary, rustTestScopeAll, err)
 		}
 	}
 }

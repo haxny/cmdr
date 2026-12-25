@@ -84,7 +84,7 @@
   },
   "ai-agent": {
     "chosen": "tác nhân",
-    "forms": "the agent → tác nhân",
+    "forms": "the agent → tác nhân; the built-in agent (Cmdr’s own, vs an AI client or other AI apps) → tác nhân tích hợp sẵn, chip and source label Tác nhân tích hợp sẵn (built-in → tích hợp sẵn, as the catalog’s SMB tích hợp sẵn của macOS and MS menu tích hợp sẵn)",
     "confidence": "high",
     "sources": "Microsoft terminology (agent → tác nhân); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
   },
@@ -125,7 +125,8 @@
     "chosen": "Cho phép",
     "confidence": "high",
     "exceptions": {
-      "servers.refusal.reservedPortRequired": "The quoted “Allow connections from non-privileged ports” is a NAS app's own English switch label (no vi NAS UI in the pile), kept verbatim so the reader finds it."
+      "servers.refusal.reservedPortRequired": "The quoted “Allow connections from non-privileged ports” is a NAS app's own English switch label (no vi NAS UI in the pile), kept verbatim so the reader finds it.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Cho phép / Cho phép tất cả; Android's own button quoted bare as Cho phép; not allowed → không được phép",
     "sources": "MS terminology (Allow … → Cho phép …), macOS TCC (REQUEST_ACCESS_ALLOW), AOSP usb_debugging_allow = Cho phép"
@@ -263,11 +264,12 @@
       "errors.write.trashRefused.suggestion.notPermitted": "Windows branch: File Explorer asks for administrator permission, a request (xin quyền), not a question",
       "sync.guard.actionOutsideMode": "English 'asks for something' means a row requests an action, not the ask-me option; Vietnamese says yêu cầu."
     },
-    "accept": ["Ask Cmdr"],
+    "accept": ["Ask Cmdr", "nhờ"],
     "chosen": "hỏi",
     "confidence": "high",
     "forms": "option hỏi mỗi lần (ask each time)",
-    "sources": "macOS Finder (hỏi in prompts)"
+    "sources": "macOS Finder (hỏi in prompts)",
+    "note": "nhờ is \"ask someone to do something\" (a request: Hãy nhờ tác nhân đề xuất lại), hỏi is \"ask a question\" and the ask-each-time option."
   },
   "ask-cmdr": {
     "chosen": "Ask Cmdr",
@@ -512,7 +514,10 @@
     "chosen": "xóa",
     "confidence": "high",
     "forms": "clearing a field, search, or list removes no files",
-    "sources": "macOS AppKit (Xóa)"
+    "sources": "macOS AppKit (Xóa)",
+    "exceptions": {
+      "fileExplorer.tagFilter.clear": "unchecks the picked tags, so bỏ chọn (the deselect ruling); xóa thẻ would read as deleting the tags from files. Tentative: reference pile absent"
+    }
   },
   "client": {
     "chosen": "máy khách",
@@ -2681,7 +2686,15 @@
       "multiRename.preset.removeDiacritics": "Same letter transform as `multiRename.removeDiacritics`, so the identical `Bỏ dấu`.",
       "commands.multiRenameRemoveDiacritics.label": "Quotes the checkbox `multiRename.removeDiacritics` byte for byte (`Bật/tắt “Bỏ dấu”`), so it carries that key's `bỏ dấu` exception.",
       "compare.text.row.removed": "A diff line that exists only in the left file: text deleted from the file, not an item taken off a list, so xóa (git vi: xóa bỏ dòng; catalog fileExplorer.git.status.deleted Đã xóa)",
-      "compare.text.notice.coarse": "Removed lines in a diff are deleted text, not an item taken off a list, so khối dòng đã xóa pairs with compare.text.row.removed Đã xóa"
+      "compare.text.notice.coarse": "Removed lines in a diff are deleted text, not an item taken off a list, so khối dòng đã xóa pairs with compare.text.row.removed Đã xóa",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.linkLeadsBack.message": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.foldersMayBeLinks.sameFolder.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.linkActsOnTarget.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)",
+      "errors.write.linkLeadsBack.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (xóa)"
     },
     "forms": "taking an item off a list while it lives on → gỡ bỏ (one form, even with an object); the tag row → Gỡ bỏ “{color}”; forget a saved item → Quên; strip diacritics → bỏ dấu",
     "sources": "Xfce Thunar (_Remove → Gỡ bỏ), GNOME Nautilus (Gỡ bỏ ổ đĩa một cách an toàn)"
@@ -2789,7 +2802,8 @@
     "confidence": "high",
     "decision": "Nhật ký thao tác",
     "forms": "Roll back / Rolling back / Rolled back / Partly rolled back → Hoàn tác / Đang hoàn tác / Đã hoàn tác / Đã hoàn tác một phần; Roll back the rest → Hoàn tác phần còn lại; Roll back selected → Hoàn tác mục đã chọn; the rollback tooltip's Stop → Dừng lại",
-    "sources": "macOS AppKit (Undo → Hoàn tác); catalog"
+    "sources": "macOS AppKit (Undo → Hoàn tác); catalog",
+    "note": "Undo and Rollback are both Hoàn tác, so a sentence naming the two says where the second one lives: Hoàn tác …, kể cả từ Nhật ký thao tác (`settings.fileOperations.useTrash.turnOffConfirm`)."
   },
   "root-folder": {
     "accept": ["thư mục bắt đầu"],
@@ -3332,7 +3346,10 @@
     "confidence": "tentative",
     "decision": "Hàng đợi thao tác: \"operation queue\"",
     "forms": "the narrow copy-or-move sense only (the transfer dialog); the queue says thao tác",
-    "sources": "descriptive (lần + truyền)"
+    "sources": "descriptive (lần + truyền)",
+    "exceptions": {
+      "menu.tray.noTransfers": "the tray menu lists every running operation (copy, move, delete, compress, tag), so it takes the queue's thao tác, wider than the copy-or-move lần truyền"
+    }
   },
   "trash": {
     "chosen": "thùng rác",
@@ -4278,5 +4295,129 @@
     "confidence": "high",
     "forms": "Change attributes (dialog, command, menu) → Thay đổi thuộc tính (macOS AppKit Undo “Thay đổi Thuộc tính”, sentence-cased); a named dialog → hộp thoại Thay đổi thuộc tính; changed the attributes of N items → Đã thay đổi thuộc tính của N mục; putting the old attributes back → đặt lại thuộc tính cũ (as đặt lại thẻ cũ)",
     "sources": "macOS AppKit Undo.json (Change Attributes → Thay đổi Thuộc tính); MS TBX attribute (file sense: read-only, hidden, archive) → thuộc tính; Total Commander WCMD.LNG 5041 Đổi thuộc tính; Nautilus/Thunar/Dolphin Properties → Thuộc tính"
+  },
+  "chip": {
+    "chosen": "huy hiệu",
+    "accept": ["nút lọc"],
+    "confidence": "tentative",
+    "forms": "an informational pill (the repository chip) → huy hiệu, as settings.fileExplorer.git.showRepoChip.label; a toggle filter chip the user switches on and off (the AI activity window) → nút lọc",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Hiển thị huy hiệu kho); the pile has no UI-pill sense (MS chip → mạch tích hợp, the hardware)"
+  },
+  "interrupted": {
+    "chosen": "bị gián đoạn",
+    "confidence": "high",
+    "forms": "status label Bị gián đoạn (errors.listing.interrupted.title, activity.proposal.interrupted); the noun in prose → gián đoạn (Kiểu gián đoạn này)",
+    "sources": "macOS AppKit (Connection interrupted → Kết nối bị gián đoạn); catalog",
+    "accept": ["gián đoạn"]
+  },
+  "private-key": {
+    "chosen": "khóa riêng tư",
+    "accept": ["khóa riêng"],
+    "confidence": "high",
+    "forms": "Private keys (a label) → Khóa riêng tư; any file holding a private key → mọi tệp chứa khóa riêng tư",
+    "sources": "Microsoft terminology (private key → khóa riêng tư); catalog (ai.cloudConsent.askCmdr.protectedContents); GNOME Seahorse says Khóa riêng"
+  },
+  "notification-area": {
+    "chosen": "khu vực thông báo",
+    "confidence": "high",
+    "forms": "the windows branch's place for a background app's icon: trong khu vực thông báo",
+    "sources": "Microsoft terminology (notification area → khu vực thông báo; vùng trạng thái is the rarer alternative)"
+  },
+  "system-tray": {
+    "chosen": "khay hệ thống",
+    "confidence": "high",
+    "forms": "the Linux branch's place for a background app's icon: trong khay hệ thống; the macOS branch says thanh menu",
+    "sources": "KDE kwalletd6.po and plasma-desktop (system tray → khay hệ thống); Microsoft terminology (system tray → khay hệ thống)"
+  },
+  "file-flag": {
+    "chosen": "cờ",
+    "confidence": "high",
+    "sources": "Microsoft TBX flag (a marker used by a computer) → cờ; catalog fileOperations.attributes.flags → Cờ; git.po cờ chỉ mục",
+    "forms": "Flags: {flags} → Cờ: {flags}"
+  },
+  "append-only": {
+    "chosen": "chỉ ghi thêm",
+    "confidence": "tentative",
+    "sources": "No pile hit for Append-only; built from the catalog's Ghi (write, fileOperations.attributes.write) and Chỉ đọc (read-only); MS append → gắn thêm is a table-query sense",
+    "forms": "flag name → Chỉ ghi thêm"
+  },
+  "no-dump": {
+    "chosen": "không sao lưu",
+    "confidence": "tentative",
+    "sources": "No pile hit for nodump; MS TBX dump (a duplicate for safeguarding) → bản sao lưu, so the flag reads as its effect",
+    "forms": "flag name → Không sao lưu"
+  },
+  "spreadsheet": {
+    "chosen": "bảng tính",
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER_24_2 → Bảng tính; Microsoft terminology: spreadsheet → bảng tính; GNOME nautilus.po → Bảng tính"
+  },
+  "spreadsheet-sheet": {
+    "chosen": "trang tính",
+    "confidence": "high",
+    "sources": "Microsoft terminology: sheet (Excel worksheet) → trang tính",
+    "avoid": [
+      {
+        "form": "phiếu",
+        "why": "Microsoft's data-grid sense; reads as a slip or ballot"
+      },
+      {
+        "form": "trang",
+        "why": "bare trang is a page"
+      }
+    ]
+  },
+  "presentation": {
+    "chosen": "bài thuyết trình",
+    "confidence": "high",
+    "sources": "macOS AppKit Close Presentation → Đóng Bài thuyết trình; Finder MT37.2_presentation_V1",
+    "avoid": [
+      {
+        "form": "bản trình bày",
+        "why": "Microsoft's word; macOS and everyday speech say bài thuyết trình"
+      },
+      {
+        "form": "trình diễn",
+        "why": "GNOME's word; reads as a performance"
+      }
+    ],
+    "exceptions": {
+      "onboarding.stepAi.table.searchWith": "The user's own spoken request quoted as an example (bài trình bày), already shipped; it names talks, not the file kind."
+    }
+  },
+  "cloud-ai-terms": {
+    "chosen": "danh sách những gì Cmdr gửi đi",
+    "accept": ["những gì Cmdr gửi đi"],
+    "confidence": "tentative",
+    "sources": "Shipped ai.cloudConsent.disclosureTitle (Những gì Cmdr gửi đi)",
+    "avoid": [
+      {
+        "form": "điều khoản",
+        "why": "reads as the terms of service, which the app calls điều khoản và điều kiện"
+      }
+    ]
+  },
+  "difference": {
+    "chosen": "khác biệt",
+    "forms": "Hiển thị khác biệt…; Khác biệt đầu tiên; the adjective Different → khác nhau",
+    "confidence": "high",
+    "sources": "TC vi 6203, git vi; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "siêu dữ liệu",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "siêu dữ liệu bổ sung"
+  },
+  "alternate-data-stream": {
+    "chosen": "luồng dữ liệu thay thế",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
+  },
+  "ssh-config": {
+    "chosen": "cấu hình SSH",
+    "confidence": "high",
+    "sources": "Microsoft terminology: configuration file → tệp cấu hình; GNOME cấu hình VPN",
+    "forms": "trong cấu hình SSH của bạn; a proxy command → lệnh proxy (Microsoft keeps proxy)"
   }
 }

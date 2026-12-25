@@ -20,7 +20,7 @@
 
 use std::collections::HashSet;
 use std::ffi::{CString, OsStr};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
@@ -30,6 +30,7 @@ use std::path::Path;
 use cmdr_fs::attr_buf::{self, Attr, BadRecord, Record, Request, Timespec, VDIR, VLNK, VREG, type_bits};
 use cmdr_fs::entry::{FileEntry, get_group_name, get_owner_name, is_hidden_by_name};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::metadata::{ListedFlags, UserFlags};
 
 use super::{
     AddedAt, ListingDir, ListingTally, Pick, Row, entry_from_lstat, minimal_row, read_dir_entries, single_entry,
@@ -273,7 +274,7 @@ fn entry_from_record(
         // today's minimal row needs to know whether it's a link, which only an
         // unerrored record's valid type can say.
         let hint = if record.error == 0 { record.obj_type } else { None };
-        return match entry_from_lstat(&path, row, dot_hidden, added) {
+        return match entry_from_lstat(&path, row, dot_hidden, added, dir.follow()) {
             Ok(entry) => Ok(Some(entry)),
             Err(row) => hint
                 .map(|obj_type| Some(minimal_row(row, obj_type == VLNK, dot_hidden)))
@@ -288,7 +289,7 @@ fn entry_from_record(
             name: row.name.clone(),
             path: row.path.clone(),
         };
-        return Ok(Some(match single_entry(&path, row) {
+        return Ok(Some(match single_entry(&path, row, dir.follow()) {
             Ok(entry) => FileEntry {
                 is_hidden: entry.is_hidden || dot_hidden.contains(&*entry.name.wire()),
                 ..entry
@@ -301,8 +302,9 @@ fn entry_from_record(
     // `getattrlistbulk` never follows a link: a link's folderness is its
     // target's, one `stat` away, while everything else stays the link's own.
     let is_symlink = attrs.obj_type == VLNK;
-    let target_is_dir = is_symlink && fs::metadata(&path).is_ok_and(|m| m.is_dir());
+    let target_is_dir = is_symlink && dir.follow().target_is_dir(&path);
     let is_dir = attrs.obj_type == VDIR || target_is_dir;
+    let is_symlink = is_symlink && !super::hides_its_links(&path);
     // `Metadata::is_file()`: a regular file, never a link, device, or socket.
     let regular = attrs.file.filter(|_| attrs.obj_type == VREG);
 
@@ -321,6 +323,7 @@ fn entry_from_record(
         is_hidden: is_hidden_by_name(&name.wire())
             || attrs.flags & libc::UF_HIDDEN != 0
             || dot_hidden.contains(&*name.wire()),
+        listed_flags: ListedFlags::from_user(UserFlags::from_st_flags(attrs.flags)),
         ..FileEntry::new(name, row_path, is_dir, is_symlink)
     }))
 }

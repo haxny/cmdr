@@ -75,9 +75,11 @@ fn opened(tag: &str, files: &[&str]) -> (TestDir, TestListingGuard, String) {
     let listing = TestListing::new()
         .volume("root")
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
+        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
-    let id = open_for_tags(listing.id(), true, None, 0).expect("opens").session_id;
+    let id = open_for_tags(listing.id().as_str(), true, None, 0)
+        .expect("opens")
+        .session_id;
     (dir, listing, id)
 }
 

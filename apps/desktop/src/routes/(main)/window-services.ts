@@ -33,9 +33,11 @@ import { startWakeToast, stopWakeToast } from '#lib/ask-cmdr/wake-toast.svelte.j
 import { startSecurityNotices, stopSecurityNotices } from '#lib/security-notices/security-notices.js'
 import { startStateRecoveryNotices, stopStateRecoveryNotices } from '#lib/state-recovery/state-recovery.js'
 import { startUnsavedListNotices, stopUnsavedListNotices } from '#lib/state-recovery/unsaved-lists.js'
+import { startRefusedProxyNotice, stopRefusedProxyNotice } from '#lib/refused-proxy/refused-proxy-notice.js'
 import { startDragOutEventBridge } from '#lib/file-explorer/drag/drag-out-event-bridge.js'
 import { startOsMountNoticeBridge } from '#lib/file-explorer/network/os-mount-notice-bridge.js'
 import { startLeftoverNoticeBridge } from '#lib/file-operations/leftover-notice-bridge.js'
+import { startRenamedItemsBackNotices } from '#lib/file-operations/renamed-items-back.js'
 import { startOpenWithCopyBridge } from '#lib/file-explorer/open-with-copy-bridge.js'
 import { startOpenRuleSetBridge } from '#lib/open-rules/rule-set-bridge.js'
 import { initQuickLookListeners } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
@@ -45,6 +47,10 @@ import {
 } from '#lib/file-operations/operation-conflict.svelte.js'
 import { startSourcesGoneHost, stopSourcesGoneHost } from '#lib/file-operations/sources-gone.svelte.js'
 import { startLockedSourcesHost, stopLockedSourcesHost } from '#lib/file-operations/locked-sources.svelte.js'
+import {
+  startUnopenableArchiveHost,
+  stopUnopenableArchiveHost,
+} from '#lib/file-operations/unopenable-archive.svelte.js'
 import {
   initOperationSessions,
   destroyOperationSessions,
@@ -68,9 +74,10 @@ import { startLowDiskSpaceEventBridge } from '#lib/low-disk-space/event-bridge.s
 import { startEditTagsMenuGate } from '#lib/multi-rename/tag-editor/edit-tags-menu-gate.js'
 import { startFocusedPaneMenuGate } from '#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js'
 import { startSortMenuSync } from '#lib/file-explorer/pane/sorting/sort-menu-sync.svelte.js'
+import { startFullColumnsMenuSync } from '#lib/file-explorer/pane/full-columns-menu-sync.svelte.js'
 import { initSnapshotPurge, destroySnapshotPurge } from '#lib/search/snapshot-purge.js'
 import { getSetting } from '#lib/settings/index.js'
-import { drainPendingReveals } from '#lib/tauri-commands/index.js'
+import { backgroundMainReady, drainPendingReveals, drainPendingSettingsLink } from '#lib/tauri-commands/index.js'
 import { startRevealActivationNotice } from '#lib/reveal/reveal-activation-notice.js'
 import { startRevealTabsDroppedNotice } from '#lib/reveal/reveal-tabs-dropped-notice.js'
 import { startRevealNotShownNotice } from '#lib/reveal/reveal-not-shown-notice.js'
@@ -142,6 +149,7 @@ export function startEarlyWindowServices(scope: MountScope): void {
   scope.add(startFocusedPaneMenuGate())
   // Check View > Sort by's column and order on what the focused pane asked for.
   scope.add(startSortMenuSync())
+  scope.add(startFullColumnsMenuSync())
   // Seed and subscribe the suggestions badge. The seed is not redundant with the subscription:
   // suggestions never expire, so a group proposed in an earlier session is already waiting
   // before anything emits.
@@ -175,6 +183,10 @@ export function startEarlyWindowServices(scope: MountScope): void {
   // a full disk), with "Try again". This window only, for the same reason as the two above.
   scope.add(stopUnsavedListNotices)
   void startUnsavedListNotices()
+  // Say once when a proxy setting Cmdr can't use stops its connections. This window only, for the
+  // same reason, and early: the launch's own first request can be the one that's stopped.
+  scope.add(stopRefusedProxyNotice)
+  void startRefusedProxyNotice()
 }
 
 /**
@@ -291,6 +303,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
       s.add(stopLockedSourcesHost)
       await startLockedSourcesHost()
     },
+    // The question a compress asks, before it packs anything, when Cmdr couldn't open its archive.
+    async (s) => {
+      s.add(stopUnopenableArchiveHost)
+      await startUnopenableArchiveHost()
+    },
     () => setupWindowFocusListener(listenerCtx),
     // Notes double-clicks and window drags, so a selection utility's synthetic ⌘C right after
     // one doesn't copy files (`gesture-copy-guard.ts`).
@@ -338,6 +355,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     async (s) => {
       s.add(await startLeftoverNoticeBridge())
     },
+    // The notice that an item has a name again which a batch rename had left hidden, found at
+    // launch or when its drive came back. It drains a queue, so nothing found before this is missed.
+    async (s) => {
+      s.add(await startRenamedItemsBackNotices())
+    },
     // "Open with" copy notices: `open-with-copy-refused` turns a file inside an archive that
     // couldn't be copied out for the chosen app (too big, damaged) into a warning toast, or, for
     // a locked one, the explorer's password prompt, and `open-with-copy-launched` says the app
@@ -378,6 +400,18 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // straight away and does the pane move on its own runtime. See `src-tauri/src/reveal/CLAUDE.md`.
     () => {
       void drainPendingReveals()
+    },
+    // Same ordering rule for the `cmdr://settings/…` link that launched Cmdr: after
+    // `setupDialogListeners`, which hears it. After the reveal, so Settings ends up in front.
+    () => {
+      void drainPendingSettingsLink()
+    },
+    // A window background mode rebuilt is ready: tools may act again, and what the menu bar item
+    // asked for while there was no window (open the queue, search, quit) runs now. Same ordering
+    // rule as the drain above, since those arrive as `execute-command`. A no-op on a first launch.
+    // `src-tauri/src/background/`.
+    () => {
+      void backgroundMainReady()
     },
     // The palette's "Install “cmdr” command" row names what it would do; it learns where the
     // command stands here and on every focus-gain (`listener-setup.ts`).

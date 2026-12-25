@@ -13,9 +13,10 @@ import { commands, events, type MouseNavDirection, type OpenSettings } from '#li
 import { forwardIpc, listenEvent, listenVoidEvent } from './ipc-types'
 
 /**
- * The unified menu / cross-window command relay. Rust's `on_menu_event` and the
- * MCP dialog/app tools emit this to the main window; the settings window's
- * License section emits it too (via `emitExecuteCommand`). `commandId` is a bare
+ * The unified menu / cross-window command relay. Rust's `on_menu_event`, the Dock
+ * menu, and the MCP dialog tools emit this to the main window, each naming its
+ * `road`; the settings window's License section emits it too (via
+ * `emitExecuteCommand`, `road: otherWindow`). `commandId` is a bare
  * string across IPC; the main-window listener narrows it to a registry
  * `CommandId` before dispatching.
  */
@@ -29,7 +30,7 @@ export const onExecuteCommand = listenEvent(() => events.executeCommand)
  * listener narrows it; `rust-command-id-drift.test.ts` pins it).
  */
 export function emitExecuteCommand(commandId: string): Promise<void> {
-  return events.executeCommand.emit({ commandId, road: 'relay' })
+  return events.executeCommand.emit({ commandId, road: 'otherWindow' })
 }
 
 /**
@@ -56,7 +57,7 @@ export function onOpenSettings(handler: (payload: Partial<OpenSettings>) => void
   return events.openSettings.listen((event) => {
     // The generated type says `event.payload` is always `OpenSettings`, but a bare
     // `open-settings` emit (no payload) delivers `null` at runtime, so the guard is real.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- bare emit yields a null payload the type doesn't model
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- bare emit yields a null payload the type doesn't model
     handler(event.payload ?? {})
   })
 }

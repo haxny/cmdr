@@ -588,7 +588,7 @@ export const roadmapSections: RoadmapSection[] = [
           {
             date: '(Sep 6)',
             title: 'Browse Office docs',
-            description: 'Open a .docx, .xlsx, or .pptx like a folder (read-only).',
+            description: 'Open a .docx, .xlsx, or .pptx like a folder.',
             done: true,
           },
           {
@@ -854,6 +854,25 @@ export const roadmapSections: RoadmapSection[] = [
             date: '(Dec 17)',
             title: 'Change attributes',
             description: 'Perms, macOS flags, and DOS attrs, even on SMB/NFS/SFTP, undoable.',
+            done: true,
+          },
+          {
+            date: '(Dec 20)',
+            title: 'Flexible columns',
+            description: 'Resize, reorder, show, and hide columns, per tab.',
+            done: true,
+          },
+          {
+            date: '(Dec 24)',
+            title: 'Better macOS tags',
+            description: 'Add/remove/rename tags (undoable), and search/filter by tags.',
+            done: true,
+          },
+          {
+            date: '(Dec 25)',
+            title: 'Cmdr is one year old!',
+            description: "It's been one year since the first commit!",
+            icon: 'balloon',
             done: true,
           },
         ],

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // RunPropertyMutants applies every mutant record and runs its catcher, failing
@@ -53,7 +54,12 @@ func runPropertyMutants(ctx *CheckContext, kinds []propertyKind, workDir string)
 	if err := syncMutantTree(ctx.RootDir, tree, filepath.Join(workDir, "tree-files.txt")); err != nil {
 		return CheckResult{}, fmt.Errorf("couldn't mirror the tree into %s: %w", tree, err)
 	}
-	failures := killMutants(tree, kinds, records)
+	report := func(string) {}
+	if ctx.CI {
+		// A job that runs out of time says how far it got, and where the time went.
+		report = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	}
+	failures := killMutants(tree, kinds, records, report)
 	if len(failures) > 0 {
 		return CheckResult{}, fmt.Errorf("%d of %d mutant %s didn't prove %s property can fail (`scripts/check/checks/DETAILS.md` § \"Property mutants\"):\n%s",
 			len(failures), len(records), Pluralize(len(records), "record", "records"),
@@ -89,8 +95,9 @@ func filterMutantRecords(records []mutantRecord, only, skip string) ([]mutantRec
 
 // killMutants runs every catcher on the clean tree, which must pass, then once
 // per mutant, which must fail printing the record's `expect`. It returns one
-// message per record that didn't hold up, and leaves the tree clean.
-func killMutants(tree string, kinds []propertyKind, records []mutantRecord) []string {
+// message per record that didn't hold up, and leaves the tree clean. report gets a
+// line per run, with its time.
+func killMutants(tree string, kinds []propertyKind, records []mutantRecord, report func(line string)) []string {
 	var failures []string
 	baselineGreen := make([]bool, len(records))
 	for i, r := range records {
@@ -99,7 +106,9 @@ func killMutants(tree string, kinds []propertyKind, records []mutantRecord) []st
 			failures = append(failures, fmt.Sprintf("  %s: no property kind runs it", r.label()))
 			continue
 		}
+		start := time.Now()
 		run, err := kind.run(tree, r)
+		report(progressLine("clean", i, len(records), r, start))
 		switch {
 		case err != nil:
 			failures = append(failures, fmt.Sprintf("  %s: doesn't run without the mutant: %v", r.label(), err))
@@ -115,11 +124,19 @@ func killMutants(tree string, kinds []propertyKind, records []mutantRecord) []st
 		if !baselineGreen[i] || !ok {
 			continue
 		}
-		if msg := killMutant(tree, kind, r); msg != "" {
+		start := time.Now()
+		msg := killMutant(tree, kind, r)
+		report(progressLine("mutant", i, len(records), r, start))
+		if msg != "" {
 			failures = append(failures, msg)
 		}
 	}
 	return failures
+}
+
+// progressLine says which run of which record finished, and how long it took.
+func progressLine(phase string, i, total int, r mutantRecord, start time.Time) string {
+	return fmt.Sprintf("  %s %d/%d %s: %.1f s", phase, i+1, total, r.Property, time.Since(start).Seconds())
 }
 
 // killMutant applies one record, runs its catcher, and puts the file back. It

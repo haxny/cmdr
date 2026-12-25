@@ -340,9 +340,9 @@
   "@aboutThis.cmdrOperation.noRecord": {
     "sourceHash": "53a886d"
   },
-  "aboutThis.cmdrOperation.done": "{who, select, you {{kind, select, copy {Copiaste esto aquí} move {Moviste esto aquí} rename {Le diste este nombre} create {Creaste esto} extract {Extrajiste esto aquí} compress {Creaste este archivo comprimido} other {Moviste esto aquí al eliminarlo}}} askCmdr {Ask Cmdr {kind, select, copy {copió esto aquí} move {movió esto aquí} rename {le dio este nombre} create {creó esto} extract {extrajo esto aquí} compress {creó este archivo comprimido} other {movió esto aquí al eliminarlo}}} other {Un cliente de IA {kind, select, copy {copió esto aquí} move {movió esto aquí} rename {le dio este nombre} create {creó esto} extract {extrajo esto aquí} compress {creó este archivo comprimido} other {movió esto aquí al eliminarlo}}}} con Cmdr el <date></date>.",
+  "aboutThis.cmdrOperation.done": "{who, select, you {{kind, select, copy {Copiaste esto aquí} move {Moviste esto aquí} rename {Le diste este nombre} create {Creaste esto} extract {Extrajiste esto aquí} compress {Creaste este archivo comprimido} other {Moviste esto aquí al eliminarlo}}} askCmdr {El agente integrado {kind, select, copy {copió esto aquí} move {movió esto aquí} rename {le dio este nombre} create {creó esto} extract {extrajo esto aquí} compress {creó este archivo comprimido} other {movió esto aquí al eliminarlo}}} other {Un cliente de IA {kind, select, copy {copió esto aquí} move {movió esto aquí} rename {le dio este nombre} create {creó esto} extract {extrajo esto aquí} compress {creó este archivo comprimido} other {movió esto aquí al eliminarlo}}}} con Cmdr el <date></date>.",
   "@aboutThis.cmdrOperation.done": {
-    "sourceHash": "10a4037"
+    "sourceHash": "c46f18c"
   },
   "aboutThis.cmdrOperation.datesChanged": "Es el mismo elemento, aunque sus fechas han cambiado desde entonces.",
   "@aboutThis.cmdrOperation.datesChanged": {
@@ -1288,6 +1288,10 @@
   "@aboutThis.verdict.given.firstPage": {
     "sourceHash": "15b0aab"
   },
+  "aboutThis.verdict.given.sheetRows": "A partir de los datos de la tarjeta, los nombres de las hojas y las primeras filas.",
+  "@aboutThis.verdict.given.sheetRows": {
+    "sourceHash": "111431f"
+  },
   "aboutThis.verdict.given.entryNames": "A partir de los datos de la tarjeta y los nombres de los primeros archivos que contiene.",
   "@aboutThis.verdict.given.entryNames": {
     "sourceHash": "b32f391"
@@ -1368,13 +1372,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Abre un chat nuevo de Ask Cmdr sobre este elemento. No se envía nada hasta que lo envíes tú.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Abre un chat nuevo de Ask Cmdr que parte de esta tarjeta. No se envía nada hasta que preguntes algo.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Háblame más de esto.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Nombre",
   "@aboutThis.label.name": {

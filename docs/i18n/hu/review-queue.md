@@ -52,6 +52,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 ## Wording
 
+- **`fileExplorer.tagFilter.clear` → `Pipák törlése`** (tentative, settled without the reference pile): names the check
+  marks, so nobody reads it as deleting tags from files. `Címkeszűrő törlése` is the longer alternative.
 - **`aboutThis.cmdrOperation.done`**: `Általad indított Cmdr-művelet: ide másolás, ekkor: …` is a label frame forced by
   the shared `{who}` select; a native reviewer may prefer per-person verbs if the English ever splits the select.
 
@@ -93,6 +95,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **`fileOperations.rollbackConfirm.titleSelected` → `A kijelölt elemek visszagörgetése?`**: a nominal question, so it
   matches the shortcut row `commands.operationLogRollBack.label` byte for byte (`i18n-terms`); its siblings `title` and
   `titleRest` are `te` questions (`Visszagörgeted …?`). Decide together with `titleRest` which form the family takes.
+- **`táblázat` for a spreadsheet** (`ai.cloudConsent.*`): GNOME's and the everyday word; macOS Finder says `munkafüzet`.
+- **`ai.cloudConsent.changed.*.title` → `… mert (kicsit) változott, mit küld el a Cmdr`**: avoids the legal-sounding
+  `feltételek`; does it read naturally as a heading?
+- **`askCmdr.gate.consentChanged.body` → `Légyszi`**: the only place the app uses this casual a word.
 
 ## Length
 
@@ -109,3 +115,5 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `shortcuts.system.securityScreen` → `a biztonsági képernyő`, `shortcuts.system.inputMethodToggle` →
   `beviteli módszer be- és kikapcsolása`, and `asztali környezet` for a Linux desktop in
   `shortcuts.conflict.takenByLinuxDesktops`.
+- **`fileExplorer.openSelection.reason.timedOut` → `Nem érkezett időben válasz, így még megnyílhat:`**: subjectless, so
+  it fits one file or many; confirm it reads naturally above a list of filenames.

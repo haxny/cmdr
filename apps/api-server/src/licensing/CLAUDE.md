@@ -2,10 +2,10 @@
 
 Everything money touches: the Paddle webhook (fulfill a purchase, revoke on a refund), `/activate`, `/validate`, and the
 hand-issued licenses behind `/admin/generate` and `/admin/revoke`. `licensing.ts` holds the routes and mounts
-`manual-licenses.ts` plus `admin-licenses.ts` (the dashboard's list, and its note editor). Leaves: `license.ts` (codes,
-signing, id namespaces), `license-issuance.ts` (the D1 ledger), `refunds.ts` (refund and chargeback adjustments),
-`license-backup.ts`, `sale-notices.ts` (a best-effort email to David per sale, DETAILS § Sale notices), `paddle.ts`
-(HMAC verify), `paddle-api.ts`, and `device-tracking.ts`.
+`manual-licenses.ts` plus `admin-licenses.ts` (dashboard list). Leaves: `license.ts` (codes, signing, ids),
+`signing-keys.ts` (who signs), `license-issuance.ts` (D1 ledger), `refunds.ts` (refund and chargeback adjustments),
+`license-backup.ts`, `sale-notices.ts` (David's email per sale, DETAILS § Sale notices), `paddle.ts` (HMAC verify),
+`paddle-api.ts`, and `device-tracking.ts`.
 
 ## Must-knows
 
@@ -19,8 +19,10 @@ signing, id namespaces), `license-issuance.ts` (the D1 ledger), `refunds.ts` (re
   `PADDLE_ENVIRONMENT` routes. ❌ Never infer the environment from a transaction id, both use `txn_`.
 - **`ED25519_PRIVATE_KEY` is per-environment for the same reason.** `.dev.vars` holds the DEV signer; production's lives
   only as a wrangler secret. ❌ Never copy the production key into `.dev.vars`: it mints licenses every shipped build
-  accepts offline, and there's no revocation short of shipping a new binary. The desktop app picks the matching public
-  key by build mode; rationale and rotation caveat in `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signing keys.
+  accepts offline. The app picks the public keys by build mode: `apps/desktop/src-tauri/src/licensing/DETAILS.md` §
+  Signing keys.
+- **`k1` signs unless `LICENSE_SIGNING_KID` is set.** ❌ Never send a `kid` to a client whose `trustedKids` lacks it:
+  older apps refuse it. DETAILS § Which key signs; `docs/guides/rotating-license-keys.md`.
 - **One purchase yields ONE set of license codes, but the email may repeat.** `/webhook/paddle` claims the transaction
   in D1 (`license_issuance`) BEFORE any side effect, stores the codes before emailing, and marks `emailed_at` after. A
   delivery that loses the claim classifies the row (`classifyIssuance`) instead of issuing beside it. A renewal (any
@@ -37,10 +39,10 @@ signing, id namespaces), `license-issuance.ts` (the D1 ledger), `refunds.ts` (re
 - **Paddle preserves `custom_data` key casing**, so it's `organizationName`, ❌ never `organization_name`.
 - **A license we hand out lives in our ledger, not in Paddle.** `/validate` dispatches on the id namespace: `txn_` asks
   Paddle, anything else resolves from `license_issuance` where `source = 'manual'`. For a `txn_` id the table only takes
-  the license AWAY (`revoked_at`, set by a refund, DETAILS § Refunds); ❌ never let it grant one, a canceled
-  subscription would keep validating. Minting refuses without a `note`. DETAILS § Manual licenses.
+  the license AWAY (`revoked_at`, DETAILS § Refunds); ❌ never let it grant one. It only supplies the display name, the
+  one signed into the key (DETAILS § Organization name). Minting needs a `note`. DETAILS § Manual licenses.
 - **`/admin/licenses` reports OUR records, ❌ never Paddle's truth.** `active` on a `paddle` row means we fulfilled the
   purchase; whether the subscription still runs only Paddle knows. DETAILS § The licenses listing.
 
-Fulfillment states, webhook verification and its replay window, price-ID mapping, device sets, and the sandbox runbooks:
-`DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.
+Fulfillment states, the replay window, price IDs, device sets, and sandbox runbooks: `DETAILS.md`. Read it before any
+non-trivial work here.

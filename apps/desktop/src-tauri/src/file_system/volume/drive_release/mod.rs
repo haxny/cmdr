@@ -28,6 +28,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::ignore_poison::IgnorePoison;
@@ -102,7 +103,7 @@ pub(crate) trait IndexDoor: Send + Sync + 'static {
     fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind>;
     /// Every volume whose persisted intent says it should be indexing and isn't
     /// (`Index::drives_to_resume`). It opens read connections, so ❌ never on an ask.
-    fn drives_to_resume(&self) -> Vec<String>;
+    fn drives_to_resume(&self) -> Vec<VolumeId>;
     /// Start a resumed volume's index, holding `ticket` until the start call returns.
     fn start_resumed(&self, volume_id: String, ticket: Ticket);
     /// Whether Cmdr's own eject of the volume is in flight.
@@ -292,26 +293,6 @@ impl DriveRelease {
         }
     }
 
-    /// The gate's clock. A caller computing a deadline for [`Self::release`] reads the time here, so
-    /// a test moves the deadline and the gate together.
-    #[cfg_attr(
-        all(not(test), not(target_os = "macos")),
-        expect(dead_code, reason = "only the macOS unmount approver times itself by the gate")
-    )]
-    pub(crate) fn now(&self) -> Instant {
-        self.shared.clock.now()
-    }
-
-    /// Whether a start, a disable, or a late stop holds `volume_id`'s ticket right now. An ask with
-    /// no time left counts a ticket in flight as work it can't wait for.
-    #[cfg_attr(
-        all(not(test), not(target_os = "macos")),
-        expect(dead_code, reason = "only the macOS unmount approver asks without waiting")
-    )]
-    pub(crate) fn holds_ticket(&self, volume_id: &str) -> bool {
-        self.shared.gates.lock_ignore_poison().gate(volume_id).ticket.is_some()
-    }
-
     /// How many threads are parked at the gate: a test knows a waiter arrived before it acts.
     #[cfg(test)]
     pub(crate) fn parked(&self) -> usize {
@@ -494,6 +475,26 @@ impl DriveRelease {
     }
 }
 
+// What the macOS unmount approver alone asks for: it times itself by the gate, and asks without
+// waiting.
+#[cfg_attr(
+    all(not(test), any(target_os = "linux", target_os = "windows")),
+    expect(dead_code, reason = "only the macOS unmount approver asks for these")
+)]
+impl DriveRelease {
+    /// The gate's clock. A caller computing a deadline for [`Self::release`] reads the time here, so
+    /// a test moves the deadline and the gate together.
+    pub(crate) fn now(&self) -> Instant {
+        self.shared.clock.now()
+    }
+
+    /// Whether a start, a disable, or a late stop holds `volume_id`'s ticket right now. An ask with
+    /// no time left counts a ticket in flight as work it can't wait for.
+    pub(crate) fn holds_ticket(&self, volume_id: &str) -> bool {
+        self.shared.gates.lock_ignore_poison().gate(volume_id).ticket.is_some()
+    }
+}
+
 static GATE: LazyLock<DriveRelease> = LazyLock::new(|| DriveRelease::new(Arc::new(AppIndexDoor), Clock::Real));
 
 /// The app's one gate.
@@ -511,15 +512,16 @@ struct AppIndexDoor;
 
 impl IndexDoor for AppIndexDoor {
     fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind> {
-        crate::index_host::index().volume_kind(volume_id)
+        crate::index_host::index().volume_kind(&VolumeId::from_wire(volume_id))
     }
 
-    fn drives_to_resume(&self) -> Vec<String> {
+    fn drives_to_resume(&self) -> Vec<VolumeId> {
         crate::index_host::index().drives_to_resume()
     }
 
     fn start_resumed(&self, volume_id: String, ticket: Ticket) {
         tauri::async_runtime::spawn(async move {
+            let volume_id = VolumeId::from_wire(volume_id);
             match crate::index_host::index().start_volume(&volume_id).await {
                 Ok(outcome) => log::info!(target: "drive_release", "Resumed the index for {volume_id}: {outcome:?}"),
                 Err(e) => {
@@ -535,7 +537,7 @@ impl IndexDoor for AppIndexDoor {
     }
 
     fn is_listed(&self, volume_id: &str) -> bool {
-        let Some(volume) = super::manager::get_volume_manager().get(volume_id) else {
+        let Some(volume) = crate::volume_registry::get_volume_manager().get(volume_id) else {
             return false;
         };
         if !cmdr_fs::volume::VolumeScheme::of(volume_id).is_mount_backed() {

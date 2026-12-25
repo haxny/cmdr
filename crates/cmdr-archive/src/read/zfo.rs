@@ -72,14 +72,14 @@ fn raw_entry(entry: &ZfoEntry) -> RawEntry {
     RawEntry {
         name: entry.name.clone(),
         is_dir: false,
-        is_symlink: false,
+        link: None,
         size: Some(entry.bytes.len() as u64),
         compressed_size: entry.bytes.len() as u64,
         modified: None,
         encrypted: false,
         mode: None,
         xattrs: Vec::new(),
-        sidecar_bytes: None,
+        sidecar_xattrs: None,
     }
 }
 
@@ -91,7 +91,7 @@ pub(super) fn parse(source: &dyn ArchiveByteSource) -> Result<Vec<(RawEntry, ())
 pub(super) struct ZfoStore;
 
 impl ZfoStore {
-    pub(super) fn new(_members: HashMap<String, ()>) -> Self {
+    pub(super) fn new(_members: HashMap<Arc<str>, ()>) -> Self {
         Self
     }
 

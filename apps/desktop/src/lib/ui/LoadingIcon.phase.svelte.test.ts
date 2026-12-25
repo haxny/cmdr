@@ -26,7 +26,12 @@ afterEach(() => {
 })
 
 /** Mounts with live props, so a test can script the sequence a real load sends. */
-function mountLive(initial: { phase?: ListingPhase | null; loadedCount?: number; finalizingCount?: number }) {
+function mountLive(initial: {
+  phase?: ListingPhase | null
+  loadedCount?: number
+  finalizingCount?: number
+  reason?: 'sort' | 'filter'
+}) {
   const target = document.createElement('div')
   document.body.appendChild(target)
   const props = $state({ showCancelHint: true, ...initial })
@@ -87,6 +92,27 @@ describe('LoadingIcon: a backup index load', () => {
   })
 })
 
+describe('LoadingIcon: reading an archive’s contents list', () => {
+  it('says how much of the archive has been read, with a bar', () => {
+    const { target } = mountLive({ phase: { kind: 'readingArchive', doneBytes: 48 * MB, totalBytes: 312 * MB } })
+
+    expect(text(target)).toBe('Reading the archive: 48 MB of 312 MB')
+    expect(bar(target)?.getAttribute('aria-valuenow')).toBe('15')
+    expect(bar(target)?.getAttribute('aria-valuetext')).toBe('48 MB of 312 MB')
+    expect(bar(target)?.getAttribute('aria-label')).toBe('Reading the archive')
+    expect(target.querySelector('.cancel-hint')).not.toBeNull()
+  })
+})
+
+describe('LoadingIcon: reading a contents list that is a sliver of its archive', () => {
+  it('says how much has been read and moves the bar without a fraction, since nobody knows how much there is', () => {
+    const { target } = mountLive({ phase: { kind: 'readingArchive', doneBytes: 12 * MB, totalBytes: null } })
+
+    expect(text(target)).toBe('Reading the archive: 12 MB')
+    expect(bar(target)?.hasAttribute('aria-valuenow')).toBe(false)
+  })
+})
+
 describe('LoadingIcon: unpacking an archive inside an archive', () => {
   it('says how much has been unpacked, with a bar', () => {
     const { target } = mountLive({ phase: { kind: 'unpackingArchive', doneBytes: 48 * MB, totalBytes: 312 * MB } })
@@ -104,5 +130,94 @@ describe('LoadingIcon: unpacking an archive inside an archive', () => {
     expect(bar(target)?.hasAttribute('aria-valuenow')).toBe(false)
     expect(bar(target)?.getAttribute('aria-valuetext')).toBe('48 MB')
     expect(target.querySelector('.fill.indeterminate')).not.toBeNull()
+  })
+})
+
+describe('LoadingIcon: reading every row’s tags ("Reading tags…")', () => {
+  const tags = (done: number, total = 200_000): ListingPhase => ({ kind: 'readingTags', done, total })
+  const readout = (target: HTMLElement) =>
+    (target.querySelector('.metadata-readout')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+  it('says what it is doing, how far along, and draws a bar', () => {
+    const { target } = mountLive({ phase: tags(1_234) })
+
+    expect(text(target)).toBe('Reading tags…')
+    expect(readout(target)).toBe('1,234 of 200,000')
+    expect(bar(target)?.getAttribute('aria-valuenow')).toBe('1')
+    expect(bar(target)?.getAttribute('aria-valuetext')).toBe('1,234 of 200,000')
+    expect(bar(target)?.getAttribute('aria-label')).toBe('Reading tags')
+  })
+
+  it('wins over "finalizing", because tags are read after the read completes', () => {
+    const { target } = mountLive({ phase: tags(10), finalizingCount: 200_000 })
+    expect(text(target)).toBe('Reading tags…')
+  })
+
+  it('shows a busy bar and no count while the total is unknown', () => {
+    const { target } = mountLive({ phase: tags(0, 0) })
+    expect(text(target)).toBe('Reading tags…')
+    expect(target.querySelector('.metadata-readout')).toBeNull()
+    expect(bar(target)?.hasAttribute('aria-valuenow')).toBe(false)
+  })
+
+  it('gives no time left at the start of the wait', () => {
+    const { target } = mountLive({ phase: tags(1_000) })
+    expect(readout(target)).not.toContain('left')
+  })
+
+  it('speaks the label once through a polite live region, not the ticking numbers', () => {
+    const { target, props } = mountLive({ phase: tags(1_000) })
+    const live = target.querySelector('[role="status"]')
+    expect(live?.getAttribute('aria-live')).toBe('polite')
+    expect(live?.textContent.trim()).toBe('Reading tags…')
+
+    props.phase = tags(50_000)
+    flushSync()
+    expect(target.querySelector('[role="status"]')?.textContent.trim()).toBe('Reading tags…')
+  })
+
+  it('keeps the Esc hint, since the wait is cancelable', () => {
+    const { target } = mountLive({ phase: tags(1_000) })
+    expect(target.querySelector('.cancel-hint')).not.toBeNull()
+  })
+
+  // Regression: tag chunks land in bursts (a local folder reads a chunk in milliseconds), and a CSS
+  // width transition retargeted every few ms crawls: the readout said 17,000 of 50,005 while the
+  // bar sat near the start (verified live in Chromium, 2026-12-20). The bar must follow the count
+  // directly, so its fill carries no width transition.
+  it('draws the bar without a width transition, so a burst of ticks moves it as far as the count', () => {
+    const { target, props } = mountLive({ phase: tags(500, 50_005) })
+    props.phase = tags(17_000, 50_005)
+    flushSync()
+    const fill = target.querySelector('.fill')
+    expect(fill?.classList.contains('instant')).toBe(true)
+    expect((fill as HTMLElement).style.width).toBe(`${String((17_000 / 50_005) * 100)}%`)
+  })
+
+  it('says why it is happening, between the readout and the Esc hint, and speaks it once', () => {
+    const { target, props } = mountLive({ phase: tags(1_000) })
+    const why = target.querySelector('.why-hint')
+    expect(why?.textContent.trim()).toBe('This happens because your files are sorted by tags.')
+    expect(why?.getAttribute('role')).toBe('status')
+    const children = [...(target.querySelector('.loading-container')?.children ?? [])]
+    const at = (selector: string): number => children.findIndex((el) => el.matches(selector))
+    expect(at('.phase-bar')).toBeGreaterThanOrEqual(0)
+    expect(at('.why-hint')).toBeGreaterThan(at('.phase-bar'))
+    expect(at('.why-hint')).toBeLessThan(at('.cancel-hint'))
+
+    props.phase = tags(50_000)
+    flushSync()
+    expect(target.querySelector('.why-hint')).toBe(why)
+  })
+
+  it('names the filter as the reason when a typed tag is what waits', () => {
+    const { target } = mountLive({ phase: tags(1_000), reason: 'filter' })
+    const why = target.querySelector('.why-hint')
+    expect(why?.textContent.trim()).toBe('This happens because you’re filtering by tag.')
+  })
+
+  it('shows no why line for other phases', () => {
+    const { target } = mountLive({ phase: indexLoad(48 * MB) })
+    expect(target.querySelector('.why-hint')).toBeNull()
   })
 })

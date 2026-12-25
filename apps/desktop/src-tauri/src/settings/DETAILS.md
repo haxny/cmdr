@@ -17,8 +17,12 @@ key noted where it differs from the field name.
   mechanically, so tests on each side stand in for a parity check.
 - `full_disk_access_choice`: consulted at launch by the FDA gate, via `read_fda_choice` (registry key, falling back to
   the pre-migration top-level name, and reporting a value it can't parse).
-- `developer_mcp_enabled: Option<bool>`. Absent (the common case) → `None` → `mcp/config.rs` uses its
-  env → setting → debug-build-on fallback. The FE settings store persists sparsely (only keys an actor explicitly
+- `agents_enabled: Option<bool>` (`agents.enabled`): the agent socket's switch; absent → the old `developer_mcp_enabled`
+  carries over when `true` → the build's default (`agent_access.rs::resolve_agents_enabled`). Background mode reads the
+  same two keys fresh (`background/`), counting only a stored `true` for its close path.
+- `developer_mcp_enabled: Option<bool>`: the HTTP door's switch (and the pre-`agents.enabled` agent switch). Absent (the
+  common case) → `None` → `mcp/config.rs` uses its env → setting → debug-build-on fallback, the env only where
+  `E2E_HONORED`. The FE settings store persists sparsely (only keys an actor explicitly
   set), so it doesn't write the registry-default `false` here as if it were a user choice. An older data dir may
   still carry a leaked explicit `false` (we don't rewrite existing files); the dev wrapper's `CMDR_MCP_ENABLED=1` export
   (`scripts/DETAILS.md`) neutralizes that for the dev workflow. See the FE `lib/settings/DETAILS.md` § "Sparse
@@ -29,6 +33,7 @@ key noted where it differs from the field name.
 - `ai_provider: Option<String>` (from `ai.provider`, for crash reports).
 - `verbose_logging: Option<bool>` (from `developer.verboseLogging`, for crash reports).
 - `direct_smb_connection: Option<bool>` (from `network.directSmbConnection`).
+- `smb_in_app_only: Option<bool>` (from `network.smbInAppOnly`).
 - `show_safe_save_files: Option<bool>` (from `advanced.showSafeSaveFiles`, default on).
 - `show_staging_temp_files: Option<bool>` (from `advanced.showStagingTempFiles`, default off).
 - `mtp_enabled: Option<bool>` (from `fileOperations.mtpEnabled`).
@@ -47,6 +52,11 @@ key noted where it differs from the field name.
 - `max_log_storage_mb: Option<u64>` (from `advanced.maxLogStorageMb`).
 - `error_reports_enabled: Option<bool>` (from `updates.errorReports`; Flow B opt-in, default off).
 - `show_virtual_git_portal: Option<bool>` (from `fileExplorer.git.showVirtualGitPortal`).
+- `archive_extensions: ArchiveExtensionOverrides` (from the `behavior.archiveExtensions.zip` and `.ooxml` delta rows,
+  folded by `archive_extensions.rs`; App bundles' row never reaches the backend): seeded into
+  `cmdr_fs::archive_format::set_archive_extensions` before anything lists; later changes arrive through the applier's
+  push (`set_archive_extensions`). The fold must match the frontend's `toOverrides`: both tests read
+  `archive_extension_fold_cases.json`.
 - `network_enabled: Option<bool>` (from `network.enabled`; default on, off renders the picker as "Network (disabled)").
 - `network_first_trigger_done: Option<bool>` (from `network.firstTriggerDone`; hidden internal flag, true once the macOS
   Local Network prompt has fired).
@@ -63,7 +73,8 @@ shortcut string) for the downloads global shortcut, read before the `AppHandle` 
 `commands/settings.rs`): the typed read allowlist for windows without store capability (the viewer AND the Transfers
 queue). Reads `settings.json` fresh per call. A setting missing from the struct reads as its registry default in those
 windows, silently — which is how the queue rendered binary sizes while the copy dialog rendered SI, and how a pinned
-`appearance.language` reached every window except those two. Adding one is a four-place change; the frontend half is
+`appearance.language` reached every window except those two. Two of its fields serve the sizes those windows draw:
+`appearance.fileSizeFormat` and `appearance.sizeColors`. Adding one is a four-place change; the frontend half is
 `apps/desktop/src/lib/settings/CLAUDE.md`.
 
 ## Early-load helpers
@@ -86,10 +97,13 @@ the plugin emits in Rust on every `set` and `delete`, whichever window (or the M
 window's store) made it. For a key in `fresh_key_move` and the settings file's path, the listener hands a
 `FreshKeyMove` to a worker thread, which saves the store, then calls `agent::follow_settings_move` once per distinct
 move in a burst: `AskCmdrSwitch` stops running turns when off and refreshes the readiness, `WakeCadence` re-arms the
-wake loop, `AgentModel` (`askCmdr.interactiveModel`) lifts a backoff the wake loop holds against the old model, and
+wake loop, `AgentModel` (`askCmdr.interactiveModel`) lifts a backoff the wake loop holds against the old model,
+`SpendPause` (`askCmdr.spendPause`) hands the new limit to the answer running or paused right now, and
 `ReadAtUse` needs only the save. `ActiveTheme` (`theme.active`) isn't the agent's: `lib.rs` routes it to
 `themes::follow_selection`, which re-reads the selection through the policy and tells every window
-(`../themes/DETAILS.md` § The selection).
+(`../themes/DETAILS.md` § The selection). `Background` (`behavior.keepRunningInBackground` and
+`behavior.backgroundCloseSheetShown`) goes to `background::follow_settings`, which caches both for the close path and
+puts the menu bar item up or takes it down (`../background/DETAILS.md`).
 
 - Decision/Why the backend and not the window that changed it (#1194): only the main window runs the applier, so a push
   sent on the cross-window event ran before the Settings window's save and re-read the old file. A window that saves

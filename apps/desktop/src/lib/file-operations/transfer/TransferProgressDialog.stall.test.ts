@@ -31,7 +31,6 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
-  moveFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   onWriteProgress: vi.fn((cb: (e: WriteProgressEvent) => void) => {
@@ -179,6 +178,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -203,6 +203,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -231,6 +232,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -262,6 +264,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -283,6 +286,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: true,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -304,6 +308,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: true,
         sourceInboundBytesPerSecond: 19_000,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()
@@ -325,6 +330,7 @@ describe('TransferProgressDialog stall notice', () => {
         openingSource: false,
         sourceInboundBytesPerSecond: null,
         reconnectingVolume: null,
+        itemsInUse: null,
       }),
     )
     await tick()

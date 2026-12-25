@@ -10,12 +10,15 @@
 //! reach the same gate, and either can be held while work is in flight. See
 //! `quit/CLAUDE.md`.
 
+mod platform;
+
 use tauri::{AppHandle, Manager, Window, Wry};
 
 use crate::downloads;
 use crate::network;
 use crate::{
-    ai, child_window_lifecycle, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log, window_state,
+    ai, background, child_window_lifecycle, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log,
+    window_state,
 };
 #[cfg(target_os = "macos")]
 use crate::{dock, drag_image_detection, mtp, reveal};
@@ -28,7 +31,12 @@ use crate::{dock, drag_image_detection, mtp, reveal};
 /// gate waves through never becomes a `Destroyed` on some platforms, and an
 /// `AppHandle::exit` skips the window events entirely. Every one of these calls is
 /// idempotent, so overlapping paths cost nothing.
+///
+/// ❌ Never on a background close: the window goes and these keep serving (MCP above all),
+/// which is the whole point of background mode (`background/`).
 fn stop_background_services() {
+    #[cfg(test)]
+    crate::test_support::note_effect("services stopped");
     ai::manager::shutdown();
     mcp::stop_mcp_server();
     network::discovery_gate::shut_down();
@@ -42,6 +50,18 @@ fn stop_background_services() {
 /// macOS, where no app menu owns it) both call this, so there's one way out past the gate.
 pub(crate) fn quit_through_gate<R: tauri::Runtime>(app: &AppHandle<R>) -> quit::QuitOutcome {
     quit::quit_unless_held(app, stop_background_services)
+}
+
+/// Cmdr's own Quit command (the palette, the File menu, a key the user bound), where no app menu
+/// owns Quit (Windows and Linux). The same path closing the main window takes
+/// (`app_lifecycle::quit_through_gate`): with work in flight the gate asks, else the app exits.
+/// macOS never calls it: AppKit's Quit item reaches the gate through `ExitRequested`.
+#[tauri::command]
+#[specta::specta]
+pub fn quit_app(app: AppHandle) {
+    // The outcome isn't the caller's to act on: a held quit is the gate's to finish (it shows the
+    // prompt and exits on the answer or its deadline), and a proceeding one ends the process.
+    let _ = quit_through_gate(&app);
 }
 
 /// Per-window signals: focus re-checks the FDA gate, closing the main window quits
@@ -64,6 +84,15 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         downloads::refresh_global_go_to_latest_shortcut(window.app_handle());
         // The theme watcher may have missed events while the Mac slept: one stat says.
         crate::themes::on_app_focused();
+    }
+    // Background mode takes the main window's close first: the window goes, the process stays,
+    // and the quit gate never hears of it (`background/`).
+    if let tauri::WindowEvent::CloseRequested { api, .. } = event
+        && window.label() == "main"
+        && background::on_main_close_requested(window.app_handle())
+    {
+        api.prevent_close();
+        return;
     }
     // Closing the main window quits the whole app (settings, debug, and
     // viewer windows included) — but only once the quit gate says so.
@@ -101,16 +130,31 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     {
         crate::child_window_state::record_viewer_frame(window);
     }
-    if let tauri::WindowEvent::Destroyed = event
-        && child_window_lifecycle::is_child_window(window.label())
-    {
-        child_window_lifecycle::forget(window.label());
+    if let tauri::WindowEvent::Destroyed = event {
+        on_window_destroyed(window.app_handle(), window.label());
     }
-    // Clean up app-wide resources only when the main window is destroyed
-    if let tauri::WindowEvent::Destroyed = event
-        && window.label() == "main"
-    {
-        stop_background_services();
+}
+
+/// This module's part of a background close: what the window held in the modules `background`
+/// doesn't know. `background::on_main_destroyed` runs it at its place in the order.
+fn forget_window<R: tauri::Runtime>(app: &AppHandle<R>) {
+    crate::tools::ask::window_reloaded(app);
+    platform::forget_parked_reveals();
+    search::cancel_all_live_runs();
+}
+
+/// What goes with a destroyed window. ❗ The order and the thread are fixed: everything runs on the
+/// event loop's thread, each step over before the next (`app_lifecycle_test.rs`).
+fn on_window_destroyed<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
+    if child_window_lifecycle::is_child_window(label) {
+        child_window_lifecycle::forget(label);
+    }
+    // The main window destroyed: a background close keeps every service and lets go of what the
+    // window held; any other destroy is a quit, which stops the services too.
+    if label == "main" {
+        if !background::on_main_destroyed(app, forget_window) {
+            stop_background_services();
+        }
         // The Synchronize folders dialog lives in the main window; its sessions go with it.
         crate::sync::app::app_sync().close_all();
     }
@@ -121,16 +165,13 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // `close_session_for_window` is idempotent: if the FE already closed the
     // session via IPC, the lookup is a no-op.
     // A compare window's compare goes the same way (`close_session` frees both sides' temps).
-    if let tauri::WindowEvent::Destroyed = event
-        && (window.label().starts_with("viewer-") || window.label().starts_with("compare-"))
-    {
-        file_viewer::app_viewer().close_session_for_window(window.label());
+    if label.starts_with("viewer-") || label.starts_with("compare-") {
+        file_viewer::app_viewer().close_session_for_window(label);
     }
     // A Tags window owns its Multi-Rename session: however it goes (Escape, the red button, its
     // webview dying), the session is released and closed. Idempotent after the window's own close.
-    if let tauri::WindowEvent::Destroyed = event {
-        crate::tag_editor::window::end(window.label());
-    }
+    // `label` is this destroyed window's, like every arm above.
+    crate::tag_editor::window::end(label);
 }
 
 /// Process-level signals: the first webview being ready, a reveal arriving from another
@@ -157,7 +198,7 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
         // logger. macOS only: no other platform emits this variant.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {
-            reveal::on_urls_opened(app, urls);
+            reveal::delivery::on_urls_opened(app, urls);
         }
         // A Dock click (or a reopen from Finder). macOS apps bring back what the user can't
         // otherwise reach: a minimized main window when no window is on screen (with one, AppKit
@@ -182,12 +223,18 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // file about, so the next launch must not open with "Cmdr quit unexpectedly".
             // Free unless this session actually panicked. `crash_reporter/survival.rs`.
             crash_reporter::note_app_still_running();
+            // The last window going away (no exit code) while background mode keeps Cmdr
+            // running: not a quit at all, so the gate never sees it.
+            if background::keeps_process(code) {
+                api.prevent_exit();
+                return;
+            }
             if code != Some(tauri::RESTART_EXIT_CODE) && quit::request_quit(app).is_held() {
                 api.prevent_exit();
             }
         }
         tauri::RunEvent::Exit => {
-            // Take no more launches over Windows' launch pipe: Tauri's restart starts the next
+            // Take no more launches (`shell_open/`): Tauri's restart starts the next
             // Cmdr before this one is gone, and it must become the Cmdr, not hand off to this one.
             crate::shell_open::stop_answering();
 
@@ -244,7 +291,9 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // no-op unless `quit::relaunch::relaunch` armed it.
             quit::relaunch::on_exit(app);
         }
-        _ => {}
+        // The run events only some OS sends (macOS: a Dock click with no window): background
+        // mode answers them through its own seam (`background/platform/`).
+        other => background::on_run_event(app, &other),
     }
 }
 
@@ -309,57 +358,5 @@ fn windows_to_bring_back<'a>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{ShownState, windows_to_bring_back};
-
-    fn window(label: &str, visible: bool, minimized: bool) -> ShownState<'_> {
-        ShownState {
-            label,
-            visible,
-            minimized,
-        }
-    }
-
-    /// A Dock click brings back what the user can't otherwise reach: a minimized main window, and a
-    /// Tags window that's minimized or ordered out while its session is still held. Main comes
-    /// first, so a Tags window ends up in front of it.
-    #[test]
-    fn a_dock_click_brings_back_minimized_main_and_hidden_or_minimized_held_tags_windows() {
-        let held = |id: &str| id != "gone";
-        let windows = [
-            window("tags-hidden", false, false),
-            window("main", true, true),
-            window("tags-minimized", true, true),
-            window("tags-shown", true, false),
-            window("settings", false, false),
-        ];
-        assert_eq!(
-            windows_to_bring_back(&windows, false, held),
-            vec!["main", "tags-hidden", "tags-minimized"]
-        );
-    }
-
-    /// A Tags window whose session is released is on its way out (or an orphan the next open takes
-    /// down): showing it again would put a half-torn-down window up. And a main window that's only
-    /// hidden is still starting up, which shows it itself once its page is ready.
-    #[test]
-    fn a_dock_click_leaves_released_tags_windows_and_a_starting_main_window_alone() {
-        let held = |id: &str| id != "gone";
-        let windows = [window("main", false, false), window("tags-gone", false, false)];
-        assert!(windows_to_bring_back(&windows, false, held).is_empty());
-    }
-
-    /// With another window on screen (Settings, a viewer), a Dock click only activates the app, as
-    /// AppKit does: a minimized main stays minimized. A held Tags window out of reach still comes
-    /// back, since nothing else reaches it.
-    #[test]
-    fn a_dock_click_with_a_window_on_screen_leaves_a_minimized_main_alone() {
-        let held = |id: &str| id != "gone";
-        let windows = [
-            window("main", true, true),
-            window("settings", true, false),
-            window("tags-hidden", false, false),
-        ];
-        assert_eq!(windows_to_bring_back(&windows, true, held), vec!["tags-hidden"]);
-    }
-}
+#[path = "app_lifecycle_test.rs"]
+mod tests;

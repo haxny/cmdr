@@ -100,6 +100,7 @@ export const COMMAND_IDS = [
 
   // Suggested ops (the agent's proposals, reviewed before anything runs)
   'suggestedOps.show',
+  'activity.show',
 
   // Ask Cmdr chat rail (alpha)
   'askCmdr.toggle',
@@ -110,6 +111,7 @@ export const COMMAND_IDS = [
 
   // Search
   'search.open',
+  'search.quickFind',
   // The search and selection dialog's own fixed keys (`sources/search-dialog.ts`)
   'search.newQuery',
   'search.toggleRecent',
@@ -133,6 +135,11 @@ export const COMMAND_IDS = [
   'view.briefMode',
   'view.fullMode',
   'view.setMode',
+  'view.toggleAutoColumnWidths',
+  'view.toggleColumnTags',
+  'view.toggleColumnSize',
+  'view.toggleColumnDate',
+  'view.toggleColumnAttributes',
 
   // Zoom (text size)
   'view.zoom.set75',
@@ -156,6 +163,8 @@ export const COMMAND_IDS = [
   'sort.bySize',
   'sort.byCreated',
   'sort.byAdded',
+  'sort.byTags',
+  'sort.byAttributes',
   'sort.ascending',
   'sort.descending',
   'sort.toggleOrder',
@@ -170,6 +179,7 @@ export const COMMAND_IDS = [
   'pane.quickFilter',
   // The line under the panes (`#lib/command-line/`).
   'pane.commandLine',
+  'pane.filterByTag',
   // Focus into the toast stack (`#lib/ui/toast/toast-focus.ts`).
   'app.focusNotifications',
   'pane.leftVolumeChooser',
@@ -352,6 +362,7 @@ export const COMMAND_IDS = [
   'tags.toggleYellow',
   'tags.toggleRed',
   'tags.toggleOrange',
+  'tags.edit',
 
   // Selection commands
   'selection.toggle',
@@ -407,7 +418,7 @@ export const COMMAND_IDS = [
   // The Tags window's own keys (fork, `multiRename.tagEditor`).
   'tags.close',
   'tags.switchPane',
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
   'tags.openInPlayer',

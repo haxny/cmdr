@@ -32,10 +32,12 @@ import { getSetting } from '#lib/settings/index.js'
 import { basenameOf, type CanonicalPath } from '#lib/path/canonical.js'
 import {
   isArchiveContinuationName,
+  isUserAddedArchiveName,
   mayHoldSfxArchive,
   pathCrossesArchiveBoundary,
   pathInsideArchive,
 } from '../volume/archive-paths'
+import { rememberArchiveWritability } from '../volume/confirmed-writable-archives.svelte'
 import { rememberSfxArchive } from '../volume/confirmed-sfx-archives.svelte'
 import { resolveEnterPolicy, enterBehaviorFromSettings, type EnterBehaviorByFormat } from './archive-enter-policy'
 import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
@@ -44,7 +46,7 @@ import type { LoadDirectoryArgs } from '../types'
 import { openWithDefaultAppOrExplain } from './default-app-open'
 import { announceProbing, OPENING_TOAST_ID } from './opening-toast'
 import { dismissToast } from '#lib/ui/toast/index.js'
-import type { SfxProbeAnswer } from '#lib/ipc/bindings.js'
+import type { ArchiveWritability, SfxProbeAnswer } from '#lib/ipc/bindings.js'
 
 /**
  * What opening an entry does: the decision chain above, with no side effects. `launch` and `choose`
@@ -93,10 +95,11 @@ export interface CursorItemDescription {
 
 /**
  * What a tool's open must still be true of when it happens: the path a person agreed to, or, when
- * nobody was asked, that it launches nothing. Checked here because this is the last moment the
+ * nobody was asked, that it launches nothing (and, for an agent working under a grant, that it's the one
+ * entry the grant was checked for: `onlyPath`). Checked here because this is the last moment the
  * cursor can't move.
  */
-export type ToolOpenGate = { expectedPath: string } | { mayLaunch: false }
+export type ToolOpenGate = { expectedPath: string } | { mayLaunch: false; onlyPath?: string }
 
 export type ToolOpenAnswer = 'opened' | 'changedWhileAsking'
 
@@ -125,6 +128,19 @@ export interface EntryActivationDeps {
   probeSfxArchive: (args: { path: string; probeId: string }) => Promise<SfxProbeAnswer>
   /** Stops the probe `probeId` names (Esc). */
   cancelSfxProbe: (probeId: string) => void
+  /**
+   * How writes go into the archive at `path` (`archiveWritability`), which also says whether it IS
+   * one: what Enter asks before it browses a file whose extension the person added, since only the
+   * backend's read of its bytes can say. Called with the pane's drive volume id.
+   */
+  archiveWritability: (args: { path: string }) => Promise<ArchiveWritability>
+  /**
+   * Whether the link at `path` points at a folder, FOLLOWING it (`linkTargetIsDir`; `statPathsKinds`
+   * would report the link itself). The look a listing leaves open for a link it didn't follow, so
+   * Enter can still step into a link to a folder. A person chose to open it, so a macOS prompt for
+   * a protected target is expected here; the backend bounds it for dead mounts.
+   */
+  linkTargetIsDir: (path: string) => Promise<boolean>
 }
 
 /**
@@ -132,6 +148,14 @@ export interface EntryActivationDeps {
  * open gets. A local probe answers well inside it, so a fast one flashes nothing.
  */
 export const PROBE_STALL_TOAST_MS = 300
+
+/**
+ * How long Enter waits to hear whether a file with an added extension is an archive before it
+ * browses it anyway. A listing says after eight seconds that it's still waiting, and can be left;
+ * this question can't, so a server that stopped answering would hold Enter with nothing on screen.
+ * As long as a drive gets for the same question on the backend (`ROUTING_DISK_DEADLINE`).
+ */
+export const ADDED_ARCHIVE_ANSWER_MS = 2_000
 
 export interface EntryActivation {
   /** Open an entry: the full decision chain above. */
@@ -152,6 +176,15 @@ export interface EntryActivation {
   isProbing: () => boolean
   /** Esc: stops the running `.exe` probe, so nothing launches. `false` when none runs. */
   cancelProbe: () => boolean
+  /** What Enter does on an entry, as far as its listing says. */
+  activationOf: (entry: FileEntry) => ActivationKind
+  /**
+   * Whether Enter hands the entry to an app, the looks only a press may take included: a link the
+   * listing left unfollowed may lead to a folder, and a later RAR part opens its set. For Enter on
+   * a selection (`selection-open.ts`). An `.exe` counts as launching without its probe, since a
+   * selection never starts one.
+   */
+  goesToAnApp: (entry: FileEntry) => Promise<boolean>
   /** What opening an entry would do, for a tool's question. */
   describe: (entry: FileEntry) => CursorItemDescription
   /** Open an entry for a tool, unless the gate says it isn't what was agreed to. */
@@ -274,12 +307,34 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     return 'browsed'
   }
 
+  /** Whether `entry` is a link whose target is a folder, which the listing didn't say. */
+  async function linkPointsAtFolder(entry: FileEntry): Promise<boolean> {
+    if (!entry.isSymlink || entry.isDirectory || pathInsideArchive(entry.path)) return false
+    try {
+      return await deps.linkTargetIsDir(entry.path)
+    } catch {
+      return false
+    }
+  }
+
+  async function goesToAnApp(entry: FileEntry): Promise<boolean> {
+    if (activationOf(entry) !== 'launch' || (await linkPointsAtFolder(entry))) return false
+    return (await archiveSetFirstPartOf(entry)) === null
+  }
+
   async function handleNavigate(entry: FileEntry): Promise<void> {
     switch (activationOf(entry)) {
       case 'choose':
         deps.openEnterMenu(entry)
         return
       case 'launch': {
+        // A link the listing left unfollowed (a target it wasn't allowed to touch while the Full Disk
+        // Access question was open) may point at a folder: look now, since a person asked, and step
+        // in like any link to a folder. Anything else goes on to launch, as it always did.
+        if (await linkPointsAtFolder(entry)) {
+          await browse(entry)
+          return
+        }
         // A dimmed later part opens its set from the first part, under the first part's own Enter
         // policy. The first part is no continuation, so this recurses at most once.
         const firstPart = await archiveSetFirstPartOf(entry)
@@ -309,7 +364,43 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
       deps.setCurrentPath(entry.redirectToPath)
       await deps.loadDirectory({ path: entry.redirectToPath })
     } else {
-      await browseIntoEntry(entry)
+      const askedFrom = deps.getCurrentPath()
+      const answer = await addedArchiveAnswer(entry)
+      // The person moved on while the answer was on its way: nothing pulls the pane back.
+      if (deps.getCurrentPath() !== askedFrom) return
+      // Its bytes are no archive (or couldn't be read: a cloud-only file, a read that failed),
+      // so it's the plain file its name hid: it opens like one, ❌ never a broken listing.
+      if (answer === 'notAnArchive') await openEntryExternally(entry)
+      else await browseIntoEntry(entry)
+    }
+  }
+
+  /**
+   * For a FILE whose extension the person added (Settings › Opening files), the backend's word on
+   * whether its bytes are an archive, remembered for the pane's write gate; `null` for every other
+   * entry (a folder named like one asks nothing) and when the ask fails, which browses as before.
+   * `undecided` after {@link ADDED_ARCHIVE_ANSWER_MS}: the listing asks the same question under its
+   * own watch. The question goes on, and its answer is remembered whenever it comes.
+   */
+  async function addedArchiveAnswer(entry: FileEntry): Promise<ArchiveWritability | null> {
+    if (entry.isDirectory || entry.isArchive !== true || !isUserAddedArchiveName(entry.name)) return null
+    const volumeId = deps.getVolumeId()
+    const asked = deps.archiveWritability({ path: entry.path }).then((answer) => {
+      rememberArchiveWritability(volumeId, entry.path, answer)
+      return answer
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const outOfTime = new Promise<ArchiveWritability>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('undecided')
+      }, ADDED_ARCHIVE_ANSWER_MS)
+    })
+    try {
+      return await Promise.race([asked, outOfTime])
+    } catch {
+      return null
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -338,8 +429,15 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
 
   /** `handleNavigate` for a tool, checked against the gate at the moment it opens. */
   async function openForTool(entry: FileEntry, gate: ToolOpenGate): Promise<ToolOpenAnswer> {
+    if ('onlyPath' in gate && entry.path !== gate.onlyPath) return 'changedWhileAsking'
     const activation = activationOf(entry)
     const launches = activation === 'launch' || activation === 'choose'
+    // An unfollowed link to a folder browses, as it does for Enter, so a tool's open can't drift from it.
+    if (activation === 'launch' && (await linkPointsAtFolder(entry))) {
+      if ('expectedPath' in gate && entry.path !== gate.expectedPath) return 'changedWhileAsking'
+      await browse(entry)
+      return 'opened'
+    }
     if ('expectedPath' in gate) {
       if (entry.path !== gate.expectedPath) return 'changedWhileAsking'
       if (launches) {
@@ -363,6 +461,8 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     openInDefaultApp,
     isProbing,
     cancelProbe,
+    activationOf,
+    goesToAnApp,
     describe,
     openForTool,
   }

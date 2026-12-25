@@ -31,6 +31,7 @@ fn failed() -> WriteErrorEvent {
         operation_type: WriteOperationType::ArchiveEdit,
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
+        may_be_deleted: None,
     }
 }
 
@@ -274,6 +275,7 @@ fn archive_move(out: bool) -> StepAct {
         policy: ConflictResolution::Stop,
         answer: ConflictResolution::Skip,
         rewrites: Some("/box.zip".to_owned()),
+        skips_folder_merges: false,
     })
 }
 

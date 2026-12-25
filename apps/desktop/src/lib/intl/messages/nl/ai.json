@@ -151,9 +151,9 @@
   "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
     "sourceHash": "400db48"
   },
-  "ai.cloudConsent.aboutThis.lookInside": "Een korte blik in een bestand: wat tekst, de eerste pagina en titel van een PDF, de lijst met bestanden in een archief, of de cameragegevens van een foto zonder de locatie",
+  "ai.cloudConsent.aboutThis.lookInside": "Een korte blik in een bestand, met daarin mogelijk wat tekst, de eerste pagina en titel van een PDF, de namen van de werkbladen en enkele rijen van een spreadsheet, een deel van de tekst in een Office-document (zoals een Word-bestand of een presentatie), de lijst met bestanden in een archief, of de cameragegevens van een foto zonder de locatie",
   "@ai.cloudConsent.aboutThis.lookInside": {
-    "sourceHash": "a78e673"
+    "sourceHash": "6bcc52b"
   },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, als je chat of als Cmdr uit zichzelf een gesprek begint:",
   "@ai.cloudConsent.askCmdr.title": {
@@ -171,9 +171,9 @@
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Delen van bestanden die Cmdr opent: wat tekst, PDF-pagina''s, wat er in een archief zit, de cameragegevens en locatie van een foto, en tekst die Cmdr in foto''s heeft herkend",
+  "ai.cloudConsent.askCmdr.item.contents": "Delen van bestanden die Cmdr opent, met daarin mogelijk wat tekst, PDF-pagina''s, de namen van de werkbladen en enkele rijen van een spreadsheet, een deel van de tekst in een Office-document (zoals een Word-bestand of een presentatie), wat er in een archief zit, de cameragegevens en locatie van een foto, en tekst die Cmdr in foto''s heeft herkend",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "5e8355f"
+    "sourceHash": "550fb11"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Wat je nu bekijkt: je huidige map, cursor, selectie en verbonden schijven",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, zonder de blik erin",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, behalve de blik erin en hoe vaak je een map in Cmdr opent. Ga je vanaf de kaart verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven, en daarin kan allebei staan: wat er in het bestand zit en hoe vaak je de map opent",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "340dcaf"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Gegevens van foto''s en nummers als een naamwijziging ze gebruikt: opnamedatum, camera, titel, artiest, album en dergelijke",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -194,6 +194,10 @@
   "ai.cloudConsent.askCmdr.item.appState": "Waar Cmdr mee bezig is: lopende en eerdere bewerkingen, open dialoogvensters, favorieten, opgeslagen locaties, het indexeren van schijven, en welke mappen het belangrijkst zijn",
   "@ai.cloudConsent.askCmdr.item.appState": {
     "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.sshNames": "De servernamen in je SSH-configuratie, als Cmdr daar een server zoekt om voor je toe te voegen. Alleen de namen, nooit de adressen, gebruikersnamen of sleutels erachter",
+  "@ai.cloudConsent.askCmdr.item.sshNames": {
+    "sourceHash": "162d6fe"
   },
   "ai.cloudConsent.askCmdr.item.settings": "Je Cmdr-instellingen en sneltoetsen, inclusief mappen die je hebt gekozen voor het indexeren van afbeeldingen en het adres van je AI-service. Alles wat op een wachtwoord, sleutel of token lijkt, wordt afgeschermd, en je e-mailadres ook",
   "@ai.cloudConsent.askCmdr.item.settings": {
@@ -207,9 +211,13 @@
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr verstuurt nooit hele bestanden, foto''s of miniaturen. Als het meer over een bestand moet weten, kan het een beperkt deel ervan lezen: wat regels tekst, een paar pagina''s van een PDF met de titel en auteur erbij, de lijst met bestanden in een archief, of de cameragegevens van een foto, inclusief waar die gemaakt is. De fotozoekfunctie werkt net zo: de tekst die Cmdr in de gevonden foto''s heeft herkend en hun tags gaan naar je aanbieder zodat die ze kan vinden.",
+  "ai.cloudConsent.askCmdr.item.cmdrMd": "Wat je in je eigen bestand CMDR.md hebt geschreven, als je dat hebt, bij elk bericht opnieuw meegestuurd",
+  "@ai.cloudConsent.askCmdr.item.cmdrMd": {
+    "sourceHash": "cdba87c"
+  },
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr verstuurt nooit hele bestanden, foto''s of miniaturen. Als het meer over een bestand moet weten, kan het een beperkt deel ervan lezen: wat regels tekst, een paar pagina''s van een PDF met de titel en auteur erbij, de namen van de werkbladen en enkele rijen van een spreadsheet, een deel van de tekst in een Office-document (zoals een Word-bestand of een presentatie), de lijst met bestanden in een archief, of de cameragegevens van een foto, inclusief waar die gemaakt is. De fotozoekfunctie werkt net zo: de tekst die Cmdr in de gevonden foto''s heeft herkend en hun tags gaan naar je aanbieder zodat die ze kan vinden.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "38dedbb"
+    "sourceHash": "a227873"
   },
   "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, je sleutelhangers, browsergegevens, Mail, Berichten, Notities, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.} windows {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, Windows-referenties, browsergegevens, e-mailgegevens, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.} other {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, je sleutelhangers, browsergegevens, e-mailgegevens, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.}}",
   "@ai.cloudConsent.askCmdr.protectedContents": {
@@ -238,6 +246,26 @@
   "ai.cloudConsent.turnOffAnyTime": "Zet dit op elk moment uit en Cmdr stopt meteen met versturen. Je service, sleutel en chats blijven zoals ze zijn.",
   "@ai.cloudConsent.turnOffAnyTime": {
     "sourceHash": "464c39f"
+  },
+  "ai.cloudConsent.changed.documents.title": "Cloud-AI staat uit omdat er iets kleins is veranderd in wat Cmdr verstuurt",
+  "@ai.cloudConsent.changed.documents.title": {
+    "sourceHash": "37d54b7"
+  },
+  "ai.cloudConsent.changed.documents.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar vier dingen nieuw. De agent kan nu in spreadsheets, documenten en presentaties kijken, om je te helpen ze beter te ordenen enz. Ga je vanaf een kaart van ‘Vertel me hierover’ verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven. Ask Cmdr kan de servernamen in je SSH-configuratie opzoeken als je vraagt om een server toe te voegen. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
+  "@ai.cloudConsent.changed.documents.body": {
+    "sourceHash": "2c5ae68"
+  },
+  "ai.cloudConsent.changed.fileFacts.title": "Cloud-AI staat uit omdat er iets is veranderd in wat Cmdr verstuurt",
+  "@ai.cloudConsent.changed.fileFacts.title": {
+    "sourceHash": "36146a5"
+  },
+  "ai.cloudConsent.changed.fileFacts.body": "De lijst ‘Wat Cmdr verstuurt’ is voor 99% hetzelfde als de versie waar je eerder mee akkoord ging. Er zijn maar vier dingen nieuw. De agent en ‘Vertel me hierover’ kunnen nu info over je bestanden opzoeken, zoals waar je ze hebt gedownload, wie ze heeft ondertekend, wat hun Git-status is en wat er in documenten staat. Ga je vanaf een kaart van ‘Vertel me hierover’ verder in Ask Cmdr, dan wordt ook verstuurd wat de AI op de kaart heeft geschreven. Ask Cmdr kan de servernamen in je SSH-configuratie opzoeken als je vraagt om een server toe te voegen. En de lijst noemt nu ook je bestand CMDR.md, als je dat hebt: Cmdr verstuurde dat al als je chatte, en verstuurt het voortaan ook als Cmdr uit zichzelf een gesprek begint. Als je dat goed vindt, zet cloud-AI dan weer aan.",
+  "@ai.cloudConsent.changed.fileFacts.body": {
+    "sourceHash": "8d29e9e"
+  },
+  "ai.cloudConsent.changed.several.body": "Er is best veel veranderd sinds de versie waar je eerder mee akkoord ging. Bekijk de lijst hieronder even, en als je het goed vindt, zet cloud-AI dan weer aan.",
+  "@ai.cloudConsent.changed.several.body": {
+    "sourceHash": "c559ee9"
   },
   "ai.cloudConsent.notSaved": "Cmdr kon je keuze niet opslaan. Opnieuw proberen?",
   "@ai.cloudConsent.notSaved": {

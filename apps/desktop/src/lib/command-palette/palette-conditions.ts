@@ -24,6 +24,7 @@ const PALETTE_CONDITIONS: Record<PaletteCondition, () => boolean> = {
   },
   // Like the greyed-out File menu item, by the same rule.
   focusedPaneChangesAttributes: () => commandAvailableHere('file.changeAttributes'),
+  focusedPaneHoldsTags: () => commandAvailableHere('pane.filterByTag'),
   // Like the greyed-out Edit menu item: a row that could only do nothing isn't offered.
   trashUndoAvailable: isTrashUndoAvailable,
   // Fork: Edit tags is offered only while the opt-in tag editor setting is on.

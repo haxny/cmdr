@@ -181,7 +181,8 @@
     "confidence": "high",
     "decision": "Android over ADB",
     "exceptions": {
-      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget."
+      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Tillåt / Tillåt alla; switch label Tillåt moln-AI; Android's own button quoted bare: tryck på Tillåt",
     "sources": "macOS TCC.framework (REQUEST_ACCESS_ALLOW = Tillåt), MS terminology (allow → tillåta), AOSP SystemUI usb_debugging_allow = Tillåt",
@@ -319,7 +320,7 @@
     "sources": "MS terminology (archive verb → arkivera)"
   },
   "ask": {
-    "accept": ["be om", "ber om", "bad om"],
+    "accept": ["be om", "ber om", "bad om", "be agenten"],
     "chosen": "fråga",
     "confidence": "high",
     "forms": "segmented option Fråga; Fråga för varje / Fråga senare",
@@ -622,7 +623,8 @@
     "confidence": "high",
     "exceptions": {
       "fileExplorer.navigation.favoriteShortcutAriaLabel": "Clearing one shortcut is ta bort den; rensa reads as emptying a list.",
-      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb."
+      "settings.mediaIndex.reclaim.alreadyCleared": "Index rows taken out of the image index are borttagna, the reclaim family's settled verb.",
+      "fileExplorer.tagFilter.clear": "Clear tags only unchecks picks, so avmarkera (the catalog's uncheck verb); Rensa taggar could read as taking tags off files. Tentative: settled from the catalog, reference pile absent."
     },
     "forms": "Rensa sökning; emptying the trash → Töm papperskorgen",
     "sources": "macOS (Rensa, Töm papperskorgen)"
@@ -1069,7 +1071,17 @@
     "sources": "catalog (dialog/dialogen, commands.selectionSelectFiles.description; dialogruta in fileExplorer.pane.dialogRenderFailedToast); MS terminology (dialog box → dialogruta)"
   },
   "disable": {
-    "accept": ["avstängd", "avstängt", "avstängda", "stänger av", "stängs av", "inaktiv", "stängt av", "stänga av"],
+    "accept": [
+      "avstängd",
+      "avstängt",
+      "avstängda",
+      "stänger av",
+      "stängs av",
+      "inaktiv",
+      "stängt av",
+      "stänga av",
+      "stängde av"
+    ],
     "chosen": "stäng av",
     "confidence": "high",
     "forms": "state → är avstängd (agreeing with the noun); off toggle label and bare status value beside a row label Av (macOS Settings); never är av",
@@ -1765,7 +1777,7 @@
     "sources": "MS terminology (värddator)"
   },
   "host-key": {
-    "accept": ["nyckel", "värdnycklar"],
+    "accept": ["nyckel", "värdnycklar", "nycklar"],
     "chosen": "värdnyckel",
     "confidence": "tentative",
     "decision": "Servers: connect sheet",
@@ -2313,7 +2325,15 @@
     ],
     "chosen": "avisering",
     "confidence": "high",
-    "sources": "macOS SystemSettings (Aviseringar), MS"
+    "sources": "macOS SystemSettings (Aviseringar), MS",
+    "exceptions": {
+      "main.backgroundClose.title": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "main.backgroundClose.body": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "settings.behavior.keepRunningInBackground.description": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "settings.behavior.openAtLogin.description": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "main.backgroundClose.bodyAgents": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification.",
+      "settings.agents.enabled.description": "The Windows branch names the notification area (status-area: meddelandefältet), not a notification."
+    }
   },
   "on-device": {
     "accept": ["lokal AI", "lokala", "på enheten", "på din enhet", "på den här Macen"],
@@ -2363,7 +2383,8 @@
       "errors.write.cancelled.message.copy": "The verbal noun carries the operation: Kopieringen avbröts.",
       "errors.write.cancelled.message.delete": "The verbal noun carries the operation: Raderingen avbröts.",
       "errors.write.cancelled.message.move": "The verbal noun carries the operation: Flytten avbröts.",
-      "errors.write.cancelled.message.trash": "The verbal noun carries the operation: Flytten till papperskorgen avbröts."
+      "errors.write.cancelled.message.trash": "The verbal noun carries the operation: Flytten till papperskorgen avbröts.",
+      "errors.write.cancelled.message.compress": "The verbal noun carries the operation: Komprimeringen avbröts."
     },
     "forms": "en åtgärd, åtgärden, åtgärder; den här åtgärden",
     "sources": "macOS Finder (en annan åtgärd pågår), MS (operation → åtgärd)"
@@ -2408,7 +2429,10 @@
     "confidence": "high",
     "decision": "Drive disconnected mid-work",
     "exceptions": {
-      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky."
+      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky.",
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
     },
     "forms": "neuter, plural unchanged: originalet, originalen",
     "sources": "macOS Finder (originalet ligger i papperskorgen)"
@@ -2797,7 +2821,10 @@
     "confidence": "high",
     "exceptions": {
       "commands.queueToggleSelected.label": "Taking a row out of the selection is avmarkera, the pair of markera (catalog: Avmarkera allt).",
-      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det)."
+      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det).",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Same verb, split by its object: tas även filerna … bort"
     },
     "forms": "out of a list or collection; never deleting files from disk (that is radera)",
     "sources": "macOS Finder (Ta bort), GNOME"
@@ -2823,7 +2850,9 @@
       "massbytet av namn",
       "namnmönster",
       "namnbytt",
-      "döptes om"
+      "döptes om",
+      "byt taggnamn",
+      "bytte taggnamn"
     ],
     "avoid": [
       {
@@ -2965,7 +2994,8 @@
     "confidence": "high",
     "decision": "Rollback family",
     "forms": "chips Går inte att ångra / Går att ångra / Ångrar / Ångrad / Delvis ångrad; the rest of a partly rolled-back operation → Ångra resten (like Kopiera resten); prose noun en ångring (En ångring raderar …); stopping it → Stoppa",
-    "sources": "macOS (Undo → Ångra), Nautilus (_Ångra Kopiera), MS (undo → ångra)"
+    "sources": "macOS (Undo → Ångra), Nautilus (_Ångra Kopiera), MS (undo → ångra)",
+    "note": "Undo and Rollback are both Ångra, so a sentence naming the two says where the second one lives: Ångra …, inte heller från åtgärdsloggen (`settings.fileOperations.useTrash.turnOffConfirm`)."
   },
   "root-folder": {
     "accept": ["startmapp"],
@@ -3346,7 +3376,7 @@
     "sources": "MS terminology"
   },
   "suggestion": {
-    "accept": ["föreslå", "föreslog", "föreslagna"],
+    "accept": ["föreslå", "föreslog", "föreslagna", "föreslagit"],
     "chosen": "förslag",
     "confidence": "high",
     "forms": "the AI suggestions dialog (title, View-menu item, palette command) → AI-förslag, like the shipped indicator and mkdir header; in prose dialogen AI-förslag; a batch heading → Föreslogs nyss / Föreslogs för … sedan / Föreslogs i dag kl. {time}",
@@ -3652,7 +3682,7 @@
     "sources": "macOS AppKit (Okänd), Nautilus and Thunar (Okänd / okänd); catalog ai.local.modelUnknown"
   },
   "unlock": {
-    "accept": ["låsa upp", "låser upp", "låste upp", "upplåst", "låste inte upp"],
+    "accept": ["låsa upp", "låser upp", "låste upp", "upplåst", "låste inte upp", "låser inte upp"],
     "chosen": "lås upp",
     "confidence": "high",
     "sources": "macOS AppKit (Lås upp)"
@@ -3982,7 +4012,7 @@
     "accept": ["zip-arkiv", "zip-arkivet", "zip-fil", "zip-filen", "zip-filer"],
     "confidence": "high",
     "forms": "a bare zip in prose → en zip; zip archive → zip-arkiv; the file itself → zip-filen; lowercase in running text (catalog: 17 zip-filen, four zip-arkiv) even though Finder writes Zip-arkiv",
-    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveEntryNameRefused.title Det här namnet kan inte ligga i en zip, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
+    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveDuplicateEntryName.title Den här zip-filen innehåller två objekt med samma namn, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
   },
   "reasoning-effort": {
     "chosen": "Ansträngning för resonemang",
@@ -4442,5 +4472,129 @@
     "forms": "in the cloud → på molnet (Finder); from the cloud → från molnet; compounds close up (molnlagring, molntjänst, molnmappar)",
     "note": "The preposition is the tentative part: macOS Finder's one hit says på molnet, while the Microsoft TBX hits say i molnet. Cmdr follows Finder.",
     "sources": "macOS Finder (på molnet, Molnlagring, molntjänst); Microsoft TBX moln; Dolphin Moln"
+  },
+  "ai-activity": {
+    "chosen": "AI-aktivitet",
+    "confidence": "high",
+    "sources": "MS terminology (activity → aktivitet); KDE plasma-desktop (Aktivitetshanterare, aktivitetshistorik); catalog (AI- compounds: AI-förslag, AI-funktioner)",
+    "forms": "one name on every surface: window title, heading, View menu item, palette command, Ask Cmdr buttons (activity.windowTitle, menu.view.aiActivity, commands.activityShow.label, askCmdr.activity.open, askCmdr.wake.activity); the bare word in prose → aktiviteten"
+  },
+  "status-area": {
+    "chosen": "menyraden",
+    "confidence": "high",
+    "sources": "macOS (menyrad, ControlCenterSettings); MS TBX (notification area → meddelandefält, system tray → systemfält); KDE kcm_keyboard.po, kwalletd6.po, plasma-desktop (system tray → systembricka); GNOME gnome-control-center keyword Bricka",
+    "forms": "in the … → i menyraden / i meddelandefältet / i systembrickan",
+    "windows": {
+      "chosen": "meddelandefältet",
+      "note": "MS TBX notification area → meddelandefält (the English Windows branch says notification area); main.backgroundClose.*, settings.behavior.keepRunningInBackground.description, settings.behavior.openAtLogin.description."
+    },
+    "other": {
+      "chosen": "systembrickan",
+      "note": "KDE's own word (kcm_keyboard.po, kwalletd6.po, plasma-desktop), echoed by GNOME's Bricka keyword; Thunar has no entry. Tentative in spirit: MS's systemfält is the other candidate a Linux reviewer might prefer."
+    }
+  },
+  "chip": {
+    "chosen": "bricka",
+    "confidence": "high",
+    "sources": "catalog (settings.fileExplorer.git.showRepoChip.label Visa repository-bricka); MS TBX chip → integrerad krets is the hardware sense only",
+    "forms": "the repo chip → repository-bricka; the AI activity window's toggle chips → en bricka (activity.emptyFiltered.body)"
+  },
+  "interrupted": {
+    "chosen": "avbruten",
+    "accept": ["avbrut", "avbröts", "avbrott", "Avbrut"],
+    "confidence": "high",
+    "sources": "macOS AppKit (Anslutningen avbröts); catalog (errors.listing.interrupted.title Avbruten)",
+    "forms": "agrees with its noun: a suggestion (förslag, neuter) → Avbrutet (activity.proposal.interrupted)"
+  },
+  "file-flag": {
+    "chosen": "flagga",
+    "accept": ["flaggor", "flaggorna", "flaggan"],
+    "confidence": "high",
+    "sources": "Microsoft terminology flag → flagga (marker sense); Thunar ”den körbara flaggan”; git.po flaggor; the shipped fileOperations.attributes.flags Flaggor",
+    "note": "Flag names in prose stay lowercase adjectives (låst, dold); as labels they are capitalized like the dialog's Låst / Dold."
+  },
+  "append-only": {
+    "chosen": "får bara utökas",
+    "confidence": "tentative",
+    "sources": "No pile hit (macOS, Microsoft, Linux, git); coined from the meaning, shaped as a state like Låst / Skrivskyddad",
+    "avoid": [
+      {
+        "form": "Bara tillägg",
+        "why": "Tillägg is the file-extension column, so it reads as extensions only"
+      }
+    ],
+    "note": "The column letter stays the fixed English A; the name needn't start with it."
+  },
+  "no-dump": {
+    "chosen": "ingen säkerhetskopiering",
+    "confidence": "tentative",
+    "sources": "No pile hit (macOS, Microsoft, Linux, git); coined from the meaning (backup tools skip the item), säkerhetskopia per the catalog's backup wording",
+    "avoid": [
+      {
+        "form": "No-dump",
+        "why": "dump means nothing to a Swedish reader outside a Unix man page"
+      }
+    ],
+    "note": "The column letter stays the fixed English N; the name needn't start with it."
+  },
+  "spreadsheet": {
+    "chosen": "kalkylblad",
+    "avoid": [
+      {
+        "form": "kalkylprogram",
+        "why": "the app (Microsoft: spreadsheet program), not the file"
+      }
+    ],
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER_24_2: Spreadsheet → Kalkylblad; AppKit Document.json: Stäng kalkylblad; Microsoft SWEDISH.tbx; Nautilus",
+    "note": "neuter, plural kalkylblad"
+  },
+  "spreadsheet-sheet": {
+    "chosen": "blad",
+    "avoid": [
+      {
+        "form": "kalkylblad (for one sheet)",
+        "why": "Microsoft lists it for a worksheet too, but here kalkylblad is the whole file"
+      }
+    ],
+    "confidence": "high",
+    "sources": "Microsoft SWEDISH.tbx: sheet → blad",
+    "note": "sheet names → namnen på bladen"
+  },
+  "presentation": {
+    "chosen": "presentation",
+    "accept": ["presentationer"],
+    "confidence": "high",
+    "sources": "macOS AppKit Document.json: Close Presentation → Stäng presentation; Microsoft SWEDISH.tbx; Nautilus"
+  },
+  "cloud-ai-terms": {
+    "chosen": "vad Cmdr skickar",
+    "avoid": [
+      {
+        "form": "villkor",
+        "why": "reads as the terms of service (settings.onboarding.termsAcceptedVersion.label)"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "Cmdr's own heading ai.cloudConsent.disclosureTitle: Vad Cmdr skickar",
+    "note": "In a title a clause (en liten ändring i vad Cmdr skickar); in a body the quoted heading, listan ”Vad Cmdr skickar”, because the list sits right below the notice."
+  },
+  "difference": {
+    "chosen": "skillnad",
+    "forms": "Visa skillnader…; Första skillnaden; the adjective Different → Olika",
+    "confidence": "high",
+    "sources": "TC sv 1314; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativ dataström",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternativa dataströmmar"]
+  },
+  "ssh-config": {
+    "chosen": "SSH-konfiguration",
+    "confidence": "high",
+    "sources": "Microsoft terminology and GNOME: configuration → konfiguration; the catalog's konfigurationsprofil",
+    "forms": "namnen i din SSH-konfiguration; a proxy command → proxykommando (Microsoft and GNOME keep proxy)"
   }
 }

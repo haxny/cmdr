@@ -54,14 +54,14 @@ const DECODER_INPUT_BUFFER: usize = 64 * 1024;
 /// `TooLarge`. It's per decoder: N concurrent reads can hold N windows.
 pub(super) const RAR5_WINDOW_LIMIT: u64 = 1 << 30;
 
-/// The most compressed bytes a RAR 2.9–4.x member may have: 256 MiB. compcol's
-/// `rar3` decoder holds the WHOLE compressed member in memory before it decodes a
-/// byte (verified by reading compcol 0.8.0's `rar3/decoder.rs`, 2026-11-28), so
-/// this is the memory it takes. Bigger members refuse `TooLarge`, checked against
-/// the header's packed size before reading. RAR 5, stored members, and RAR 2.x
-/// stream and aren't held to it. Lift it once compcol's `rar3` takes input
-/// incrementally.
-pub(super) const RAR3_MAX_BUFFERED_INPUT: u64 = 256 << 20;
+/// The largest PPMd model a RAR 2.9–4.x member may ask for: 128 MiB, the most
+/// `rar`'s own switch takes (`-mc<order>:<MiB>t+`, "1-128", per the RAR manual, read
+/// 2026-12-24), so every archive a RAR writer made reads. One byte of the compressed
+/// data sizes the model, up to 256 MiB, and the decoder allocates and zeroes it whole,
+/// so without a cap two bytes cost that much memory. compcol checks it at every block,
+/// before allocating; the answer is `TooLarge` (`rar/decode.rs`). It's per decoder: N
+/// concurrent reads can hold N models.
+pub(super) const RAR3_PPMD_MEMORY_LIMIT: usize = 128 << 20;
 
 /// The most bytes a RAR entry of UNKNOWN size (RAR 5 file flag 0x8, what `rar -si`
 /// writes) may unpack to, for `packed` bytes of data: 2,048 times its packed size,
@@ -257,6 +257,77 @@ impl<R: BufRead> Read for ZstdFrames<R> {
             }
         }
     }
+}
+
+/// What decoding the start of a compressed stream from an in-memory prefix gave.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum DecodedHead {
+    /// The decoder produced these bytes: the `want` asked for, or fewer because the
+    /// stream ended cleanly before that.
+    Decoded(Vec<u8>),
+    /// The prefix ran out before the decoder produced `want` bytes: more of the file
+    /// might decide.
+    RanDry,
+    /// The bytes don't decode as `compression`.
+    Corrupt,
+}
+
+/// Decodes up to `want` bytes from the start of the `compression` stream whose first
+/// bytes are `prefix`, by the same decoders a real read uses ([`open_decoder`]).
+/// `whole` says `prefix` is the entire file, so its end is the stream's end rather
+/// than "read more". Bounded: it reads nothing but `prefix` and stops at `want`.
+pub(crate) fn decode_head(compression: Compression, prefix: &[u8], whole: bool, want: usize) -> DecodedHead {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// The prefix as a reader that, when it isn't the whole file, says so at its end
+    /// with an error (and a flag) instead of an end of stream.
+    struct Prefix<'a> {
+        rest: &'a [u8],
+        whole: bool,
+        ran_dry: Arc<AtomicBool>,
+    }
+    impl Read for Prefix<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.rest.is_empty() && !self.whole {
+                self.ran_dry.store(true, Ordering::Relaxed);
+                return Err(std::io::Error::other("the prefix ran out"));
+            }
+            let n = self.rest.len().min(buf.len());
+            buf[..n].copy_from_slice(&self.rest[..n]);
+            self.rest = &self.rest[n..];
+            Ok(n)
+        }
+    }
+
+    let ran_dry = Arc::new(AtomicBool::new(false));
+    let reader = Prefix {
+        rest: prefix,
+        whole,
+        ran_dry: Arc::clone(&ran_dry),
+    };
+    let verdict = |ran_dry: &AtomicBool| {
+        if ran_dry.load(Ordering::Relaxed) {
+            DecodedHead::RanDry
+        } else {
+            DecodedHead::Corrupt
+        }
+    };
+    let Ok(mut decoder) = open_decoder(compression, Box::new(reader)) else {
+        return verdict(&ran_dry);
+    };
+    let mut out = vec![0u8; want];
+    let mut filled = 0;
+    while filled < want {
+        match decoder.read(&mut out[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return verdict(&ran_dry),
+        }
+    }
+    out.truncate(filled);
+    DecodedHead::Decoded(out)
 }
 
 #[cfg(test)]

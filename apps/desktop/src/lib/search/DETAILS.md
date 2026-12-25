@@ -105,9 +105,10 @@ Everything Search-specific sits in a module beside it, one per job, each unit-te
   `excludeSystemDirs` leak into the chip's tooltip), plus pick (LOADS, never runs) and remove.
 
 What's left in the wrapper: the props, the `QueryDialogConfig`, the two snippets (coverage note, image grid), the "Go to
-file" / path-pill / row-menu exits through `onNavigate`, `onClearState` wiring ⌘N to `clearSearchState()`, and the live
-AI-provider subscription so the AI chip appears / disappears with the setting. It does not own the overlay element, the
-keyboard handler, the IME guard, the auto-apply debounce, the popover toggle, or any other orchestration concern.
+file" exit through `onNavigate`, the path pills' through `onOpenFolder`, the row menu, `onClearState` wiring ⌘N to
+`clearSearchState()`, and the live AI-provider subscription so the AI chip appears / disappears with the setting. It
+does not own the overlay element, the keyboard handler, the IME guard, the auto-apply debounce, the popover toggle, or
+any other orchestration concern.
 
 The wrapper holds the two locals a run outlives: `liveRun` (the run the dialog is FOLLOWING, plain and not `$state` — it
 changes per batch and nothing renders it) and `handedOffRun` (the run a pane is now fed by, so the close can name it).
@@ -119,8 +120,8 @@ stopped following never reports its ending there, so a stale `liveRun` is a hand
 pane under a "Still searching" toast that never ended. Pinned by `live-search-source.test.ts` and
 `SearchDialog.handoff.svelte.test.ts`.
 
-The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onClose`, `scopePresets`, `searchVolume`,
-`onShowAllInMainWindow`.
+The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onOpenFolder`, `onClose`, `scopePresets`,
+`searchVolume`, `onShowAllInMainWindow`.
 
 ### Which volumes each search covers
 
@@ -213,6 +214,22 @@ staying silent, and the hand-off to the results area). The tier-3 a11y block in 
 states, the collapsed one included: the wrapper has to be mounted BEFORE the sentence arrives or the live region
 announces nothing, the same reason `CoverageNote` never unmounts.
 
+### Searching by Finder tag
+
+`search-tags.ts` reads `tag:red,"To do"` out of the search text with the pane filter's own grammar
+(`../file-explorer/pane/type-to-jump/tag-filter-grammar.ts`), in every mode: `buildRunQuery` sends the tags as
+`query.tags` and the rest as the pattern. The bar, the chips, and recent searches keep the text as typed. A `tag:`
+nobody finished, with no name beside it, stays plain text, since an empty name would ask for every file. Where files
+have no Finder tags (`colorTags`), `tag:` is always plain text. The AI's tags come back as a `tag:` word in front of its
+pattern (`ai-translate.ts`), so one reader serves both. The image grid stays out of a search by tag: the words it would
+look for inside images are the `tag:` syntax itself.
+
+The empty dialog's last example (`tagExamples`, handed over as `emptyState.moreExamples`) is what says the syntax
+exists: a search for the red tag, where files have Finder tags. A tag matches by the name on the file, and Finder writes
+the system's own word there, so the example is `tag:rot` on a German Mac whatever Cmdr speaks. The name was read at
+launch with the other color names (`../file-explorer/selection/DETAILS.md` § "Tag colors, dots, and pills"), so opening
+the dialog asks for nothing, and with no known name there's no example.
+
 ### The image grid answers two settings
 
 `ImageSearchResults.svelte` is gated by `mediaIndex.enabled` AND `mediaIndex.showInSearch`, folded into one
@@ -226,6 +243,11 @@ Either gate off is a true no-op, not a hidden render: the effect returns before 
 are subscribed individually, so a flip applies live with no restart. Keep the two conditions folded into `gridEnabled`
 rather than repeated at each site: a render gate that outlives its work gate is how a hidden surface keeps costing IPC.
 `ImageSearchResults.gating.test.ts` pins all of it (no section, zero IPC, tokens released on a live flip).
+
+A tile is a `PictureTile` (`../file-explorer/selection/DETAILS.md` § "`PictureTile.svelte`"): a photo that's only in the
+cloud shows its type icon with the cloud badge, so looking at a grid of results downloads nothing. The section also says
+how many photos the index left out for being only in the cloud, and with nothing else to index that line replaces "not
+indexed yet", which would promise a run that brings nothing.
 
 **Decision / why `showInSearch` defaults OFF.** David's call (2026-09-06): image match quality isn't good enough yet to
 take that much room above the file results unasked. Two consequences are accepted, not overlooked: a user who already
@@ -252,6 +274,11 @@ indexing or Enter for `uncovered`, Enter for `unresolved`), and only then is it 
 themselves (the FDA button, "Index this drive", "Press Enter") stay visible outside the tooltip. Both lists are checked
 independently rather than as an either/or: they're mutually exclusive today by construction, and a reader that assumed
 so would go silent if that changed.
+
+**A search by tag adds one line about the drive** (`note.tagCoverage`): its tags are still being read, only part of them
+ever was (`partlyRead`: a few tagged files can sit right below, so it says the search can miss some), or Cmdr has none
+for it. It names the drive, holds no folders, and offers nothing, so a note with nothing else in it shows no "press
+Enter". The backend sends it only when the query had tags (`src-tauri/src/search/DETAILS.md` § Finder tags).
 
 The per-drive offer ("Index this drive") shows only for an **uncovered** gap (an unresolved path is on a drive that's
 already indexed, so there's nothing to turn on), only for a drive the live volume list can name, and never for a drive
@@ -606,18 +633,20 @@ Click on the footer's "Open in pane" button promotes the current result set into
 4. Calls `addRecentSearch(historyEntry)`. **This is the one and only call site that adds to recent searches** (per plan
    §3.5: auto-applies and Enter-runs don't pollute the history). For AI mode, the entry's `query` carries the original
    natural-language prompt (via `getLastAiPrompt()`), not the AI's translated pattern.
-5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id)` (`+page.svelte` →
-   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB and routes it through the
-   `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
+5. Returns the id, and the wrapper hands it to the host via `onShowAllInMainWindow?.(id, { inPlace })` (`+page.svelte` →
+   `DualPaneExplorer.openSearchSnapshotInPane`), which opens a NEW TAB for ⌥⏎ (`inPlace: false`) and routes it through
+   the `navigate({ to: { snapshot }, source: 'user' })` transaction so pinned-tab fork / focus / history-push all apply
    uniformly.
 
-**The results get a tab of their own**, via the same clone trick `⌘T` uses: the copy goes to the LEFT holding the
-folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W closes. A user who has finished with a
-result set reaches for "close this", and before this they had only Back, which nothing on screen advertised. At the tab
-cap the clone refuses and the snapshot opens in place, which is still what was asked for. The clone copies the history
-stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it (`../file-explorer/tabs/CLAUDE.md`). 6.
-The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
-place.
+**⌥⏎'s results get a tab of their own** (quick find reuses the current one, below), via the same clone trick `⌘T` uses:
+the copy goes to the LEFT holding the folder, and the active tab (the one that becomes the snapshot pane) is the one ⌘W
+closes. A user who has finished with a result set reaches for "close this", and before this they had only Back, which
+nothing on screen advertised. At the tab cap the clone refuses and the snapshot opens in place, which is still what was
+asked for. The clone copies the history stack, so `retainSnapshotRefs` claims a ref per `search-results://` entry in it
+(`../file-explorer/tabs/CLAUDE.md`).
+
+6. The wrapper closes the dialog. State is preserved (module-level `$state` survives unmount); ⌘F reopens to the same
+   place.
 
 The label shown in the pane breadcrumb (and the snapshot's `label` field) is built by
 `snapshot-label.ts::buildSnapshotLabel`:
@@ -626,6 +655,53 @@ The label shown in the pane breadcrumb (and the snapshot's `label` field) is bui
   original prompt when the model omits the field.
 - Filename mode: the pattern as-is (`*.pdf`).
 - Regex mode: the pattern wrapped in slashes (`/pattern/`).
+
+### Quick find (⌘⇧F): the same promotion, without the dialog step
+
+GitHub #85 asked for a FreeCommander-style quick search: type in a pane, get every match under the current folder, act
+on it. Everything that needs is above; what was missing was a keyboard path into it. `search.quickFind` supplies one and
+adds no search machinery of its own:
+
+1. The handler (`routes/(main)/command-handlers/app-dialog-handlers.ts`) takes what was typed in the pane, the quick
+   filter's pattern or the jump buffer (`ExplorerAPI.takeTypedPattern()`, see `file-explorer/pane/DETAILS.md`), and
+   passes it to `applySearchPrefill` as a filename query with an EMPTY scope, so the scope ladder resolves the focused
+   pane's current folder per run and no machine-specific path reaches a saved recent search. `isDirectory: null` clears
+   a stale type/size/date chip from an earlier session. Nothing typed is the same flow: `hasRunnableQuery` is false, so
+   the dialog rests on its empty state with nothing typed yet.
+2. With something typed, `armAutoPromote()` (`snapshot-promotion.ts`) sets a one-shot module flag, and the dialog opens
+   and auto-runs through the existing `runOnMount` path. Nothing typed starts no run, so it arms nothing.
+3. The run CLAIMS the arm the moment it starts (`SearchDialog`'s `onRunState`, `takeAutoPromote`), and its first rows on
+   screen promote it through `showAllInMainWindow`, the same ⌥⏎ path, so the walk handoff and the
+   `releaseSearchIndex(handedOffRunId)` contract are untouched. It passes `inPlace: true`, so the results take over the
+   CURRENT tab: the person asked to search this folder, and a new tab per quick find would pile up fast. `⌘↑` walks back
+   to the folder. The promotion is deferred by one microtask because `onClose()` unmounts the component the effect
+   belongs to.
+
+Five things about that are load-bearing:
+
+- **The claim happens at run START, ❌ never when rows arrive while the run is followed.** A small folder's run is
+  answered whole by the index and ends inside its own start call, before the dialog sees a row while following it
+  (`SearchDialog.auto-promote.svelte.test.ts` pins it). **Gotcha/Why**: the first shape gated on a followed run, so a
+  fast quick find stayed in the dialog and its arm promoted the next search instead.
+- **Any other run drops the claim.** A newer live run, or the auto-apply debounce's index answer (`onIndexRun` in
+  `search-runners.ts`), means the person changed the question; closing the dialog under someone still typing would be a
+  trap.
+- **An arm nobody claimed dies with the dialog** (`onDestroy`), so a quick find closed before its run started can't
+  promote a search opened later with ⌘F.
+- **A run dropped at a shut gate comes back when the gate opens, even without an event.** A quick find closes its dialog
+  within milliseconds, often before the index has loaded, so nobody hears `search-index-ready` and the volume stays on
+  record as pending. The next dialog mounts gated and drops its run; `prepareSearchIndex` then answers `ready`, so
+  `warmVolume` re-arms the run itself (`search-lifecycle.svelte.ts`). **Gotcha/Why**: without that, the second quick
+  find after every launch sat in the dialog with its pattern typed in. The opposite order counts too: a run that started
+  before the gate shut is left alone when the ready event lands, since a restart would drop its claim.
+- **Zero results promote nothing.** `promoteResultsToPane` returns `null` on an empty result set, so the first rows are
+  the earliest correct moment, and a run that finds nothing stays in the dialog with its empty state.
+
+Accepted side effect: promotion is also the recent-searches call site (above), so every quick find that finds something
+is remembered. That matches the "the user acted on a result" rule closely enough not to earn a flag.
+
+Getting back out is `navigate`'s job, not this dialog's: Backspace / `⌘↑` on a snapshot pane walks Back
+(`file-explorer/pane/DETAILS.md` § "Up" out of a snapshot pane).
 
 ## The walk that outlives the dialog (`walk-handoff.svelte.ts`)
 
@@ -675,12 +751,13 @@ land in the store and never reach the screen.
 
 **The ending is what fills the pane, because a walk can't be widened mid-flight.** `ResultStream` takes its row cap from
 the query it STARTED with (the dialog's `limit: 30`) while `match_count` keeps climbing, so a handed-off walk streams 30
-rows under a toast counting thousands. Everything the walk reads lands in the index on the way, so `takeSettled` asks
-the index for the whole set and replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast
-disagree by however much the walk has found; both numbers are true, and the gap closes at the end.
+rows under a toast counting thousands. The backend keeps everything the walk reads for a while
+(`apps/desktop/src-tauri/src/search/DETAILS.md` § What a read finds), so `takeSettled` asks for the whole set and
+replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast disagree by however much the
+walk has found; both numbers are true, and the gap closes at the end.
 
-❗ **The top-up only ever ADDS.** An index that hasn't caught up with the walk it just finished answers with fewer rows
-than the pane is showing, and applying that would take files off a screen the user is selecting from.
+❗ **The top-up only ever ADDS.** A walk too big to keep in memory, or one stopped by its drive leaving, can answer with
+fewer rows than the pane is showing, and applying that would take files off a screen the user is selecting from.
 `fillSnapshotFromIndex` drops any answer no bigger than what's there.
 
 ## Snapshot store

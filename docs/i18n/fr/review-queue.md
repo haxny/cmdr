@@ -6,6 +6,11 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 
 ## Terms
 
+- **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): “the terms” is named by
+  its heading (`Ce que Cmdr envoie`), never `conditions`; “Pls” has no casual `vous` form, so `Allez jeter un œil`
+  carries the tone. Confirm `Si ça vous va` isn’t too casual beside `vous`.
+- **`les noms des feuilles et quelques lignes d’une feuille de calcul`** (`ai.cloudConsent.askCmdr.item.contents` and
+  its siblings): `feuille` echoes `feuille de calcul`; `onglets` is the everyday word but is Cmdr’s own tab. Confirm.
 - **rollback → `revenir en arrière` / `retour en arrière`** (tentative): chosen to stay clear of `restaurer` (promises
   the overwritten files come back) and `annuler` (Cancel, and the `Annulé` status). Confirm it reads naturally on the
   six status pills (`Retour en arrière possible`, `… effectué`, `… partiel`) and on the button.
@@ -142,6 +147,11 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - `commands.tagsToggle*.label` ship `Activer/désactiver le tag …`, the slash form style.md forbids (`toggle` ruling:
   `Activer ou désactiver`). Fixing changes macOS-read text, a plain translation edit with its reason in the commit;
   until then the keys sit in the ruling's `exceptions`.
+- `fileExplorer.attributes.appendOnly` (`Ajout seul`) and `noDump` (`Exclu des sauvegardes`) are coined: no French
+  source names these chflags flags. Confirm they read naturally in the Attributes tooltip beside `Verrouillé`, `Caché`.
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): each reason heads one or many names, hence the
+  neutral `Ce qui a été déplacé…`, `ce qui n’est pas un fichier ordinaire…`, and `l’ouverture reste donc possible`. No
+  pile lookup. Confirm they read naturally in a small toast.
 
 ## Overflow (check against the `en-XA` pseudolocale)
 

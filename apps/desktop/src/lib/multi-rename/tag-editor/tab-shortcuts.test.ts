@@ -60,7 +60,7 @@ describe('the tag editor’s commands in Settings › Keyboard shortcuts', () =>
 
   it.each([
     ['tags.switchPane', ['Tab']],
-    ['tags.edit', ['F2', 'Enter']],
+    ['tags.editValue', ['F2', 'Enter']],
     ['tags.editNumber', ['⇧F2']],
     ['tags.play', ['F3', '⌥Space']],
     ['tags.openInPlayer', ['⇧F3']],

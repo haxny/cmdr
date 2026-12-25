@@ -27,16 +27,17 @@ import type {
   CommandDispatchArgs,
   CommandId,
   ConfirmDialogType,
+  McpRowNumber,
   McpSelectMode,
+  McpSelectRows,
   McpTabAction,
   SortColumn,
 } from '#lib/commands/index.js'
 import { applySearchPrefill, type SearchPrefill, type SearchMode } from '#lib/search/search-state.svelte.js'
 import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
 import { noteToolNavigation } from '#lib/ui/tool-raised.js'
-import type { OpKind } from '#lib/ipc/bindings.js'
-import { raiseToolRollback, type ToolRollbackFacts } from '#lib/file-operations/tool-rollback.svelte.js'
 import { resolveLocation } from '#lib/file-explorer/navigation/resolve-location.js'
+import { TypedRefusal } from '#lib/file-explorer/pane/file-operations/typed-refusal.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { parseSyncAsk } from '#lib/sync/sync-ask.js'
 import { parseChangeRequest } from '#lib/file-operations/attributes/attributes-form.js'
@@ -52,7 +53,10 @@ import {
   type PaneQuietProbe,
   type PaneRest,
 } from './mcp-nav-landing'
+import { listenForFindResults } from './mcp-find-results'
+import { listenForPanesNow } from './mcp-panes-now'
 import { listenForOpenUnderCursor } from './mcp-open-under-cursor'
+import { mirrorUnchecked } from '#lib/file-explorer/pane/mcp/pane-flush.js'
 
 const log = getAppLogger('mcpListeners')
 
@@ -94,7 +98,9 @@ export function parseSortColumn(value: unknown): SortColumn | undefined {
     value === 'size' ||
     value === 'modified' ||
     value === 'created' ||
-    value === 'added'
+    value === 'added' ||
+    value === 'tags' ||
+    value === 'attributes'
     ? value
     : undefined
 }
@@ -166,42 +172,20 @@ export function parseConfirmDialogType(value: unknown): ConfirmDialogType | unde
     : undefined
 }
 
-/** Every `OpKind`, as a `Record` so a new kind is a compile error here rather than a rollback
- *  question dropped as malformed (a `tag` one once would have been). */
-const OP_KIND_SET: Record<OpKind, true> = {
-  copy: true,
-  move: true,
-  delete: true,
-  trash: true,
-  rename: true,
-  createFolder: true,
-  createFile: true,
-  archiveEdit: true,
-  tag: true,
-  attributes: true,
-}
-const OP_KINDS = Object.keys(OP_KIND_SET) as OpKind[]
-
-/** The `mcp-rollback-dialog` payload, or `undefined` if it's malformed. */
-export function parseToolRollbackFacts(raw: Record<string, unknown>): ToolRollbackFacts | undefined {
-  const operationId = raw.operationId
-  if (typeof operationId !== 'string' || operationId === '') return undefined
-  const startedBy = parseStartedBy(raw)
-  if (raw.target === 'live') return { target: 'live', operationId, ...startedBy }
-  const kind = OP_KINDS.find((known) => known === raw.kind)
-  if (raw.target !== 'logged' || kind === undefined || typeof raw.rest !== 'boolean') return undefined
-  return { target: 'logged', operationId, kind, rest: raw.rest, ...startedBy }
+/** The rows `mcp-select` names: everything, nothing, or a range, which counts only with its `rowRevision`. */
+export function parseSelectRows(raw: Record<string, unknown>): McpSelectRows | undefined {
+  const { start, count, rowRevision } = raw
+  if (count === 'all') return 'all'
+  if (count === 0) return 'none'
+  if (typeof start !== 'number' || typeof count !== 'number' || typeof rowRevision !== 'number') return undefined
+  return { start, count, rowRevision }
 }
 
-/** Selection count: a number, or the `'all'` sentinel. */
-export function parseSelectCount(value: unknown): number | 'all' | undefined {
-  if (value === 'all') return 'all'
-  return typeof value === 'number' ? value : undefined
-}
-
-/** Cursor target: a numeric index or a name string. */
-export function parseCursorTarget(value: unknown): number | string | undefined {
-  return typeof value === 'number' || typeof value === 'string' ? value : undefined
+/** Cursor target: a name, or a row number, which counts only with its `rowRevision`. */
+export function parseCursorTarget(raw: Record<string, unknown>): McpRowNumber | string | undefined {
+  const { to, rowRevision } = raw
+  if (typeof to === 'string') return to
+  return typeof to === 'number' && typeof rowRevision === 'number' ? { index: to, rowRevision } : undefined
 }
 
 // === Typed command ids ===
@@ -212,8 +196,9 @@ const sortSetCommand: CommandId = 'sort.set'
 const volumeSelectByNameCommand: CommandId = 'volume.selectByName'
 const selectionMcpSelectCommand: CommandId = 'selection.mcpSelect'
 const selectionMcpSelectByNamesCommand: CommandId = 'selection.mcpSelectByNames'
-const cursorMoveToCommand: CommandId = 'cursor.moveTo'
-const cursorScrollToCommand: CommandId = 'cursor.scrollTo'
+const cursorMoveToCommand = 'cursor.moveTo' satisfies CommandId
+const cursorScrollToCommand = 'cursor.scrollTo' satisfies CommandId
+type CursorCommand = typeof cursorMoveToCommand | typeof cursorScrollToCommand
 const viewSetModeCommand: CommandId = 'view.setMode'
 const paneRefreshCommand: CommandId = 'pane.refresh'
 const paneSwitchCommand: CommandId = 'pane.switch'
@@ -254,9 +239,14 @@ async function createDirectlyThenReply(
     await pending
     await emit('mcp-response', { requestId, ok: true })
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e)
-    await emit('mcp-response', { requestId, ok: false, error })
+    await emit('mcp-response', { requestId, ...declined(e) })
   }
+}
+
+/** The reply for a call that threw. A typed refusal rides beside its words, so the backend answers a token. */
+function declined(e: unknown): { ok: false; error: string; refusal?: string } {
+  const error = e instanceof Error ? e.message : String(e)
+  return { ok: false, error, ...(e instanceof TypedRefusal ? { refusal: e.refusal } : {}) }
 }
 
 /** Register all MCP event listeners. Call from onMount after listenTauri is ready. */
@@ -352,26 +342,23 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     // PaneStateStore, so a follow-up tool call (select → copy) reads fresh state.
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
-    const start = typeof raw.start === 'number' ? raw.start : undefined
-    const count = parseSelectCount(raw.count)
+    const rows = parseSelectRows(raw)
     const mode = parseSelectMode(raw.mode)
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (requestId === undefined) return
     void (async () => {
       const { emit } = await import('@tauri-apps/api/event')
-      if (!pane || start === undefined || count === undefined || !mode) {
+      if (!pane || rows === undefined || !mode) {
         await emit('mcp-response', { requestId, ok: false, error: 'Invalid select payload' })
         return
       }
-      // Match the backend store, which `select` focuses optimistically, so a
-      // follow-up focused-pane op (copy/move) acts on the pane just selected in.
-      getExplorer()?.setFocusedPane(pane)
       try {
-        await dispatch(selectionMcpSelectCommand, { pane, start, count, mode })
+        // The handler focuses the pane, so a follow-up focused-pane op (copy/move) acts on the
+        // pane just selected in. ❌ Never here: a refused row number moves no focus.
+        await dispatch(selectionMcpSelectCommand, { pane, rows, mode })
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e)
-        await emit('mcp-response', { requestId, ok: false, error })
+        await emit('mcp-response', { requestId, ...declined(e) })
       }
     })()
   })
@@ -399,8 +386,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
         await dispatch(selectionMcpSelectByNamesCommand, { pane, names, mode })
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e)
-        await emit('mcp-response', { requestId, ok: false, error })
+        await emit('mcp-response', { requestId, ...declined(e) })
       }
     })()
   })
@@ -556,28 +542,35 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
 
   await listenForOpenUnderCursor(ctx)
 
-  await listenTauri('mcp-move-cursor', (event) => {
+  /**
+   * `move_cursor` and `scroll_to`, which both put the cursor on a row. `moveCursor` focuses the pane,
+   * ❌ never this adapter: a refused row number moves no focus.
+   */
+  const answerCursorMove = (event: { payload: unknown }, command: CursorCommand): void => {
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
-    const to = parseCursorTarget(raw.to)
+    const to = parseCursorTarget(raw)
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (requestId === undefined) return
     void (async () => {
       const { emit } = await import('@tauri-apps/api/event')
       if (!pane || to === undefined) {
-        await emit('mcp-response', { requestId, ok: false, error: 'Invalid move-cursor payload' })
+        await emit('mcp-response', { requestId, ok: false, error: 'Invalid cursor payload' })
         return
       }
       try {
         // AWAIT the dispatch so the ack fires only after `moveCursor` settles. L1/L2
         // (focus re-anchor + `whenLoadSettles`) live inside `moveCursor` — untouched.
-        await dispatch(cursorMoveToCommand, { pane, to })
+        await dispatch(command, { pane, to })
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e)
-        await emit('mcp-response', { requestId, ok: false, error })
+        await emit('mcp-response', { requestId, ...declined(e) })
       }
     })()
+  }
+
+  await listenTauri('mcp-move-cursor', (event) => {
+    answerCursorMove(event, cursorMoveToCommand)
   })
 
   await listenTauri('mcp-sync-state', (event) => {
@@ -595,24 +588,21 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
         return
       }
       try {
-        await getExplorer()?.syncPaneStateToMcp(pane)
+        // `false`: the push couldn't pair the pane's row numbers with their rows, and the tool
+        // reads files off them next.
+        if ((await getExplorer()?.syncPaneStateToMcp(pane)) === false) throw mirrorUnchecked(pane)
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e)
-        await emit('mcp-response', { requestId, ok: false, error })
+        await emit('mcp-response', { requestId, ...declined(e) })
       }
     })()
   })
 
+  await listenForFindResults(ctx)
+  await listenForPanesNow(ctx)
+
   await listenTauri('mcp-scroll-to', (event) => {
-    const raw = asRecord(event.payload)
-    const pane = parsePane(raw.pane)
-    const index = typeof raw.index === 'number' ? raw.index : undefined
-    if (!pane || index === undefined) return
-    // Match the backend store, which `scroll_to` focuses optimistically (focus
-    // follows the scrolled pane, like the other pane-targeting nav tools).
-    getExplorer()?.setFocusedPane(pane)
-    void dispatch(cursorScrollToCommand, { pane, index })
+    answerCursorMove(event, cursorScrollToCommand)
   })
 
   await listenTauri('mcp-set-view-mode', (event) => {
@@ -706,11 +696,12 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   // opener answers the round trip.
   const createOrOpenDialog = (
     payload: unknown,
-    createDirect: (
-      name: string,
-      pane: 'left' | 'right' | undefined,
-      initiator: ToolInitiator,
-    ) => Promise<void> | undefined,
+    createDirect: (args: {
+      name: string
+      pane: 'left' | 'right' | undefined
+      initiator: ToolInitiator
+      checkedFolder: string | undefined
+    }) => Promise<void> | undefined,
     openDialog: (args: { pane: 'left' | 'right' | undefined; mcpRequestId: string | undefined } & StartedBy) => void,
   ): void => {
     const raw = asRecord(payload)
@@ -719,7 +710,8 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (name !== undefined) {
       const { initiator } = parseStartedBy(raw)
-      void createDirectlyThenReply(() => createDirect(name, pane, initiator), requestId)
+      const checkedFolder = typeof raw.folder === 'string' ? raw.folder : undefined
+      void createDirectlyThenReply(() => createDirect({ name, pane, initiator, checkedFolder }), requestId)
     } else {
       openDialog({ pane, mcpRequestId: requestId, ...parseStartedBy(raw) })
     }
@@ -728,7 +720,8 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   await listenTauri('mcp-mkdir', (event) => {
     createOrOpenDialog(
       event.payload,
-      (name, pane, initiator) => getExplorer()?.createFolderDirect(name, pane, initiator),
+      ({ name, pane, initiator, checkedFolder }) =>
+        getExplorer()?.createFolderDirect({ name, pane, initiator, checkedFolder }),
       (args) => void dispatch(fileNewFolderCommand, args),
     )
   })
@@ -736,7 +729,8 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   await listenTauri('mcp-mkfile', (event) => {
     createOrOpenDialog(
       event.payload,
-      (name, pane, initiator) => getExplorer()?.createFileDirect(name, pane, initiator),
+      ({ name, pane, initiator, checkedFolder }) =>
+        getExplorer()?.createFileDirect({ name, pane, initiator, checkedFolder }),
       (args) => void dispatch(fileNewFileCommand, args),
     )
   })
@@ -765,17 +759,6 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const raw = asRecord(event.payload)
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     void dispatch(fileSynchronizeFoldersCommand, { ...parseSyncAsk(raw), mcpRequestId, ...parseStartedBy(raw) })
-  })
-
-  await listenTauri('mcp-rollback-dialog', (event) => {
-    // Round-trip: answered once the question is up, or with what's in the way. No dispatch: the
-    // question is a person's, and `dialog_confirm` is its one other answer.
-    const raw = asRecord(event.payload)
-    const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    if (requestId === undefined) return
-    const facts = parseToolRollbackFacts(raw)
-    const reply = facts ? raiseToolRollback(facts) : { ok: false, error: 'Invalid rollback payload' }
-    void import('@tauri-apps/api/event').then(({ emit }) => emit('mcp-response', { requestId, ...reply }))
   })
 
   await listenTauri('mcp-confirm-dialog', (event) => {

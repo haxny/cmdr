@@ -372,7 +372,7 @@
     }
 
     .search-row:focus-within {
-        border-bottom-color: var(--color-accent);
+        border-bottom-color: var(--color-accent-ring);
     }
 
     .results-container {

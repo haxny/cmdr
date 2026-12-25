@@ -12,7 +12,8 @@
     } from '#lib/updates/updater.svelte.js'
     import MoveToApplicationsDialog from '#lib/updates/MoveToApplicationsDialog.svelte'
     import { initSettingsApplier, cleanupSettingsApplier } from '#lib/settings/settings-applier.js'
-    import { initReactiveSettings, cleanupReactiveSettings } from '#lib/settings/reactive-settings.svelte.js'
+    import { cleanupReactiveSettings } from '#lib/settings/reactive-settings.svelte.js'
+    import { initWindowSettings } from '#lib/settings/window-settings.js'
     import { initVolumeTints, cleanupVolumeTints } from '#lib/file-explorer/pane/volume/volume-tint.svelte.js'
     import { initAccentColor, cleanupAccentColor } from '#lib/accent-color.js'
     import { initThemeFeedback } from '#lib/theme/theme-feedback.js'
@@ -82,6 +83,12 @@
     import { loadDialogGallery } from '#lib/dialog-gallery/load-dialog-gallery.js'
     import QuitConfirmationDialog from '#lib/quit/QuitConfirmationDialog.svelte'
     import { quitPrompt, initQuitPrompt, cleanupQuitPrompt } from '#lib/quit/quit-prompt.svelte.js'
+    import BackgroundCloseDialog from '#lib/background/BackgroundCloseDialog.svelte'
+    import {
+        backgroundCloseSheet,
+        initBackgroundCloseSheet,
+        cleanupBackgroundCloseSheet,
+    } from '#lib/background/background-close.svelte.js'
     import type { Snippet } from 'svelte'
 
     interface Props {
@@ -200,6 +207,9 @@
         // this mount is still awaiting IPC, and a missed `quit-requested` means
         // the app quits on its own countdown with no dialog ever shown.
         initQuitPrompt()
+        // The same for background mode's first close: the backend closes the window anyway two
+        // seconds after asking, so a late listener means the explanation never shows.
+        initBackgroundCloseSheet()
 
         // Catch focus leaks: if neither pane is keyboard-focused for 500 ms+
         // while the main window is active and no dialog is open, log a WARN
@@ -216,8 +226,9 @@
                 name: 'settings',
                 run: async () => {
                     try {
-                        // Initialize reactive settings for UI components
-                        await initReactiveSettings()
+                        // The store, the reactive layer, and the size and date palettes, shared
+                        // with the root layout's own call
+                        await initWindowSettings()
 
                         // Initialize settings and apply them to CSS variables
                         await initSettingsApplier()
@@ -396,6 +407,7 @@
         cleanupAutoSendToastListener()
         unhostErrorReportDialog?.()
         cleanupQuitPrompt()
+        cleanupBackgroundCloseSheet()
     })
 
     // The card as last shown: a "More" pick nulls the slot while the portaled menu is up, and the
@@ -482,6 +494,22 @@
 <DialogBoundary name="errorReport" onClose={closeErrorReportDialog}>
     {#if errorReportFlow.open}
         <ErrorReportDialog />
+    {/if}
+</DialogBoundary>
+<!-- Background mode's one-time first-close note (`lib/background/`). `topmost`, and before the
+     quit prompt, which its "Quit Cmdr" can raise and which must stay on top. A broken note lets
+     the close go ahead, the answer that loses nothing. -->
+<DialogBoundary name="background-close" onClose={() => { backgroundCloseSheet.keepRunning() }}>
+    {#if backgroundCloseSheet.open}
+        <BackgroundCloseDialog
+            forAgents={!getSetting('behavior.keepRunningInBackground')}
+            onKeepRunning={() => {
+                backgroundCloseSheet.keepRunning()
+            }}
+            onQuit={() => {
+                backgroundCloseSheet.quit()
+            }}
+        />
     {/if}
 </DialogBoundary>
 <!-- Last in the markup AND `topmost` (`--z-modal-top`): the quit prompt has to

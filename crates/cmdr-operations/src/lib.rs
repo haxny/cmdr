@@ -85,9 +85,13 @@ mod archive_edit;
 mod attributes;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
+mod carried_protected;
+mod carry;
+mod check_ended;
 mod compress_estimate;
 mod conflict;
 mod conflict_checks;
+mod conflict_compare;
 mod conflict_policy_cell;
 mod conflict_preflight;
 mod conflict_slot;
@@ -96,6 +100,7 @@ mod delete;
 mod displaced_entry;
 #[cfg(not(target_family = "wasm"))]
 mod durability;
+mod ending_said;
 mod error_classification;
 mod eta;
 mod event_sinks;
@@ -104,9 +109,13 @@ mod finished_trees;
 mod free_space;
 mod handle;
 // Two engines share nothing.
+#[cfg(test)]
+mod copy_original_undo_tests;
 mod created_kind;
 #[cfg(test)]
 mod handle_tests;
+mod held_by_archive;
+mod held_volumes;
 mod hidden_links;
 mod home_folder;
 pub mod host;
@@ -119,26 +128,41 @@ mod journal_search;
 mod leaf_validation;
 mod local_disk;
 // The local-filesystem copy, move, delete, and trash starters.
+#[cfg(all(test, not(target_family = "wasm")))]
+mod deep_twins_tests;
 #[cfg(test)]
 mod foreign_escape_move_tests;
 mod ledger;
+mod left_behind;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;
+#[cfg(all(test, unix))] // Links and POSIX paths are what these cells move.
+mod local_undo_tests;
 mod look_alike;
 #[cfg(test)]
 mod look_alike_instant_tests;
 mod manager;
 mod metadata_losses;
+mod metadata_walk;
 mod mount_boundary;
+#[cfg(all(test, target_os = "macos"))] // A share macOS mounted, whose listing is the subject.
+mod mounted_twins_test;
+mod mounted_walk;
 mod mutation_error;
 mod mutation_reply;
 mod name_rules;
 #[cfg(test)]
 mod non_utf8_name_tests;
 mod operation_intent;
+mod out_of_reach;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+#[cfg(test)]
+mod own_rollback_tests;
+mod packed_attributes;
+mod packed_originals;
+mod picked_items;
 mod placed_entries;
 mod preflight;
 #[cfg(test)]
@@ -147,19 +171,30 @@ mod source_entry;
 #[cfg(test)]
 mod typed_new_name_tests;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
+#[cfg(test)]
+mod agent_landing_tests;
+#[cfg(test)]
+mod agent_trash_tests;
 #[cfg(target_os = "macos")]
 mod create_numbered;
 #[cfg(test)]
 mod golden_trace_tests;
 mod locked_sources;
 mod locked_sources_slot;
+mod put_back;
+mod put_back_waits;
 mod queued_sources;
 mod raised_totals;
+mod refused_destination;
 mod refused_name;
 mod refused_names_latch;
+mod removal;
 mod rename;
 mod rename_probe;
 mod reversal;
+#[cfg(test)]
+mod reversal_test_support;
+mod reversibility;
 mod rollback;
 mod routed_writes;
 #[cfg(test)]
@@ -182,32 +217,56 @@ mod scan_walker;
 mod scan_watchdog;
 mod scope;
 mod scratch_dir;
+mod serving_root;
+#[cfg(test)]
+mod serving_root_tests;
+mod share_links;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
+mod sidecar_pairs;
+mod skip_counts;
+mod skip_list;
 mod source_binding;
 mod source_keys;
 mod sources_gone_slot;
+#[cfg(test)]
+mod start_answers_tests;
 #[cfg(not(target_family = "wasm"))]
 mod start_clock;
+mod unopenable_archive;
+mod unopenable_archive_slot;
 #[cfg(not(target_family = "wasm"))]
 use start_clock::StartClock;
 mod state;
 mod status_cache;
+mod stream_losses;
 mod summary;
 mod sync_primitives;
 mod synchronize;
+#[cfg(not(target_family = "wasm"))]
+mod tag_rename;
 mod target_binding;
 mod target_names;
 mod transfer;
 mod transfer_sides;
 mod transfer_tree;
+mod trash_landing;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
+mod twin_names;
 mod types;
 mod unblocked_removal;
+#[cfg(test)]
+mod undo_test_support;
 mod unique_name;
 mod validation;
+#[cfg(test)]
+mod volume_undo_tests;
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod windows_literal_name_tests;
+#[cfg(all(test, target_os = "windows"))] // `MAX_PATH` is Win32's.
+mod windows_long_path_tests;
 mod wire_paths;
 mod write_start;
 
@@ -221,12 +280,14 @@ use std::sync::Arc;
 // ============================================================================
 
 // The handle and its builder.
+pub use carried_protected::{CarriedProtected, CarryUnchecked};
 pub use handle::OperationsBuilder;
 /// Why a second `Operations::claim_ledger` refused.
 pub use in_flight_temps::AlreadyClaimed;
+pub use left_behind::LeftBehind;
 
 // The two event sink seams. The app builds its Tauri-backed answers
-// (`operations_host::sinks`) at the IPC edge and hands them to a start; the
+// (`TauriEventSink`, `TauriScanPreviewSink`) and hands them to a start; the
 // engine itself never constructs a sink. `write-conflict` carries an
 // `ArmedConflict`.
 pub use conflict_slot::ArmedConflict;
@@ -244,6 +305,7 @@ pub use tree_view::TransferTreeViewError;
 
 // Instant mutations: the typed refusal, the reply-within-a-deadline contract
 // (`mutation_reply.rs`), and rename's batch and validity vocabulary.
+pub use create::CreateOutcome;
 pub use mutation_error::MutationError;
 pub use mutation_reply::{MUTATION_REPLY_DEADLINE, Replied, reply_or_hand_off, reply_within};
 pub use mutation_reply::{MutationReply, MutationSettled};
@@ -268,6 +330,10 @@ pub use target_binding::TargetExpectation;
 // dialog's summary of the selection before it.
 pub use attributes::{AttributesConfig, AttributesInside, AttributesSummary, BitSummary};
 
+// Renaming a Finder tag across files (`tag_rename/`): what `start_tag_rename` takes.
+#[cfg(not(target_family = "wasm"))]
+pub use tag_rename::{TagRenameConfig, TagRenameCount, TagRenameReach};
+
 // Engine-free helpers the IPC edge asks before or beside an operation: the F8
 // routing question, where a path's trash is, the bare unjournaled trash move
 // (for the app's own leftovers, which no undo should list), the look-alike name
@@ -285,18 +351,26 @@ pub use rename::same_local_file;
 pub use rename_probe::local_move_is_rename;
 pub use routing::resolve_dest_path;
 
+// Asked before an agent's write: is it fully rollbackable (`reversibility.rs`)?
+pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, ReversibilityUnknown};
+
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
-    CompressEncryption, ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult,
-    HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
-    OperationStatus, ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
+    AskedAboutArchive, ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId,
+    ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize,
+    LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, MayBeDeletedItems,
+    OperationStatus, ReadOnlySide, RenamedItemBack, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
     ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
-    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig,
-    WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent, WriteConflictResolvedEvent, WriteErrorEvent,
-    WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationStartResult,
-    WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent,
-    WriteSourcesGoneEvent,
+    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves,
+    UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent, WriteConflictResolvedEvent,
+    WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteSourceItemsDoneEvent, WriteSourcesGoneEvent, WriteUnopenableArchiveEvent,
 };
+// What an agent's operation answers by itself, and the skip list it settles with
+// (`types/start_answers.rs`).
+pub use types::{AgreedGround, DestinationEntry, LinkDoubt, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 
 // What the app-side test cells reach beyond the list above.
 #[cfg(any(test, feature = "testing"))]
@@ -402,19 +476,27 @@ pub(crate) struct EngineStores {
     /// The background passes finishing what stopped transfers couldn't clean
     /// up at once, and the quit's switch for them.
     leftover_cleanups: transfer::leftover_cleanup::LeftoverCleanups,
+    /// What finished compresses packed, for the delete of their originals.
+    packed_originals: packed_originals::PackedOriginalsStore,
 }
 
 impl EngineStores {
-    fn new() -> Self {
+    fn new(operation_log: cmdr_operation_log::OperationLog) -> Self {
         Self {
             previews: Arc::new(scan_cache::ScanPreviews::new()),
             conflict_checks: Arc::default(),
-            ledger: in_flight_temps::Ledger::new(),
+            ledger: in_flight_temps::Ledger::new(operation_log),
             ledger_claimed: std::sync::atomic::AtomicBool::new(false),
             outages: Arc::new(transfer::volume_outage::Outages::new()),
             probes: Arc::new(transfer::transfer_probe::Probes::new()),
             leftover_cleanups: transfer::leftover_cleanup::LeftoverCleanups::new(),
+            packed_originals: packed_originals::PackedOriginalsStore::default(),
         }
+    }
+
+    /// What finished compresses packed (`packed_originals.rs`).
+    pub(crate) fn packed_originals(&self) -> &packed_originals::PackedOriginalsStore {
+        &self.packed_originals
     }
 
     /// The background cleanup passes of stopped transfers.
@@ -466,6 +548,8 @@ mod approved_op_parity_tests;
 #[cfg(test)]
 mod finished_header_tests;
 #[cfg(test)]
+mod journal_before_queue_tests;
+#[cfg(test)]
 mod journal_capture_tests;
 #[cfg(test)]
 mod journal_capture_volume_tests;
@@ -479,12 +563,20 @@ mod journal_row_shape_tests;
 mod landed_node_undo_tests;
 #[cfg(test)]
 mod named_leaf_entry_tests;
+// The local move engine's own entry, driven by the engine's cells only.
+#[cfg(test)]
+mod cross_alphabet_undo_tests;
+#[cfg(all(test, not(target_family = "wasm")))]
+mod local_move_entry;
 #[cfg(test)]
 mod named_leaf_undo_tests;
 #[cfg(test)]
 mod named_leaves_tests;
 #[cfg(test)]
 mod named_leaves_volume_tests;
+// One move door: the local engine runs every local move, whichever start reached it (typed-core TC2a).
+#[cfg(test)]
+mod one_move_door_tests;
 #[cfg(test)]
 mod repeated_sources_tests;
 #[cfg(test)]
@@ -497,18 +589,26 @@ mod scan_bridge_tests;
 // How long a 200,000-file move takes to start and to cancel (#1952); ignored, run by hand.
 #[cfg(test)]
 mod move_start_scale_tests;
+// How long each move start takes to start, door against door (typed-core TC2a's bound); ignored, run by hand.
+#[cfg(test)]
+mod move_door_bench_tests;
 // A local move that renames in place frees the scan preview it never reads (#1949).
 #[cfg(test)]
 mod rename_preview_tests;
 // A walk that stops on a missing or unreadable item fails its operation naming that item.
 #[cfg(test)]
 mod scan_failure_tests;
+// A selected folder counts, whichever backend scanned it.
+#[cfg(test)]
+mod scan_folder_count_tests;
 #[cfg(test)]
 mod scan_pause_tests;
 #[cfg(test)]
 mod scan_preview_listing_progress_tests;
 #[cfg(test)]
 mod scan_preview_oracle_tests;
+#[cfg(test)]
+mod scan_preview_routing_tests;
 #[cfg(test)]
 mod scan_preview_tests;
 // A transfer's preview builds the operation's live tree, and only a transfer's.
@@ -520,11 +620,28 @@ mod scan_watchdog_tests;
 mod settle_event_tests;
 // The one cooperative-stop boundary every serial loop here asks at.
 #[cfg(test)]
+mod cancel_while_preparing_tests;
+#[cfg(test)]
+mod copy_cancel_before_first_file_tests;
+#[cfg(test)]
 mod deep_chain_test_support;
+#[cfg(test)]
+mod fat_on_linux_test_support;
 #[cfg(test)]
 mod free_space_tests;
 #[cfg(test)]
+mod hidden_loop_tests;
+#[cfg(test)]
+mod hidden_loop_write_tests;
+#[cfg(test)]
+#[cfg(unix)] // A real disk's links and nodes.
+mod local_clash_tests;
+#[cfg(test)]
 mod local_deep_tree_tests;
+#[cfg(test)]
+mod source_check_cancel_tests;
+#[cfg(test)]
+mod source_list_test_support;
 #[cfg(test)]
 mod stop_or_park_tests;
 #[cfg(any(test, feature = "testing"))]

@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr heeft geen verbinding gemaakt, omdat het proxyadres in de omgevingsvariabele {variable} niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die variabele corrigeert of verwijdert en Cmdr opnieuw start.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in {systemSettings} > Netwerk niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.} windows {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in Instellingen > Netwerk en internet niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.} other {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in de netwerkinstellingen van je systeem niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {# map geopend} other {# mappen geopend}}. Voor nog {dropped} was geen plek, omdat een paneel maximaal {limit} tabbladen kan bevatten.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"
@@ -282,5 +290,25 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr wil de opdracht ‘cmdr’ verwijderen uit /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr blijft actief in de menubalk} windows {Cmdr blijft actief in het systeemvak} other {Cmdr blijft actief in het systeemvak}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ om Cmdr af te sluiten.} other {Je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ om Cmdr te stoppen.}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "77e1ed1"
+  },
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in de menubalk om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ of druk op ⌘Q om Cmdr te stoppen.} windows {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Sluit Cmdr af’ om Cmdr af te sluiten.} other {Cmdr blijft actief zodat een agent erbij kan, en je overdrachten en het indexeren lopen door. Klik op het symbool van Cmdr in het systeemvak om Cmdr weer te openen. Kies daar ‘Stop Cmdr’ om Cmdr te stoppen.}}",
+  "@main.backgroundClose.bodyAgents": {
+    "sourceHash": "5b78706"
+  },
+  "main.backgroundClose.gotIt": "Begrepen",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

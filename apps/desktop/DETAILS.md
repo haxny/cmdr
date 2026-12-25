@@ -192,6 +192,8 @@ for each of the three above, through `CMDR_CACHE_DIR`. A run that sets only `CMD
   conventions and copy (`src/lib/platform/DETAILS.md` § Conventions). `CMDR_DEV_CRASH=stack-overflow` (or
   `access-violation`, `abort`, `panic`, with an optional `@<seconds>`) crashes a dev build on purpose to check crash
   capture (`src-tauri/src/crash_reporter/DETAILS.md` § Crashing a dev build on purpose).
+  `CMDR_E2E_TAG_READ_DELAY_MS=1000` slows each 500-row chunk of the whole-folder tag read, so a Tags sort holds on
+  "Reading tags…" long enough to QA (5,000 files: about 10 s; `docs/testing.md` § "E2E env-var hooks").
 
 ## Testing the running app via MCP
 
@@ -216,9 +218,14 @@ failures):
 - Rust: `cd apps/desktop/src-tauri && cargo nextest run <test_name>`
 - Svelte: `cd apps/desktop && pnpm vitest run -t "<test_name>"`
 - Playwright: see `test/e2e-playwright/DETAILS.md` § "Running a single spec".
-- Types: `pnpm check svelte-check` (TypeScript 7 via `svelte-check --tsgo`; `pnpm check svelte-check-ts6` is the TS 6
-  backstop CI gates on). The `paths` twin of `#lib/*` in `tsconfig.json` exists for `--tsgo`. Why both:
+- Types: `pnpm check svelte-check` (tsrs via `svelte-check --tsgo`, on `tsconfig.svelte-check.json`;
+  `pnpm check svelte-check-ts6` is the TS 6 backstop CI gates on). The `paths` twin of `#lib/*` in `tsconfig.json`
+  exists for `--tsgo`, and `src/eslint-svelte-imports.d.ts` is typed ESLint's alone. Why:
   `scripts/check/checks/DETAILS.md` § "svelte-check runs on TS 7 with a TS 6 backstop".
+- Lint: `pnpm check eslint-typecheck-ts` (or `-svelte`). On `.ts` files the type-aware `@typescript-eslint` rules run in
+  oxlint, so silencing one there takes `// oxlint-disable-next-line typescript/<rule> -- <reason>`; every other rule,
+  and all of `.svelte`, takes `eslint-disable`. Why: `scripts/check/checks/DETAILS.md` § "oxlint runs the type-aware
+  rules on `.ts` files".
 
 Every E2E binary carries the dialog gallery and the i18n capture sink: `test:e2e:playwright:build` and the Linux Docker
 build set `CMDR_E2E_BUILD=1`, which turns on the `__CMDR_E2E_BUILD__` Vite define, and the fixture command behind it
@@ -237,9 +244,8 @@ fixtures: 14 Samba containers (guest, auth, readonly, slow, flaky, unicode, deep
 The repo-wide worktree workflow is in `AGENTS.md` § Workflow. Desktop-specific setup when creating a worktree under
 `.claude/worktrees/<slug>`:
 
-- `cp -cR ~/projects-git/vdavid/cmdr/target <worktree>/target`: seconds on APFS; deps are fingerprinted on version +
-  features + rustc + profile, so only the workspace members rebuild. `-R` is required: without it `cp` refuses with "is
-  a directory (not copied)" and you get a from-scratch rebuild instead.
+- `target/`: `new-worktree.sh` clones the seed, else the main clone's (`scripts/worktree-hooks/DETAILS.md` § "The target
+  seed"), so only the workspace members rebuild.
   - **STALE-BUILD HAZARD (cost us repeatedly): the COW-cloned `target` makes a bare `cargo` / `cargo nextest` skip
     recompiling edited files** — cargo's mtime fingerprint can think the cloned objects are current, so a "green"
     bare-cargo run after editing `.rs` can be a FALSE green (tests run against stale code). Always
@@ -262,8 +268,10 @@ its drive index builds), and the Docker cache volumes labelled with the worktree
 and nothing else collects them, so by-hand teardowns pile them up.
 
 Both `new-worktree.sh` and `remove-worktree.sh` run this repo's worktree hooks (`scripts/worktree-hooks/CLAUDE.md`):
-creation seeds the worktree's Linux build volume from the main clone's, and a merged worktree's teardown hands its
-volume back to the main clone before the label sweep reaps it.
+creation copies the translator screenshots in, and a merged worktree's teardown keeps its third-party Rust artifacts as
+the seed for new worktrees and hands its Linux build volume back to the main clone before the label sweep reaps it. That
+volume exists only once a Linux lane ran in the worktree: the lane seeds it from the main clone's on first use
+(`scripts/check/checks/DETAILS.md` § "The Linux Docker lanes share an image and a build cache").
 
 Doing the three by hand also has a trap: `git worktree remove` unregisters the worktree BEFORE deleting its directory,
 and the delete can still fail with "Directory not empty" (a cloned `target/` is enough). That leaves the worst state —

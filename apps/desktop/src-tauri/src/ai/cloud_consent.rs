@@ -12,6 +12,8 @@
 //! every check fails CLOSED: an absent record, a stale version, an unreadable store, or a "no"
 //! still held for the store all read as "not allowed".
 
+use std::sync::OnceLock;
+
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
@@ -31,7 +33,50 @@ const LOG_TARGET: &str = "ai::cloud_consent";
 /// 3: "Tell me about this" (the card's AI take, and Ask Cmdr's lookup of the same facts), whose
 /// projection (`cmdr_about::model`) carries download sites, signers, owning apps, git status, and
 /// Cmdr's own copy history, which version 2 never named.
-pub const CLOUD_AI_CONSENT_VERSION: u32 = 3;
+///
+/// 4: spreadsheets (sheet names and some rows) and office documents (some of the text of Word
+/// files, presentations, and the like), for Ask Cmdr and "Tell me about this". Which of these
+/// is built: `ai/DETAILS.md` § Cloud AI consent. Also names `CMDR.md`, which rail turns carried
+/// all along, and the server names in the user's SSH config (`list_ssh_hosts`).
+///
+/// ❗ A bump also needs an answer in [`change_since`] for people coming from EACH earlier version.
+pub const CLOUD_AI_CONSENT_VERSION: u32 = 4;
+
+/// What changed in the consent copy since the version a person agreed to: which notice they read by
+/// the switch when a bump turned cloud AI off for them. The words live in the frontend
+/// (`lib/ai/cloud-consent-changes.ts`, a `Record` over this, so a new variant fails the typecheck
+/// until it has some).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CloudAiConsentChange {
+    /// Only that cloud AI may look into spreadsheets, docs, and presentations, that a continued
+    /// card's AI take goes to Ask Cmdr, that Ask Cmdr may read the server names in the SSH config,
+    /// and that the list names `CMDR.md`.
+    Documents,
+    /// Only that it and "Tell me about this" may look up facts about files (download site, signer,
+    /// git status), and what's inside docs, that a continued card's AI take goes to Ask Cmdr,
+    /// that Ask Cmdr may read the server names in the SSH config, and that the list names
+    /// `CMDR.md`.
+    FileFactsAndDocuments,
+    /// Too much for one sentence, so the notice points at the full list.
+    Several,
+}
+
+/// What someone who agreed to version `accepted` is told now that [`CLOUD_AI_CONSENT_VERSION`]
+/// applies. The one place that maps versions to a notice.
+///
+/// ❗ Each arm names BOTH ends, so a bump matches none of them and
+/// `every_earlier_version_is_told_what_changed` fails until each earlier version has been looked at
+/// again: a notice saying "only four things are new" can stop being true for the same person at the next
+/// bump. ❌ Don't write an arm with a wildcard.
+fn change_since(accepted: u32) -> Option<CloudAiConsentChange> {
+    match (accepted, CLOUD_AI_CONSENT_VERSION) {
+        (1, 4) => Some(CloudAiConsentChange::Several),
+        (2, 4) => Some(CloudAiConsentChange::FileFactsAndDocuments),
+        (3, 4) => Some(CloudAiConsentChange::Documents),
+        _ => None,
+    }
+}
 
 /// Whether a "no" to cloud AI is still waiting to reach `main.db`.
 ///
@@ -112,6 +157,9 @@ pub struct CloudAiConsentStatus {
     /// Set when the organization's policy rules out every cloud host: the switch is locked off
     /// for this reason, whatever the record says.
     pub managed: Option<ManagedAiRefusal>,
+    /// Set only when a copy bump is WHY cloud AI is off: an older acceptance is on record, with no
+    /// held "no" and no policy over it. What changed since then, for the notice by the switch.
+    pub changed: Option<CloudAiConsentChange>,
 }
 
 /// Why a consent write didn't land. The frontend re-reads the status either way; this tells it
@@ -148,6 +196,7 @@ pub async fn cloud_ai_consent_status(app: AppHandle) -> CloudAiConsentStatus {
         accepted_version: None,
         accepted_at: None,
         managed: crate::managed_policy::current().any_cloud_refusal(),
+        changed: None,
     };
     let revoke = RevokePending::load(&app);
     let policy = crate::managed_policy::current();
@@ -179,12 +228,14 @@ fn status_from(
     policy: &ManagedPolicy,
 ) -> Result<CloudAiConsentStatus, AgentStoreError> {
     let stored = store::get_consent(conn, ConsentRecord::CloudAi)?;
+    let the_bump_is_why = revoke == RevokePending::No && policy.any_cloud_refusal().is_none();
     Ok(CloudAiConsentStatus {
         accepted: has_current_cloud_consent(conn, revoke, policy),
         current_version: CLOUD_AI_CONSENT_VERSION,
         accepted_version: stored.map(|c| c.version),
         accepted_at: stored.map(|c| c.at),
         managed: policy.any_cloud_refusal(),
+        changed: stored.filter(|_| the_bump_is_why).and_then(|c| change_since(c.version)),
     })
 }
 
@@ -206,10 +257,21 @@ pub async fn accept_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsen
 #[tauri::command]
 #[specta::specta]
 pub async fn revoke_cloud_ai_consent(app: AppHandle) -> Result<(), CloudAiConsentWriteError> {
-    let cleared = write(&app, revoke_on).await;
+    withdraw(&app).await
+}
+
+async fn withdraw<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    let cleared = write(app, revoke_on).await;
     stop_in_flight_calls("cloud AI turned off");
-    announce_change(&app);
+    announce_change(app);
     cleared
+}
+
+/// The withdrawal as the app runs it, over a mock app.
+#[cfg(test)]
+pub(super) async fn withdraw_for_test<R: Runtime>(app: &AppHandle<R>) -> Result<(), CloudAiConsentWriteError> {
+    on_withdrawn(crate::about::stop_verdicts);
+    withdraw(app).await
 }
 
 /// Records the consent, and notes it in the security log when it changes the answer: a repeat
@@ -249,6 +311,16 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
     announce_change(&app);
 }
 
+/// What stops above this module when a consent goes: `lib.rs` connects the card's verdict.
+static ON_WITHDRAWN: OnceLock<fn() -> usize> = OnceLock::new();
+
+/// Connects `stop`, which ends what it has in flight and answers how many that was. ❗ It's over
+/// when it returns: a withdrawal waits for it before anyone hears that cloud AI is off. `lib.rs`
+/// connects it ahead of the managed policy, whose narrowing stops the same calls.
+pub fn on_withdrawn(stop: fn() -> usize) {
+    let _ = ON_WITHDRAWN.set(stop);
+}
+
 /// Cancel every in-flight AI call: running Ask Cmdr turns, suggestion streams, and the "Tell me
 /// about this" verdict. `reason` labels
 /// the log line. Translate calls are one-shot requests of a few seconds and aren't tracked: they
@@ -256,7 +328,7 @@ pub async fn cloud_ai_consent_revoke_pending_changed(app: AppHandle) {
 pub(super) fn stop_in_flight_calls(reason: &str) {
     let turns = crate::agent::chat::cancel::cancel_all();
     let streams = super::stream_registry::cancel_all();
-    let verdicts = crate::about::stop_verdicts();
+    let verdicts = ON_WITHDRAWN.get().map_or(0, |stop| stop());
     if turns + streams + verdicts > 0 {
         log::info!(
             target: LOG_TARGET,
@@ -267,7 +339,7 @@ pub(super) fn stop_in_flight_calls(reason: &str) {
 
 /// The wake loop's readiness is a cached answer, and every window shows the switch: both hear
 /// about a change here.
-fn announce_change(app: &AppHandle) {
+fn announce_change<R: Runtime>(app: &AppHandle<R>) {
     crate::agent::wake::refresh_readiness(app);
     if let Err(e) = CloudAiConsentChanged.emit(app) {
         log::warn!(target: LOG_TARGET, "the cloud AI consent change didn't reach the windows: {e}");
@@ -275,7 +347,7 @@ fn announce_change(app: &AppHandle) {
 }
 
 /// Run one consent write on a short-lived `main.db` connection off the IPC thread.
-async fn write<F>(app: &AppHandle, op: F) -> Result<(), CloudAiConsentWriteError>
+async fn write<R: Runtime, F>(app: &AppHandle<R>, op: F) -> Result<(), CloudAiConsentWriteError>
 where
     F: FnOnce(&Connection) -> Result<(), AgentStoreError> + Send + 'static,
 {
@@ -318,6 +390,7 @@ mod tests {
             verdict.clone(),
             crate::about::verdict::limits::LIMITS.stops_seen(),
         );
+        on_withdrawn(crate::about::stop_verdicts);
         stop_in_flight_calls("a test revoke");
         assert!(verdict.is_cancelled());
     }
@@ -417,7 +490,92 @@ mod tests {
         let status = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
         assert!(!status.accepted);
         assert_eq!(status.accepted_version, Some(2), "the old record stays for the audit");
-        assert_eq!(status.current_version, 3);
+    }
+
+    /// Version 3 never named a spreadsheet's sheet names and rows, nor an office document's
+    /// text, so everyone who accepted it is asked again through the same switch, and one
+    /// click on it settles it.
+    #[test]
+    fn a_consent_from_before_spreadsheets_is_stale_until_accepted_again() {
+        let conn = migrated_conn();
+        store::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
+        assert!(!has_current_cloud_consent(&conn, RevokePending::No, &no_policy()));
+        let asked = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
+        assert!(!asked.accepted, "the switch shows off, so it asks");
+        assert_eq!(asked.accepted_version, Some(3));
+        assert_eq!(asked.current_version, 4);
+
+        accept_on(&conn, 1_790_000_000).expect("accept");
+        assert!(has_current_cloud_consent(&conn, RevokePending::No, &no_policy()));
+        let settled = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
+        assert!(settled.accepted);
+        assert_eq!(settled.accepted_version, Some(4));
+    }
+
+    /// ❗ Red after a `CLOUD_AI_CONSENT_VERSION` bump on purpose. Decide in `change_since` what
+    /// people coming from EACH earlier version are told, and check "only four things are new" is
+    /// still true for them: `ai/DETAILS.md` § Cloud AI consent.
+    #[test]
+    fn every_earlier_version_is_told_what_changed() {
+        let undecided: Vec<u32> = (1..CLOUD_AI_CONSENT_VERSION)
+            .filter(|version| change_since(*version).is_none())
+            .collect();
+        assert!(
+            undecided.is_empty(),
+            "no notice decided for people who agreed to version(s) {undecided:?} and now meet {CLOUD_AI_CONSENT_VERSION}"
+        );
+        assert_eq!(change_since(CLOUD_AI_CONSENT_VERSION), None);
+    }
+
+    /// The notice each earlier acceptance gets, up to the click that settles it.
+    #[test]
+    fn an_outdated_acceptance_says_what_changed_until_it_is_accepted_again() {
+        for (version, change) in [
+            (1, CloudAiConsentChange::Several),
+            (2, CloudAiConsentChange::FileFactsAndDocuments),
+            (3, CloudAiConsentChange::Documents),
+        ] {
+            let conn = migrated_conn();
+            store::set_cloud_ai_consent(&conn, version, 1_780_000_000).expect("set");
+            assert_eq!(changed(&conn, RevokePending::No, &no_policy()), Some(change));
+
+            accept_on(&conn, 1_790_000_000).expect("accept");
+            assert_eq!(changed(&conn, RevokePending::No, &no_policy()), None);
+        }
+    }
+
+    /// Only a copy bump gets the notice: every other way to be off has its own reason.
+    #[test]
+    fn no_other_way_to_be_off_says_the_terms_changed() {
+        let conn = migrated_conn();
+        assert_eq!(changed(&conn, RevokePending::No, &no_policy()), None, "never agreed");
+
+        store::set_cloud_ai_consent(&conn, 3, 1_780_000_000).expect("set");
+        assert_eq!(
+            changed(&conn, RevokePending::Yes, &no_policy()),
+            None,
+            "a held \"no\" is their own answer, though the store still has the record"
+        );
+        for policy in [DISABLE_CLOUD_AI, DISABLE_AI] {
+            assert_eq!(
+                changed(&conn, RevokePending::No, &testing::forcing(&[policy])),
+                None,
+                "the organization is why"
+            );
+        }
+
+        revoke_on(&conn).expect("revoke");
+        let off = status_from(&conn, RevokePending::No, &no_policy()).expect("status");
+        assert_eq!(off.accepted_version, None, "turning it off leaves no record behind");
+        assert_eq!(off.changed, None, "turned off by the person");
+
+        // A newer build's acceptance, met after going back to this one.
+        store::set_cloud_ai_consent(&conn, CLOUD_AI_CONSENT_VERSION + 1, 1_780_000_000).expect("set");
+        assert_eq!(changed(&conn, RevokePending::No, &no_policy()), None);
+    }
+
+    fn changed(conn: &Connection, revoke: RevokePending, policy: &ManagedPolicy) -> Option<CloudAiConsentChange> {
+        status_from(conn, revoke, policy).expect("status").changed
     }
 
     #[test]
@@ -463,6 +621,7 @@ mod tests {
                 accepted_version: Some(CLOUD_AI_CONSENT_VERSION),
                 accepted_at: Some(1_780_000_000),
                 managed: None,
+                changed: None,
             }
         );
         // A held "no" closes it while the audit still says what the store holds.

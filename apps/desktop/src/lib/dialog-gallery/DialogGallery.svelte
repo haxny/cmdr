@@ -45,6 +45,7 @@
     import AboutWindow from '#lib/licensing/AboutWindow.svelte'
     import AcknowledgementsDialog from '#lib/licensing/AcknowledgementsDialog.svelte'
     import CommercialReminderModal from '#lib/licensing/CommercialReminderModal.svelte'
+    import BackgroundCloseDialog from '#lib/background/BackgroundCloseDialog.svelte'
     import ExpirationModal from '#lib/licensing/ExpirationModal.svelte'
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import ExtensionChangeDialog from '#lib/file-explorer/rename/ExtensionChangeDialog.svelte'
@@ -65,16 +66,22 @@
     import DeleteAiModelDialog from '#lib/settings/sections/DeleteAiModelDialog.svelte'
     import ForgetMemoryDialog from '#lib/settings/sections/ForgetMemoryDialog.svelte'
     import SmbLinkConsentDialog from '#lib/file-explorer/network/SmbLinkConsentDialog.svelte'
+    import TagRenameDialog from '#lib/file-explorer/tags/TagRenameDialog.svelte'
+    import type { TagRenameFixture } from './fixtures/tag-rename'
     import DeleteAllDataDialog from '#lib/settings/sections/DeleteAllDataDialog.svelte'
     // The viewer copy dialogs live in the viewer window's route. Same relative-import
     // shape `lib/search/ImageSearchResults.svelte` uses for `routes/viewer/media-view`.
     import ViewerCopyDialogs from '../../routes/viewer/ViewerCopyDialogs.svelte'
     import RollbackConfirmDialog from '../file-operations/RollbackConfirmDialog.svelte'
     import type { RollbackConfirmFixture } from './fixtures/rollback'
+    import OpenManyDialog from '../file-explorer/pane/opening/OpenManyDialog.svelte'
+    import type { OpenManyFixture } from './fixtures/open-many'
     import SourcesGoneDialog from '../file-operations/SourcesGoneDialog.svelte'
     import type { SourcesGoneFixture } from './fixtures/sources-gone'
     import LockedSourcesDialog from '../file-operations/LockedSourcesDialog.svelte'
     import type { LockedSourcesFixture } from './fixtures/locked-sources'
+    import UnopenableArchiveDialog from '../file-operations/UnopenableArchiveDialog.svelte'
+    import type { UnopenableArchiveFixture } from './fixtures/unopenable-archive'
     import ChangeAttributesDialog from '../file-operations/attributes/ChangeAttributesDialog.svelte'
     import type { ChangeAttributesFixture } from './fixtures/attributes'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -125,9 +132,11 @@
         | { kind: 'tool-ask'; props: ToolAskFixture }
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
         | { kind: 'locked-sources'; props: LockedSourcesFixture }
+        | { kind: 'unopenable-archive'; props: UnopenableArchiveFixture }
         | { kind: 'change-attributes'; props: ChangeAttributesFixture }
         | { kind: 'acknowledgements' }
         | { kind: 'commercial-reminder' }
+        | { kind: 'background-close' }
         | { kind: 'expiration'; props: ExpirationFixture }
         | { kind: 'license' }
         | { kind: 'extension-change'; props: ExtensionChangeFixture }
@@ -150,6 +159,8 @@
         | { kind: 'delete-ai-model'; props: DeleteAiModelFixture }
         | { kind: 'forget-memory'; props: ForgetMemoryFixture }
         | { kind: 'smb-link-consent'; props: SmbLinkConsentFixture }
+        | { kind: 'open-many-files'; props: OpenManyFixture }
+        | { kind: 'tag-rename'; props: TagRenameFixture }
         | { kind: 'delete-all-data'; props: DeleteAllDataFixture }
         | { kind: 'quit-confirmation'; props: QuitFixture }
         /** Renders nothing: the app's own mount site shows the seeded dialog. */
@@ -257,6 +268,9 @@
             withFixture(fixtureRecords['forget-memory'][id], (f) => ({ kind: 'forget-memory', props: f })),
         'smb-link-consent': (id) =>
             withFixture(fixtureRecords['smb-link-consent'][id], (f) => ({ kind: 'smb-link-consent', props: f })),
+        'open-many-files': (id) =>
+            withFixture(fixtureRecords['open-many-files'][id], (f) => ({ kind: 'open-many-files', props: f })),
+        'tag-rename': (id) => withFixture(fixtureRecords['tag-rename'][id], (f) => ({ kind: 'tag-rename', props: f })),
         'delete-all-data': (id) =>
             withFixture(fixtureRecords['delete-all-data'][id], (f) => ({ kind: 'delete-all-data', props: f })),
 
@@ -293,6 +307,11 @@
                 kind: 'locked-sources',
                 props: f,
             })),
+        'unopenable-archive': (id) =>
+            withFixture(fixtureRecords['unopenable-archive'][id], (f) => ({
+                kind: 'unopenable-archive',
+                props: f,
+            })),
         'change-attributes': (id) =>
             withFixture(fixtureRecords['change-attributes'][id], (f) => ({
                 kind: 'change-attributes',
@@ -311,6 +330,7 @@
         about: () => ({ kind: 'about' }),
         acknowledgements: () => ({ kind: 'acknowledgements' }),
         'commercial-reminder': () => ({ kind: 'commercial-reminder' }),
+        'background-close': () => ({ kind: 'background-close' }),
         license: () => ({ kind: 'license' }),
         'mtp-permission': () => ({ kind: 'mtp-permission' }),
     }
@@ -402,6 +422,10 @@
             <AcknowledgementsDialog onClose={closeGalleryDialog} />
         {:else if shown.kind === 'commercial-reminder'}
             <CommercialReminderModal onClose={closeGalleryDialog} />
+        {:else if shown.kind === 'background-close'}
+            <!-- Rendered straight from the component, so neither button reaches the backend: no
+                 window closes and nothing quits. -->
+            <BackgroundCloseDialog onKeepRunning={closeGalleryDialog} onQuit={closeGalleryDialog} />
         {:else if shown.kind === 'expiration'}
             <ExpirationModal {...shown.props} onClose={closeGalleryDialog} />
         {:else if shown.kind === 'license'}
@@ -475,6 +499,10 @@
             <ForgetMemoryDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'smb-link-consent'}
             <SmbLinkConsentDialog {...shown.props} onAllowed={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        {:else if shown.kind === 'open-many-files'}
+            <OpenManyDialog {...shown.props} onOpen={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        {:else if shown.kind === 'tag-rename'}
+            <TagRenameDialog {...shown.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
         {:else if shown.kind === 'delete-all-data'}
             <DeleteAllDataDialog
                 {...shown.props}
@@ -499,6 +527,14 @@
                 answering={false}
                 onMoveAnyway={closeGalleryDialog}
                 onSkip={closeGalleryDialog}
+                onCancel={closeGalleryDialog}
+            />
+        {:else if shown.kind === 'unopenable-archive'}
+            <UnopenableArchiveDialog
+                {...shown.props}
+                answering={false}
+                onMakeAnyway={closeGalleryDialog}
+                onMakeZip={closeGalleryDialog}
                 onCancel={closeGalleryDialog}
             />
         {:else if shown.kind === 'change-attributes'}

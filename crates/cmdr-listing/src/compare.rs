@@ -23,6 +23,7 @@ use cmdr_sync::model::{CompareBy, CompareOptions, NodeKind, SyncNode, Verdict};
 
 use crate::Inner;
 use crate::ListingLookupError;
+use crate::listing_id::ListingId;
 use crate::visible_rows::VisibleRows;
 use cmdr_fs::entry::FileEntry;
 
@@ -67,7 +68,11 @@ impl From<ListingLookupError> for CompareDirectoriesError {
     fn from(err: ListingLookupError) -> Self {
         match err {
             ListingLookupError::Gone { listing_id } => Self::Gone { listing_id },
-            ListingLookupError::Changed { listing_id } => Self::Changed { listing_id },
+            // A comparison never waits on a re-sort, so this can't reach it; a pane whose
+            // sort was replaced reads as rows that moved on.
+            ListingLookupError::Changed { listing_id } | ListingLookupError::Superseded { listing_id } => {
+                Self::Changed { listing_id }
+            }
         }
     }
 }
@@ -95,9 +100,9 @@ impl Inner {
     /// Compares the files two panes show and answers which rows each should mark.
     pub(crate) fn compare_directories(
         &self,
-        left_listing_id: &str,
+        left_listing_id: &ListingId,
         left_include_hidden: bool,
-        right_listing_id: &str,
+        right_listing_id: &ListingId,
         right_include_hidden: bool,
         mode: CompareDirectoriesMode,
     ) -> Result<CompareDirectoriesResult, ListingLookupError> {

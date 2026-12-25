@@ -102,7 +102,7 @@ struct StoredPreview {
 }
 
 struct Session {
-    listing_id: String,
+    listing_id: ListingId,
     volume_id: String,
     /// The folder as its listing names it: what the rename rows join their names onto, what
     /// its media reads under, and the place a rename asks its route of.
@@ -229,34 +229,42 @@ impl MultiRename {
     /// ❗ Blocks for one local mount probe (`Operations::naming_in_folder`): call it off the async workers.
     pub fn open(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected: Option<&[usize]>,
         expected_sequence: u64,
     ) -> Result<MultiRenameOpened, MultiRenameError> {
         let listings = &self.inner.listings;
-        let id = ListingId::new(listing_id);
         let gone = || MultiRenameError::Gone {
             listing_id: listing_id.to_string(),
         };
         let names = listings
-            .selection_names(&id, include_hidden, selected, expected_sequence)
+            .selection_names(listing_id, include_hidden, selected, expected_sequence)
             .map_err(|error| match error {
                 ListingLookupError::Gone { .. } => gone(),
-                ListingLookupError::Changed { .. } => MultiRenameError::SelectionChanged {
-                    listing_id: listing_id.to_string(),
-                },
+                // `Superseded` answers a waiting re-sort only; a selection read never waits.
+                ListingLookupError::Changed { .. } | ListingLookupError::Superseded { .. } => {
+                    MultiRenameError::SelectionChanged {
+                        listing_id: listing_id.to_string(),
+                    }
+                }
             })?;
-        let (volume_id, listed) = listings.location(&id).ok_or_else(gone)?;
-        let entries = listings.entries(&id).map_err(|_| gone())?;
-        Ok(self.insert_new(listing_id.to_string(), volume_id, listed, names.into(), &entries))
+        let (volume_id, listed) = listings.location(listing_id).ok_or_else(gone)?;
+        let entries = listings.entries(listing_id).map_err(|_| gone())?;
+        Ok(self.insert_new(
+            listing_id.clone(),
+            volume_id.into_unswept(),
+            listed,
+            names.into(),
+            &entries,
+        ))
     }
 
     /// Stores a new session over `names` in the folder `listed`, its media seeded from `entries` (empty: no
     /// read), after making room under the cap. The Tags window opens its own this way.
     pub fn insert_new(
         &self,
-        listing_id: String,
+        listing_id: ListingId,
         volume_id: String,
         listed: AppPathBuf,
         names: Arc<[String]>,
@@ -273,7 +281,7 @@ impl MultiRename {
             .host()
             .operations()
             .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
-                engine.naming_in_folder(&volume_id, Some(&listed))
+                engine.naming_in_folder(volume_id.as_str(), Some(&listed))
             });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         let evicted = evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
@@ -412,9 +420,9 @@ impl MultiRename {
         let siblings = self
             .inner
             .listings
-            .entries(&ListingId::new(inputs.listing_id.clone()))
+            .entries(&inputs.listing_id)
             .map_err(|_| MultiRenameError::Gone {
-                listing_id: inputs.listing_id.clone(),
+                listing_id: inputs.listing_id.to_string(),
             })?;
         let media = inputs.media.lookup();
         let rules = inputs.name_rules;
@@ -656,7 +664,7 @@ impl MultiRename {
             .sessions
             .lock_ignore_poison()
             .values()
-            .filter(|s| s.listing_id == listing_id)
+            .filter(|s| s.listing_id.as_str() == listing_id)
             .count()
     }
 
@@ -710,7 +718,7 @@ fn evict_to(sessions: &mut HashMap<String, Session>, now: Instant, cap: usize) -
 /// What a computation needs from a session, copied out so no lock is held while
 /// it runs.
 struct Inputs {
-    listing_id: String,
+    listing_id: ListingId,
     volume_id: String,
     folder: AppPathBuf,
     name_rules: NameRules,

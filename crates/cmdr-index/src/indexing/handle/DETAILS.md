@@ -23,6 +23,7 @@ counts. What justifies the twelve:
 
 - **Two are the coverage pair** (`coverage`, `coverage_token`), added 2026-08-05. See § "Coverage: the one concept added
   since the audit" below.
+- **One reads without writing** (`read_ground`), added 2026-12-23. Same section.
 - **One follows a renamed drive** (`follow_volume_move`), added 2026-10-06. See § "A drive whose mount point moved"
   below.
 
@@ -48,7 +49,7 @@ for yet?** David approved the ceiling raise with one instruction — design the 
 ceilings to match, rather than a bump per method — so the shape below is the whole thing, including the half that hasn't
 landed.
 
-Two calls, one question:
+Two calls, one question, and two ways to act on the answer:
 
 - **`coverage(volume_id, scope_path, dimension)`** — the frontier (the shallowest directories nothing has listed), the
   directories a walk has tried and can't read, and the token saying which state of the index the answer describes.
@@ -65,6 +66,12 @@ Two calls, one question:
   somebody is waiting on it, so a background walk over ground it names is asked to hand that ground over rather than
   keeping it. It is never asked to yield in turn. The mechanism, and who may be asked, is
   `../lifecycle/cover/live/DETAILS.md`.
+
+- **`read_ground(volume_id, roots, cancel)`** — the same reading for a caller that must not change the index: search. It
+  answers with `GroundBatch`es, which carry what a caller that keeps the rows itself needs (numbers, parents, which
+  folders are listed whole, which were refused) and `CoveredEntry` doesn't. A method beside `cover` rather than a flag
+  on it, because everything the two return differs. Six types: `GroundRead`, `GroundRoot`, `GroundBatch`, `GroundEntry`,
+  `GroundRootSeen`, `GroundOutcome`. Its design: `../ground_read/DETAILS.md`.
 
 **Why the covered half is not in the answer.** It's tempting to return "these subtrees are covered, those aren't", and
 it would be a second, weaker copy of something the index already has. The two halves are complementary over the same
@@ -180,6 +187,21 @@ Why no disposition fits: the policy is the scanner's and has to stay single-sour
 boot prefixes into the host is out; no existing method answers "would you have skipped this path"; and
 `SYSTEM_DIR_EXCLUDES` (search's default-hidden tier, in `cmdr_fs::system_dirs`) is a list the scanner deliberately does
 NOT apply.
+
+## One entry by path: the fifth concept added since the audit
+
+Added 2026-12-19 (#1993 M5), `HandleMethods` 42 → 43 with no new root promise. The agent's `folder_sizes` sizes many
+files and folders by path: a folder's total is `dir_stats`, but a FILE's size and a path's kind (a folder, a file, a
+link that earns no total) live only on the entry's row, and no read hands one row back. **`entry(volume_id, path)`** is
+that point read, through the same reader, routing, and firmlink wiring as `dir_stats`, so a stopped volume answers from
+its stored database too.
+
+Why no disposition fits: `list_children` answers a folder's rows only once the folder was LISTED, so a file under an
+unlisted folder (a row FSEvents verification upserted) would read as absent, and listing a 10,000-row folder to read one
+row of it pays the whole folder per path across up to 200 paths; folding the row into `dir_stats` would give a folder's
+totals a second meaning; and the direct-database read side (`read_pool`, `read_path`) would leave the app re-deriving
+the stored-index fallback and the SMB path mapping, which this crate owns. The row answers even when its parent was
+never listed: it is a fact about that entry, and only the folder's CONTENTS are a lower bound.
 
 ## A stopped volume's last scan: folded into `status`, no ceiling moved
 

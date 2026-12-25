@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, =1 {{countText} файл із цього архіву не показано у списку: його назву неможливо безпечно показати.} one {{countText} файл із цього архіву не показано у списку: назви таких файлів неможливо безпечно показати.} few {{countText} файли з цього архіву не показано у списку: їхні назви неможливо безпечно показати.} many {{countText} файлів із цього архіву не показано у списку: їхні назви неможливо безпечно показати.} other {{countText} файлу з цього архіву не показано у списку: їхні назви неможливо безпечно показати.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Нічого не вибрано} one {Вибрано: {countText}} few {Вибрано: {countText}} many {Вибрано: {countText}} other {Вибрано: {countText}}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -67,6 +71,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Немає назв, що містять «{pattern}»} one {{countText} назва містить «{pattern}»} few {{countText} назви містять «{pattern}»} many {{countText} назв містять «{pattern}»} other {{countText} назви містять «{pattern}»}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Тут ніщо не відповідає фільтру «{pattern}»} one {{countText} елемент відповідає фільтру «{pattern}»} few {{countText} елементи відповідають фільтру «{pattern}»} many {{countText} елементів відповідають фільтру «{pattern}»} other {{countText} елемента відповідають фільтру «{pattern}»}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Фільтр очищено} one {Фільтр очищено, {countText} назва} few {Фільтр очищено, {countText} назви} many {Фільтр очищено, {countText} назв} other {Фільтр очищено, {countText} назви}}",
   "@fileExplorer.pane.filterCleared": {
@@ -401,6 +409,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {Відкриття {countText} файлу…} few {Відкриття {countText} файлів…} many {Відкриття {countText} файлів…} other {Відкриття {countText} файлу…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {Не відкрилося файлів: {countText} з {totalText}} few {Не відкрилося файлів: {countText} з {totalText}} many {Не відкрилося файлів: {countText} з {totalText}} other {Не відкрилося файлів: {countText} з {totalText}}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Тим часом переміщено, перейменовано або видалено:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Не призначено жодної програми, яка відкриває файли цього типу:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Програми та скрипти можна відкривати лише по одному:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому Mac немає:} windows {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому ПК немає:} other {За вашими правилами файли .{extension} відкриваються програмою «{appName}», а цієї програми на цьому компʼютері немає:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Інші програми поки що не можуть це відкрити, бо на вашому Mac цього немає у вигляді звичайного файлу:} windows {Інші програми поки що не можуть це відкрити, бо на вашому ПК цього немає у вигляді звичайного файлу:} other {Інші програми поки що не можуть це відкрити, бо на вашому компʼютері цього немає у вигляді звичайного файлу:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Інші програми не можуть це відкрити за шляхом до файлу. Шлях задовгий, або якась назва в ньому закінчується крапкою чи пробілом або є зарезервованою, як-от CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS не вдалося відкрити:} windows {Windows не вдалося відкрити:} other {Не вдалося відкрити:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Відповідь не надійшла вчасно, тож це ще може відкритися:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr відкриває щонайбільше {maxText} файлів за раз. Виберіть менше файлів і спробуйте ще раз.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Параметрах.} linuxGnome {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Налаштуваннях.} linuxKde {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це у вікні «Налаштувати Cmdr».} other {Відкрився лише файл під курсором. Щоб відкривати всі вибрані файли, увімкніть це в Параметрах.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {Відкрити {countText} файл?} few {Відкрити {countText} файли?} many {Відкрити {countText} файлів?} other {Відкрити {countText} файлу?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Це чимало як на один раз, а деякі програми відкривають окреме вікно для кожного файлу.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Відкрити всі",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Термінал",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
@@ -416,6 +484,10 @@
   "fileExplorer.quickFilter.prefix": "Фільтр: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> пошук у підпапках",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "Результати пошуку більше недоступні",
   "@fileExplorer.searchResults.unavailableTitle": {
@@ -492,6 +564,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Деякі спільні папки сервера «{hostName}» досі підʼєднані, тож Cmdr залишив цей сервер. Закрийте те, що їх використовує, а тоді спробуйте ще раз.} other {Деякі спільні папки сервера «{hostName}» досі змонтовані, тож Cmdr залишив цей сервер. Закрийте те, що їх використовує, а тоді спробуйте ще раз.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Деякі спільні папки сервера «{hostName}» досі підʼєднані, тож Cmdr залишив цей сервер.} other {Деякі спільні папки сервера «{hostName}» досі змонтовані, тож Cmdr залишив цей сервер.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Збережений пароль для сервера «{hostName}» забуто",
   "@fileExplorer.network.forgotPassword": {
@@ -1147,6 +1223,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Не вдалося дістати файл {fileName} з архіву, щоб відкрити його в програмі {appName}. Архів завеликий, щоб Cmdr міг його прочитати, але із самим архівом, можливо, усе гаразд: спробуйте відкрити його в іншій програмі.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {Програма {appName} не може відкрити цей файл, бо це не звичайний файл на вашому Mac. Натисніть {viewKey}, щоб переглянути його в Cmdr.} windows {Програма {appName} не може відкрити цей файл, бо це не звичайний файл на вашому ПК. Натисніть {viewKey}, щоб переглянути його в Cmdr.} other {Програма {appName} не може відкрити цей файл, бо це не звичайний файл на вашому компʼютері. Натисніть {viewKey}, щоб переглянути його в Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -1223,6 +1303,14 @@
   "@fileExplorer.columns.added": {
     "sourceHash": "6b02e0d"
   },
+  "fileExplorer.columns.tags": "Теги",
+  "@fileExplorer.columns.tags": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.columns.attributes": "Атрибути",
+  "@fileExplorer.columns.attributes": {
+    "sourceHash": "4b0ed88"
+  },
   "fileExplorer.columns.dateSortMenu": "Вибрати дату для сортування",
   "@fileExplorer.columns.dateSortMenu": {
     "sourceHash": "bd7d8ef"
@@ -1245,6 +1333,18 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "Git is the tool's name; Ukrainian developers and git's own uk.po keep it Latin."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Змінити ширину стовпця {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
+  "fileExplorer.columns.movedAnnouncement": "Стовпець {column} переміщено на позицію {position} з {count}",
+  "@fileExplorer.columns.movedAnnouncement": {
+    "sourceHash": "a9d7d9f"
+  },
+  "fileExplorer.columns.nameStaysFirst": "Стовпець «Назва» завжди перший",
+  "@fileExplorer.columns.nameStaysFirst": {
+    "sourceHash": "67a6caa"
+  },
   "fileExplorer.columns.gitTitle": "Стан кожного файлу в git",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"
@@ -1252,6 +1352,14 @@
   "fileExplorer.list.empty": "Порожня папка",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Тут ніщо не відповідає цьому фільтру",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Натисніть <key></key>, щоб знову побачити всі файли",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, =1 {У цій папці один прихований елемент.} one {У цій папці {countText} прихований елемент.} few {У цій папці {countText} приховані елементи.} many {У цій папці {countText} прихованих елементів.} other {У цій папці {countText} прихованого елемента.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -1320,6 +1428,30 @@
   "fileExplorer.list.rowGitStatus": "{status} у git",
   "@fileExplorer.list.rowGitStatus": {
     "sourceHash": "8c3bdc9"
+  },
+  "fileExplorer.list.rowTags": "теги: {tags}",
+  "@fileExplorer.list.rowTags": {
+    "sourceHash": "6bdb3ce"
+  },
+  "fileExplorer.list.rowAttributes": "атрибути: {value}",
+  "@fileExplorer.list.rowAttributes": {
+    "sourceHash": "935dcd9"
+  },
+  "fileExplorer.attributes.appendOnly": "Лише додавання",
+  "@fileExplorer.attributes.appendOnly": {
+    "sourceHash": "4fa20a9"
+  },
+  "fileExplorer.attributes.noDump": "Без резервного копіювання",
+  "@fileExplorer.attributes.noDump": {
+    "sourceHash": "d1fee37"
+  },
+  "fileExplorer.attributes.tooltipPermissions": "Привілеї: {mode}",
+  "@fileExplorer.attributes.tooltipPermissions": {
+    "sourceHash": "ab51bb2"
+  },
+  "fileExplorer.attributes.tooltipFlags": "Прапорці: {flags}",
+  "@fileExplorer.attributes.tooltipFlags": {
+    "sourceHash": "022110b"
   },
   "fileExplorer.dirSize.updatingIndexTooltip": "Оновлення індексу: розмір може змінитися.",
   "@fileExplorer.dirSize.updatingIndexTooltip": {
@@ -1522,6 +1654,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "Список тут ще оновлюється, тож вибір не змінився. Спробуйте ще раз за мить.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "Список цієї папки не встиг підготуватися, тож вибір не змінився. Відкрийте папку знову й спробуйте ще раз.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Вибрано",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1606,6 +1746,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Є лише в хмарі, тому не проіндексовано",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Змінено після індексування; буде проіндексовано знову",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1625,6 +1769,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{total, plural, one {Проіндексовано {doneText} з {totalText} зображення} few {Проіндексовано {doneText} з {totalText} зображень} many {Проіндексовано {doneText} з {totalText} зображень} other {Проіндексовано {doneText} з {totalText} зображення}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} фото є лише в хмарі, тому його не проіндексовано.} few {{countText} фото є лише в хмарі, тому їх не проіндексовано.} many {{countText} фото є лише в хмарі, тому їх не проіндексовано.} other {{countText} фото є лише в хмарі, тому їх не проіндексовано.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{total, plural, one {Проіндексовано {doneText} з {totalText} зображення} few {Проіндексовано {doneText} з {totalText} зображень} many {Проіндексовано {doneText} з {totalText} зображень} other {Проіндексовано {doneText} з {totalText} зображення}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Стан пошуку зображень для цього диска",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2102,6 +2254,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Пряме підʼєднання вимкнено",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Відʼєднати «{name}»",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2338,6 +2494,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Щоб проіндексувати спільну папку «{name}», Cmdr потрібне пряме підʼєднання, а його вимкнено. Підʼєднайтеся напряму через меню спільної папки, а потім знову ввімкніть індексування.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "«{name}» зараз не підʼєднано. Підʼєднайте, а потім увімкніть індексування.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"
@@ -2390,9 +2550,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {Викачування {countText} елемента…} few {Викачування {countText} елементів…} many {Викачування {countText} елементів…} other {Викачування {countText} елемента…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Отримання {countText} елемента…} few {Отримання {countText} елементів…} many {Отримання {countText} елементів…} other {Отримання {countText} елемента…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не вдалося скопіювати «{name}».} one {Не вдалося скопіювати {countText} елемент.} few {Не вдалося скопіювати {countText} елементи.} many {Не вдалося скопіювати {countText} елементів.} other {Не вдалося скопіювати {countText} елемента.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2533,6 +2693,242 @@
   "fileExplorer.tags.skipped": "{count, plural, =1 {Теги одного елемента залишено без змін, бо Cmdr не вдалося прочитати теги, які на ньому вже є. Перевірте, чи можна його відкрити, або додайте тег у Finder.} one {Теги на {countText} елементі залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} few {Теги на {countText} елементах залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} many {Теги на {countText} елементах залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.} other {Теги на {countText} елемента залишено без змін, бо Cmdr не вдалося прочитати теги, які на них уже є. Перевірте, чи можна їх відкрити, або додайте теги у Finder.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Фільтрувати за тегами",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Будь-який із {countText} тегу} few {Будь-який із {countText} тегів} many {Будь-який із {countText} тегів} other {Будь-який із {countText} тегу}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Знайти тег",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Теги",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagFilter.reading": "Читання тегів…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Немає відповідних тегів",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "У цій папці ще немає тегів. Натисніть <key></key>, щоб додати тег до файлу під курсором.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "У цій папці ще немає тегів.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Пробіл вибирає, Esc закриває",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter вибирає збіг",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Скасувати вибір",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Немає відповідних назв. Введіть <tag>tag:</tag>, щоб фільтрувати за тегами",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "У цій папці немає тегів",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Введіть тег, наприклад {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "У цій папці немає тегу «{name}»",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
+  },
+  "fileExplorer.tagEditor.title": "Теги",
+  "@fileExplorer.tagEditor.title": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagEditor.ariaLabel": "Теги: {subtitle}",
+  "@fileExplorer.tagEditor.ariaLabel": {
+    "sourceHash": "7987bfb"
+  },
+  "fileExplorer.tagEditor.selectedCount": "{count, plural, one {Вибрано: {countText}} few {Вибрано: {countText}} many {Вибрано: {countText}} other {Вибрано: {countText}}}",
+  "@fileExplorer.tagEditor.selectedCount": {
+    "sourceHash": "07240be"
+  },
+  "fileExplorer.tagEditor.placeholder": "Додати або знайти тег",
+  "@fileExplorer.tagEditor.placeholder": {
+    "sourceHash": "1e9ca34"
+  },
+  "fileExplorer.tagEditor.fieldLabel": "Назва тегу",
+  "@fileExplorer.tagEditor.fieldLabel": {
+    "sourceHash": "1ace926"
+  },
+  "fileExplorer.tagEditor.listLabel": "Теги",
+  "@fileExplorer.tagEditor.listLabel": {
+    "sourceHash": "1331275"
+  },
+  "fileExplorer.tagEditor.reading": "Читання тегів…",
+  "@fileExplorer.tagEditor.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagEditor.stillReading": "Теги цих елементів ще читаються. Зміни зачекають, доки не буде прочитано теги кожного елемента.",
+  "@fileExplorer.tagEditor.stillReading": {
+    "sourceHash": "d288ead"
+  },
+  "fileExplorer.tagEditor.retry": "Спробувати ще раз",
+  "@fileExplorer.tagEditor.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "fileExplorer.tagEditor.noTags": "Немає відповідних тегів",
+  "@fileExplorer.tagEditor.noTags": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagEditor.create": "Створити «{name}»",
+  "@fileExplorer.tagEditor.create": {
+    "sourceHash": "8da3d73"
+  },
+  "fileExplorer.tagEditor.newTagColor": "Колір нового тегу",
+  "@fileExplorer.tagEditor.newTagColor": {
+    "sourceHash": "6c567a3"
+  },
+  "fileExplorer.tagEditor.colorNone": "Без кольору",
+  "@fileExplorer.tagEditor.colorNone": {
+    "sourceHash": "e3a821f"
+  },
+  "fileExplorer.tagEditor.onAll": "{count, plural, one {Усі {countText}} few {Усі {countText}} many {Усі {countText}} other {Усі {countText}}}",
+  "@fileExplorer.tagEditor.onAll": {
+    "sourceHash": "a917afc"
+  },
+  "fileExplorer.tagEditor.onSome": "{countText} з {totalText}",
+  "@fileExplorer.tagEditor.onSome": {
+    "sourceHash": "727c965"
+  },
+  "fileExplorer.tagEditor.addTo": "{count, plural, =1 {Додати до одного} one {Додати до {countText}} few {Додати до {countText}} many {Додати до {countText}} other {Додати до {countText}}}",
+  "@fileExplorer.tagEditor.addTo": {
+    "sourceHash": "d440ac7"
+  },
+  "fileExplorer.tagEditor.removeFrom": "{count, plural, =1 {Вилучити з одного} one {Вилучити з {countText}} few {Вилучити з {countText}} many {Вилучити з {countText}} other {Вилучити з {countText}}}",
+  "@fileExplorer.tagEditor.removeFrom": {
+    "sourceHash": "cc32d31"
+  },
+  "fileExplorer.tagEditor.pending": "{adds, plural, =0 {{removes, plural, =1 {Вилучити один тег} one {Вилучити {removesText} тег} few {Вилучити {removesText} теги} many {Вилучити {removesText} тегів} other {Вилучити {removesText} тегу}}} =1 {{removes, plural, =0 {Додати один тег} =1 {Додати один тег, вилучити один} one {Додати один тег, вилучити {removesText}} few {Додати один тег, вилучити {removesText}} many {Додати один тег, вилучити {removesText}} other {Додати один тег, вилучити {removesText}}}} one {{removes, plural, =0 {Додати {addsText} тег} =1 {Додати {addsText} тег, вилучити один} one {Додати {addsText} тег, вилучити {removesText}} few {Додати {addsText} тег, вилучити {removesText}} many {Додати {addsText} тег, вилучити {removesText}} other {Додати {addsText} тег, вилучити {removesText}}}} few {{removes, plural, =0 {Додати {addsText} теги} =1 {Додати {addsText} теги, вилучити один} one {Додати {addsText} теги, вилучити {removesText}} few {Додати {addsText} теги, вилучити {removesText}} many {Додати {addsText} теги, вилучити {removesText}} other {Додати {addsText} теги, вилучити {removesText}}}} many {{removes, plural, =0 {Додати {addsText} тегів} =1 {Додати {addsText} тегів, вилучити один} one {Додати {addsText} тегів, вилучити {removesText}} few {Додати {addsText} тегів, вилучити {removesText}} many {Додати {addsText} тегів, вилучити {removesText}} other {Додати {addsText} тегів, вилучити {removesText}}}} other {{removes, plural, =0 {Додати {addsText} тегу} =1 {Додати {addsText} тегу, вилучити один} one {Додати {addsText} тегу, вилучити {removesText}} few {Додати {addsText} тегу, вилучити {removesText}} many {Додати {addsText} тегу, вилучити {removesText}} other {Додати {addsText} тегу, вилучити {removesText}}}}}",
+  "@fileExplorer.tagEditor.pending": {
+    "sourceHash": "7883167"
+  },
+  "fileExplorer.tagEditor.hintApply": "Enter застосовує, Esc скасовує",
+  "@fileExplorer.tagEditor.hintApply": {
+    "sourceHash": "7b99222"
+  },
+  "fileExplorer.tagEditor.hintPick": "Enter вибирає збіг, {createKey} створює",
+  "@fileExplorer.tagEditor.hintPick": {
+    "sourceHash": "83ec26d"
+  },
+  "fileExplorer.tagEditor.unreadable": "{count, plural, =1 {Cmdr не може прочитати теги одного елемента, тож він лишається без змін.} one {Cmdr не може прочитати теги {countText} елемента, тож він лишається без змін.} few {Cmdr не може прочитати теги {countText} елементів, тож вони лишаються без змін.} many {Cmdr не може прочитати теги {countText} елементів, тож вони лишаються без змін.} other {Cmdr не може прочитати теги {countText} елемента, тож вони лишаються без змін.}}",
+  "@fileExplorer.tagEditor.unreadable": {
+    "sourceHash": "202410c"
+  },
+  "fileExplorer.tagEditor.applied": "{count, plural, =1 {Змінено теги одного елемента.} one {Змінено теги {countText} елемента.} few {Змінено теги {countText} елементів.} many {Змінено теги {countText} елементів.} other {Змінено теги {countText} елемента.}}",
+  "@fileExplorer.tagEditor.applied": {
+    "sourceHash": "eb99df6"
+  },
+  "fileExplorer.tagEditor.undo": "Відмінити",
+  "@fileExplorer.tagEditor.undo": {
+    "sourceHash": "a8283ad"
+  },
+  "fileExplorer.tagEditor.undone": "Попередні теги повернуто.",
+  "@fileExplorer.tagEditor.undone": {
+    "sourceHash": "c227ac8"
+  },
+  "fileExplorer.tagRename.title": "Перейменувати тег",
+  "@fileExplorer.tagRename.title": {
+    "sourceHash": "40ab1c3"
+  },
+  "fileExplorer.tagRename.newNameFor": "Нова назва для «{name}»",
+  "@fileExplorer.tagRename.newNameFor": {
+    "sourceHash": "25c969c"
+  },
+  "fileExplorer.tagRename.where": "Де",
+  "@fileExplorer.tagRename.where": {
+    "sourceHash": "1daaa38"
+  },
+  "fileExplorer.tagRename.scopeFolder": "Ця папка",
+  "@fileExplorer.tagRename.scopeFolder": {
+    "sourceHash": "ab7db04"
+  },
+  "fileExplorer.tagRename.scopeFolderNote": "Елементи безпосередньо в папці {folder}",
+  "@fileExplorer.tagRename.scopeFolderNote": {
+    "sourceHash": "56ac25d"
+  },
+  "fileExplorer.tagRename.scopeInside": "Ця папка й усе, що в ній",
+  "@fileExplorer.tagRename.scopeInside": {
+    "sourceHash": "c83f3a4"
+  },
+  "fileExplorer.tagRename.scopeInsideNote": "Папка {folder} і всі папки в ній",
+  "@fileExplorer.tagRename.scopeInsideNote": {
+    "sourceHash": "5555df3"
+  },
+  "fileExplorer.tagRename.scopeSpotlight": "Усюди на цьому диску",
+  "@fileExplorer.tagRename.scopeSpotlight": {
+    "sourceHash": "d81456d"
+  },
+  "fileExplorer.tagRename.scopeSpotlightNote": "Їх знаходить Spotlight. Спільні папки, інші диски й папки, які Spotlight не індексує, не враховуються.",
+  "@fileExplorer.tagRename.scopeSpotlightNote": {
+    "sourceHash": "7710ab8"
+  },
+  "fileExplorer.tagRename.counting": "Підрахунок…",
+  "@fileExplorer.tagRename.counting": {
+    "sourceHash": "f323a66"
+  },
+  "fileExplorer.tagRename.cantCount": "У цій області тут неможливо шукати. Виберіть іншу.",
+  "@fileExplorer.tagRename.cantCount": {
+    "sourceHash": "25017c7"
+  },
+  "fileExplorer.tagRename.spotlightTimedOut": "Spotlight відповідав надто довго, тож пошук зупинено. Спробуйте ще раз або виберіть іншу область.",
+  "@fileExplorer.tagRename.spotlightTimedOut": {
+    "sourceHash": "08a97d0"
+  },
+  "fileExplorer.tagRename.spotlightUnavailable": "Spotlight не вдалося виконати пошук на цьому диску. Виберіть іншу область.",
+  "@fileExplorer.tagRename.spotlightUnavailable": {
+    "sourceHash": "acb5bff"
+  },
+  "fileExplorer.tagRename.couldNotCount": "Не вдалося підрахувати елементи тут: можливо, диск перестав відповідати. Спробуйте ще раз.",
+  "@fileExplorer.tagRename.couldNotCount": {
+    "sourceHash": "d3468d7"
+  },
+  "fileExplorer.tagRename.found": "{count, plural, =0 {Тут немає елементів із тегом «{name}».} =1 {Тег «{name}» є на одному елементі.} one {Тег «{name}» є на {countText} елементі.} few {Тег «{name}» є на {countText} елементах.} many {Тег «{name}» є на {countText} елементах.} other {Тег «{name}» є на {countText} елемента.}}",
+  "@fileExplorer.tagRename.found": {
+    "sourceHash": "154042b"
+  },
+  "fileExplorer.tagRename.mergeWarning": "{count, plural, =0 {Тег «{name}» уже існує, тож після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).} =1 {Тег «{name}» уже існує і тут теж є на одному елементі. Після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).} one {Тег «{name}» уже існує і тут теж є на {countText} елементі. Після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).} few {Тег «{name}» уже існує і тут теж є на {countText} елементах. Після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).} many {Тег «{name}» уже існує і тут теж є на {countText} елементах. Після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).} other {Тег «{name}» уже існує і тут теж є на {countText} елемента. Після перейменування два теги обʼєднаються в один із кольором наявного тегу ({colorName}).}}",
+  "@fileExplorer.tagRename.mergeWarning": {
+    "sourceHash": "cebfb7c"
+  },
+  "fileExplorer.tagRename.outsideNote": "Елементи поза цією областю зберігають тег «{name}», а власний список тегів Finder не змінюється.",
+  "@fileExplorer.tagRename.outsideNote": {
+    "sourceHash": "0650178"
+  },
+  "fileExplorer.tagRename.cancel": "Скасувати",
+  "@fileExplorer.tagRename.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "fileExplorer.tagRename.confirm": "{count, plural, =1 {Перейменувати на одному елементі} one {Перейменувати на {countText} елементі} few {Перейменувати на {countText} елементах} many {Перейменувати на {countText} елементах} other {Перейменувати на {countText} елемента}}",
+  "@fileExplorer.tagRename.confirm": {
+    "sourceHash": "a92c122"
+  },
+  "fileExplorer.tagRename.confirmUncounted": "Перейменувати",
+  "@fileExplorer.tagRename.confirmUncounted": {
+    "sourceHash": "3064d79"
   },
   "fileExplorer.errorPane.reviewLinkSignIn": "Перевірити вхід",
   "@fileExplorer.errorPane.reviewLinkSignIn": {

@@ -340,9 +340,9 @@
   "@aboutThis.cmdrOperation.noRecord": {
     "sourceHash": "53a886d"
   },
-  "aboutThis.cmdrOperation.done": "{who, select, you {Ви {kind, select, copy {скопіювали це сюди} move {перемістили це сюди} rename {дали цьому назву} create {створили це} extract {розпакували це сюди} compress {створили цей архів} other {перемістили це сюди під час видалення}}} askCmdr {Ask Cmdr {kind, select, copy {скопіював це сюди} move {перемістив це сюди} rename {дав цьому назву} create {створив це} extract {розпакував це сюди} compress {створив цей архів} other {перемістив це сюди під час видалення}}} other {Клієнт ШІ {kind, select, copy {скопіював це сюди} move {перемістив це сюди} rename {дав цьому назву} create {створив це} extract {розпакував це сюди} compress {створив цей архів} other {перемістив це сюди під час видалення}}}} у Cmdr <date></date>.",
+  "aboutThis.cmdrOperation.done": "{who, select, you {Ви {kind, select, copy {скопіювали це сюди} move {перемістили це сюди} rename {дали цьому назву} create {створили це} extract {розпакували це сюди} compress {створили цей архів} other {перемістили це сюди під час видалення}}} askCmdr {Вбудований агент {kind, select, copy {скопіював це сюди} move {перемістив це сюди} rename {дав цьому назву} create {створив це} extract {розпакував це сюди} compress {створив цей архів} other {перемістив це сюди під час видалення}}} other {Клієнт ШІ {kind, select, copy {скопіював це сюди} move {перемістив це сюди} rename {дав цьому назву} create {створив це} extract {розпакував це сюди} compress {створив цей архів} other {перемістив це сюди під час видалення}}}} у Cmdr <date></date>.",
   "@aboutThis.cmdrOperation.done": {
-    "sourceHash": "10a4037"
+    "sourceHash": "c46f18c"
   },
   "aboutThis.cmdrOperation.datesChanged": "Це той самий елемент, хоча його дати відтоді змінилися.",
   "@aboutThis.cmdrOperation.datesChanged": {
@@ -1287,6 +1287,10 @@
   "@aboutThis.verdict.given.firstPage": {
     "sourceHash": "15b0aab"
   },
+  "aboutThis.verdict.given.sheetRows": "На основі фактів картки, назв аркушів і перших рядків.",
+  "@aboutThis.verdict.given.sheetRows": {
+    "sourceHash": "111431f"
+  },
   "aboutThis.verdict.given.entryNames": "На основі фактів картки й назв перших файлів усередині.",
   "@aboutThis.verdict.given.entryNames": {
     "sourceHash": "b32f391"
@@ -1367,13 +1371,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Відкриває новий чат Ask Cmdr про цей елемент. Нічого не буде надіслано, доки ви самі не надішлете.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Відкриває новий чат Ask Cmdr, який починається з цієї картки. Нічого не буде надіслано, доки ви щось не запитаєте.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Розкажіть про це докладніше.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Назва",
   "@aboutThis.label.name": {

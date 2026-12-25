@@ -9,7 +9,7 @@ vi.mock('#lib/logging/logger.js', () => ({
   getAppLogger: () => ({ warn, debug: vi.fn(), info: vi.fn(), error: vi.fn() }),
 }))
 
-const ipc = vi.hoisted(() => ({ openTagEditor: vi.fn(), editTags: vi.fn() }))
+const ipc = vi.hoisted(() => ({ openTagEditor: vi.fn(), editAudioTags: vi.fn() }))
 vi.mock('#lib/tauri-commands/index.js', () => ipc)
 
 import { createDiscardGuard } from './discard-guard'
@@ -154,7 +154,7 @@ describe('createDiscardGuard', () => {
     vi.useFakeTimers()
     try {
       ipc.openTagEditor.mockResolvedValue({ ok: true, value: { tracks: [], dirty: false } })
-      ipc.editTags.mockImplementation(() => new Promise(() => {}))
+      ipc.editAudioTags.mockImplementation(() => new Promise(() => {}))
       confirmDialog.mockResolvedValue(true)
       const tags = createTagEditorState('S')
       await tags.open()

@@ -33,7 +33,7 @@
 //!
 //! So `ipc_command_manifest!` IS the list: every command written once, grouped by the
 //! `#[cfg]` predicate that decides whether the group compiles, handed to whichever consumer
-//! macro asked for it. `build_invoke_handler!` turns it into the runtime dispatch table;
+//! macro asked for it. `define_command_handlers!` turns it into the runtime dispatch table;
 //! `define_type_collectors!` turns it into `collect_all_types`, which feeds
 //! `tauri_specta::internal::command` and so the exported `bindings.ts`. A command that
 //! reaches one reaches the other, which is what stops `bindings.ts` from advertising a
@@ -42,6 +42,8 @@
 //! Commands specta can't describe (generic over `R: Runtime`, streaming over a `Channel<T>`,
 //! or carrying a `serde_json::Value`) sit in a group's `dispatch_only` list: registered for
 //! dispatch, absent from the bindings, and reached from the frontend by raw invoke.
+
+use std::collections::HashMap;
 
 use tauri_specta::{Builder, collect_events};
 
@@ -61,7 +63,7 @@ use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
 use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
-use crate::listing_host::events::{
+use crate::host_wiring::listing::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
 };
@@ -76,15 +78,18 @@ use crate::network::{
     SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 use crate::operations_host::{VolumesBusyChanged, wire};
+use crate::proxy::RefusedProxyQueued;
 use crate::reveal::{RevealDelivered, RevealNotShown, RevealTabsDropped};
 use crate::search::live::events::{SearchCancelledEvent, SearchCompleteEvent, SearchErrorEvent, SearchProgressEvent};
 use crate::security_notices::SecurityNoticeRaised;
+use crate::settings_link::OpenSettingsLink;
 use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
 use crate::state_recovery::StateRecoveryQueued;
-use crate::state_recovery::unsaved::UnsavedListQueued;
+use crate::state_recovery::unsaved::UnsavedListsChanged;
 use crate::tools::propose::rename::BulkRenameCheckProgress;
 use crate::volume_broadcast::{
-    ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted, VolumesChanged,
+    ServerForgotten, ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted,
+    VolumesChanged,
 };
 // Window-management events: emit_to-targeted window lifecycle.
 use crate::window_events::{
@@ -105,7 +110,8 @@ use crate::drop_in::events::{DragPayloadKindEvent, PromiseDropFailed, PromiseDro
 use crate::error_reporter::auto_dispatcher::ErrorReportAutoSent;
 use crate::file_system::watcher::DirectoryDeletedEvent;
 use crate::menu::{
-    DateSortMenuPick, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort, SettingsChanged, ViewModeChanged,
+    DateSortMenuPick, FullColumnsPick, MediaIndexFolderChoice, MediaIndexFolderExclusion, MenuSort, SettingsChanged,
+    ViewModeChanged,
 };
 use crate::quick_look::{QuickLookClosed, QuickLookKeyEvent};
 use crate::quit::{QuitCalledOff, QuitRequested};
@@ -147,6 +153,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::get_file_at,
                     crate::commands::file_system::get_file_beside,
                     crate::commands::file_system::get_archive_set_first_part,
+                    crate::commands::file_system::archive_writability,
                     crate::commands::file_system::probe_sfx_archive,
                     crate::commands::file_system::cancel_sfx_probe,
                     crate::commands::file_system::get_selection_entries,
@@ -164,16 +171,28 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::find_file_indices,
                     crate::commands::file_system::find_first_fuzzy_match,
                     crate::commands::file_system::resort_listing,
+                    crate::commands::file_system::set_listing_wants,
+                    crate::commands::file_system::get_listing_tags,
                     crate::commands::file_system::get_path_limits,
                     crate::commands::file_system::get_home_folder,
                     crate::commands::native_paths::app_paths_from_native,
                     crate::commands::file_system::get_name_rules,
+                    crate::commands::file_system::find_stream_left_behind,
                     crate::commands::file_system::enrich_tags,
                     crate::commands::file_system::enrich_packages,
                     crate::commands::file_system::toggle_tags,
+                    crate::commands::file_system::get_tags_on_selection,
+                    crate::commands::file_system::edit_tags,
+                    crate::commands::file_system::get_tag_suggestions,
+                    crate::commands::file_system::get_system_tag_color_names,
+                    crate::commands::file_system::count_tag_rename,
+                    crate::commands::file_system::cancel_tag_rename_count,
+                    crate::commands::file_system::start_tag_rename,
                     crate::commands::file_system::path_exists,
                     crate::commands::file_system::destination_exists,
+                    crate::commands::file_system::free_archive_path,
                     crate::commands::file_system::stat_paths_kinds,
+                    crate::commands::file_system::link_target_is_dir,
                     crate::commands::file_system::stored_spellings,
                     crate::commands::file_system::edited_destination,
                     crate::commands::file_system::create_directory,
@@ -183,18 +202,20 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::forget_saved_container_password,
                     crate::commands::file_system::cancel_container_unlock,
                     crate::commands::file_system::benchmark_log,
-                    crate::commands::file_system::move_files,
                     crate::commands::file_system::local_move_is_rename,
                     crate::commands::file_system::delete_files,
                     crate::commands::file_system::trash_files,
                     crate::commands::file_system::trash_routing_for_paths,
+                    crate::commands::file_system::check_hidden_links,
                     crate::commands::file_system::check_home_folder_guard,
                     crate::commands::file_system::cancel_write_operation,
                     crate::commands::file_system::start_scan_preview,
                     crate::commands::file_system::cancel_scan_preview,
                     crate::commands::file_system::resolve_write_conflict,
+                    crate::commands::file_system::retry_conflict_compare,
                     crate::commands::file_system::continue_without_gone_sources,
                     crate::commands::file_system::answer_locked_sources,
+                    crate::commands::file_system::answer_unopenable_archive,
                     crate::commands::file_system::list_operations,
                     crate::commands::file_system::latest_operation_progress,
                     crate::commands::file_system::get_transfer_tree_view,
@@ -259,7 +280,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::multi_rename::get_multi_rename_last_settings,
                     crate::commands::multi_rename::save_multi_rename_last_settings,
                     crate::commands::tag_editor::open_tag_editor,
-                    crate::commands::tag_editor::edit_tags,
+                    crate::commands::tag_editor::edit_audio_tags,
                     crate::commands::tag_editor::undo_tag_edit,
                     crate::commands::tag_editor::redo_tag_edit,
                     crate::commands::tag_editor::sort_tag_tracks,
@@ -378,7 +399,7 @@ macro_rules! ipc_command_manifest {
                     // `window_ordering::{show_main_window, order_window_to_back}`, and
                     // `file_actions::copy_to_clipboard`.
                     crate::commands::menu::show_tab_context_menu,
-                    crate::commands::menu::show_date_sort_menu,
+                    crate::commands::menu::show_header_sort_menu,
                     crate::commands::menu::show_function_key_bar_context_menu,
                     crate::commands::menu::show_viewer_context_menu,
                     crate::commands::menu::show_queue_row_context_menu,
@@ -390,6 +411,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_actions::open_in_editor,
                     crate::commands::file_actions::open_path,
                     crate::commands::file_actions::open_path_ignoring_rules,
+                    crate::commands::file_actions::open_selection,
                     crate::commands::file_actions::google_drive_links,
                     crate::commands::share_link::copy_share_link,
                     crate::commands::file_actions::cloud_make_available_offline,
@@ -400,7 +422,7 @@ macro_rules! ipc_command_manifest {
                     crate::ui_state::pane_state::update_pane_tabs,
                     crate::ui_state::dialog_state::notify_dialog_opened,
                     crate::ui_state::dialog_state::notify_dialog_closed,
-                    crate::ui_state::dialog_state::register_known_dialogs,
+                    crate::commands::known_dialogs::register_known_dialogs,
                     crate::tools::ask::answer_tool_ask,
                     crate::ui_state::archive_password::notify_archive_password_prompt,
                     crate::ui_state::archive_password::notify_archive_password_dismissed,
@@ -415,6 +437,7 @@ macro_rules! ipc_command_manifest {
                     crate::space_poller::set_low_disk_space_config,
                     crate::space_poller::set_index_pause_free_space_percent,
                     crate::commands::analytics::track_event,
+                    crate::commands::analytics::record_command_use,
                     crate::update_schedule::update_check_due_in,
                     crate::update_schedule::record_update_check,
                     crate::commands::beta_signup::beta_signup,
@@ -455,6 +478,7 @@ macro_rules! ipc_command_manifest {
                     crate::ai::cloud_consent::accept_cloud_ai_consent,
                     crate::ai::cloud_consent::revoke_cloud_ai_consent,
                     crate::about::commands::about_cancel,
+                    crate::about::commands::about_hand_off,
                     crate::about::commands::about_stop_verdict,
                     crate::ai::cloud_consent::cloud_ai_consent_revoke_pending_changed,
                     crate::system_memory::get_system_memory_info,
@@ -467,9 +491,10 @@ macro_rules! ipc_command_manifest {
                     crate::ai::api_keys::delete_ai_api_key,
                     crate::ai::custom_headers::store::save_ai_custom_headers,
                     crate::ai::custom_headers::store::get_ai_custom_headers_status,
-                    // set_mcp_enabled, set_mcp_port are generic (<R: Runtime>): excluded from specta
+                    // set_agents_enabled, set_mcp_enabled, set_mcp_port are generic (<R: Runtime>): excluded from specta
                     crate::commands::mcp::get_mcp_running,
                     crate::commands::mcp::get_mcp_port,
+                    crate::commands::mcp::get_agent_socket_listening,
                     crate::commands::mcp::get_mcp_token,
                     crate::commands::settings::check_port_available,
                     crate::commands::settings::find_available_port,
@@ -485,6 +510,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::settings::set_network_timeout,
                     crate::commands::settings::set_share_cache_duration,
                     crate::commands::settings::set_require_smb_encryption,
+                    crate::commands::settings::set_smb_in_app_only,
                     crate::commands::settings::set_log_llm_calls,
                     crate::commands::settings::set_image_index_enabled,
                     crate::commands::settings::set_operation_log_enabled,
@@ -493,13 +519,16 @@ macro_rules! ipc_command_manifest {
                     crate::commands::settings::set_error_reports_enabled,
                     crate::commands::security_log::set_security_log_enabled,
                     crate::commands::security_log::reveal_security_log,
+                    crate::commands::security_log::take_launch_security_notices,
                     crate::commands::state_recovery::take_state_recoveries,
-                    crate::commands::state_recovery::take_unsaved_lists,
+                    crate::commands::state_recovery::get_unsaved_lists,
                     crate::commands::state_recovery::retry_unsaved_list,
+                    crate::commands::refused_proxy::take_refused_proxy,
                     crate::commands::settings::get_restricted_window_settings,
                     crate::commands::settings::get_restricted_window_shortcuts,
                     crate::commands::settings::persist_restricted_window_setting,
                     crate::commands::settings::set_show_virtual_git_portal,
+                    crate::commands::settings::set_archive_extensions,
                     crate::commands::logging::batch_fe_logs,
                     crate::commands::logging::set_log_level,
                     crate::commands::logging::get_debug_log_path,
@@ -583,8 +612,17 @@ macro_rules! ipc_command_manifest {
                     crate::commands::whats_new::get_security_advisories,
                     crate::quit::commands::quit_confirm,
                     crate::quit::commands::quit_cancel,
-                    crate::quit::commands::quit_app,
+                    crate::app_lifecycle::quit_app,
                     crate::quit::commands::relaunch_app,
+                    // Background mode: the first-close sheet, a rebuilt window's ready, and start
+                    // at login (background/).
+                    crate::background::commands::background_close_sheet_shown,
+                    crate::background::commands::background_close_sheet_answered,
+                    crate::background::commands::background_main_ready,
+                    // A settings link that arrived before the main window listened (settings_link/).
+                    crate::settings_link::drain_pending_settings_link,
+                    crate::background::commands::get_open_at_login,
+                    crate::background::commands::set_open_at_login,
                     // Whether a picker that answered nothing was refused by macOS (native_picker.rs).
                     crate::native_picker::take_empty_pick_reason,
                     crate::commands::operation_log::get_recent_operation_log_entries,
@@ -594,7 +632,10 @@ macro_rules! ipc_command_manifest {
                     crate::commands::operation_log::get_operation_log_tree,
                     crate::commands::operation_log::rollback_operation,
                     crate::commands::operation_log::undo_operations,
+                    crate::commands::operation_log::take_renamed_items_back,
                     crate::commands::agent::ask_cmdr_send_message,
+                    // The activity window's merged page (agent/activity/).
+                    crate::commands::agent::get_activity_page,
                     crate::commands::agent::ask_cmdr_cancel,
                     crate::commands::agent::ask_cmdr_keep_going,
                     crate::commands::agent::preflight_bulk_rename,
@@ -673,11 +714,14 @@ macro_rules! ipc_command_manifest {
                     crate::commands::menu_state::toggle_hidden_files,
                     crate::commands::menu_state::sync_menu_show_hidden,
                     crate::commands::menu_state::sync_menu_show_menu_bar,
+                    crate::commands::menu_state::update_auto_column_widths_menu,
+                    crate::commands::menu_state::update_visible_columns_menu,
                     crate::commands::menu_state::update_view_mode_menu,
                     crate::commands::menu_state::set_ui_language,
                     crate::commands::window_ordering::show_main_window,
                     crate::commands::window_ordering::order_window_to_back,
                     crate::commands::file_actions::copy_to_clipboard,
+                    crate::commands::mcp::set_agents_enabled,
                     crate::commands::mcp::set_mcp_enabled,
                     crate::commands::mcp::set_mcp_port,
                     crate::ai::manager::configure_ai,
@@ -764,10 +808,11 @@ macro_rules! ipc_command_manifest {
                     crate::commands::network::upgrade_to_smb_volume_with_credentials,
                     crate::commands::network::system_has_saved_smb_password,
                     crate::commands::network::upgrade_to_smb_volume_using_saved_password,
-                    crate::commands::network::system_saved_smb_account,
-                    crate::commands::network::list_shares_with_system_saved_password,
+                    crate::network::system_saved_password::commands::system_saved_smb_account,
+                    crate::network::system_saved_password::commands::list_shares_with_system_saved_password,
                     crate::commands::network::get_smb_direct_connection_enabled,
                     crate::commands::network::set_smb_direct_connection_enabled,
+                    crate::commands::network::allow_smb_direct_connection,
                     crate::commands::network::get_smb_share_parent,
                     crate::commands::network::set_smb_share_parent_row,
                     crate::commands::volume_sign_in::reconnect_volume,
@@ -809,7 +854,9 @@ macro_rules! ipc_command_manifest {
                     crate::commands::sftp::list_trusted_sftp_host_keys,
                     crate::commands::sftp::save_sftp_credentials,
                     crate::commands::sftp::get_known_sftp_servers,
+                    crate::commands::sftp::list_ssh_config_hosts,
                     crate::commands::sftp::get_sftp_unattended_reconnect,
+                    crate::commands::sftp::sign_in_to_sftp_volume,
                 ]
                 dispatch_only: []
             }
@@ -853,6 +900,7 @@ macro_rules! ipc_command_manifest {
             cfg(all()) {
                 typed: [
                     crate::commands::servers::list_saved_servers,
+                    crate::commands::servers::place_landing,
                     crate::commands::servers::saved_server_of_share_list,
                     crate::commands::servers::share_list_host,
                     crate::commands::servers::connect_saved_place,
@@ -1023,7 +1071,7 @@ macro_rules! ipc_command_manifest {
             // list (`shell_open/`), park until the main window listens.
             cfg(any(target_os = "macos", target_os = "windows")) {
                 typed: [
-                    crate::reveal::delivery::drain_pending_reveals,
+                    crate::commands::platform::pending_reveals::drain_pending_reveals,
                 ]
                 dispatch_only: []
             }
@@ -1075,6 +1123,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::fail_next_brief_column_widths,
                     crate::commands::e2e::set_test_throttle,
                     crate::commands::e2e::set_test_scan_preview_delay,
+                    crate::commands::e2e::set_test_tag_read_delay,
                     crate::commands::e2e::set_test_rollback_throttle,
                     crate::commands::e2e::set_test_arm_hold,
                     crate::commands::e2e::parked_listing_arms,
@@ -1094,6 +1143,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::e2e::e2e_propose_suggestions,
                     // Stages a server card through the real `propose_server` handler.
                     crate::commands::e2e::e2e_propose_server,
+                    // Hands a `cmdr://settings/…` link to its door (`settings-links.spec.ts`).
+                    crate::commands::e2e::e2e_open_settings_link,
                     // Releases or re-arms the AI take's held fake (`about-this-verdict.spec.ts`).
                     crate::commands::e2e::hold_about_verdict,
                     // Holds or releases Ask Cmdr's tool calls (the i18n capture's running lines).
@@ -1122,27 +1173,45 @@ macro_rules! ipc_command_manifest {
     };
 }
 
-/// Expands the manifest into the runtime dispatch table: every command, typed or not, with
-/// its group's `#[cfg]` inline, which is the one thing `tauri::generate_handler![]` accepts
-/// that `collect_functions!` doesn't.
+/// Answers one command: `false` when it isn't the one it was asked.
+type CommandHandler = fn(tauri::ipc::Invoke<tauri::Wry>) -> bool;
+
+/// Expands the manifest into the runtime dispatch table: every command, typed or not, by its path,
+/// with its group's `#[cfg]` inline.
+///
+/// ❌ Not one `tauri::generate_handler![]` over the whole list: that compiles every command into one
+/// function, whose unoptimized frame holds a slot per command (545 KB of Windows' 1 MB main-thread
+/// stack), so EVERY dispatch paid for all of them (#2168). One handler per command costs its own.
 ///
 /// Gotcha: paths arrive segment by segment (`$($seg:ident)::+`) rather than as a `path`
 /// fragment. A captured `$x:path` reaches a proc macro wrapped in an invisible token group,
 /// and both macros below feed proc macros.
-macro_rules! build_invoke_handler {
+macro_rules! define_command_handlers {
     ($(
         cfg($cfg:meta) {
             typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
             dispatch_only: [$($($dispatch_only:ident)::+,)*]
         }
     )*) => {
-        tauri::generate_handler![
+        const COMMAND_HANDLERS: &[(&str, CommandHandler)] = &[
             $(
-                $(#[cfg($cfg)] $($typed)::+,)*
-                $(#[cfg($cfg)] $($dispatch_only)::+,)*
+                $(#[cfg($cfg)] (stringify!($($typed)::+), tauri::generate_handler![$($typed)::+]),)*
+                $(#[cfg($cfg)] (stringify!($($dispatch_only)::+), tauri::generate_handler![$($dispatch_only)::+]),)*
             )*
-        ]
+        ];
     };
+}
+
+ipc_command_manifest!(define_command_handlers);
+
+/// Every command's handler by the name the frontend invokes it with: its function's, the last
+/// segment of its path. ❌ So no `#[tauri::command(rename = …)]`: it would answer under a name this
+/// table doesn't hold.
+fn command_handlers() -> HashMap<&'static str, CommandHandler> {
+    COMMAND_HANDLERS
+        .iter()
+        .map(|(path, handler)| (path.rsplit("::").next().unwrap_or(path).trim(), *handler))
+        .collect()
 }
 
 /// Expands the manifest into `collect_all_types`: one `collect_functions!` block per group,
@@ -1178,8 +1247,12 @@ ipc_command_manifest!(define_type_collectors);
 /// exposes. Call once from [`crate::run`] and pass
 /// `.invoke_handler(builder.invoke_handler())` to `tauri::Builder::default()`.
 pub fn builder() -> Builder<tauri::Wry> {
+    let handlers = command_handlers();
     let runtime_handler: Box<tauri::ipc::InvokeHandler<tauri::Wry>> =
-        Box::new(ipc_command_manifest!(build_invoke_handler));
+        Box::new(move |invoke| match handlers.get(invoke.message.command()) {
+            Some(handler) => handler(invoke),
+            None => false,
+        });
 
     // Build the final Commands combining the runtime handler with all type info.
     // `internal::command` takes the handler fn and the type-collector fn pointer.
@@ -1214,17 +1287,20 @@ pub fn builder() -> Builder<tauri::Wry> {
         // Mounted onto the app via `mount_events` in `crate::run`.
         .events(collect_events![
             VolumeSpaceChanged,
-            // Write-operations sink (operations_host/sinks.rs `TauriEventSink`), each engine
+            // Write-operations sink (host_wiring/operations/sinks.rs `TauriEventSink`), each engine
             // payload wrapped for the wire (operations_host/wire.rs).
             wire::WriteProgress,
             wire::WriteComplete,
             wire::WriteCancelled,
             wire::WriteError,
             wire::WriteConflict,
+            wire::WriteConflictCompareProgress,
+            wire::WriteConflictCompared,
             wire::WriteConflictResolved,
             wire::WriteSourceItemsDone,
             wire::WriteSourcesGone,
             wire::WriteLockedSources,
+            wire::WriteUnopenableArchive,
             wire::ScanProgress,
             wire::ScanConflict,
             wire::DryRunComplete,
@@ -1236,6 +1312,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The leftover sweep, which belongs to no operation
             // (crates/cmdr-operations/src/in_flight_sweep.rs).
             wire::LeftoversKept,
+            // An item a batch rename had left hidden has a name again; the main window drains
+            // the queue (operations_host/renamed_items_back.rs).
+            crate::operations_host::RenamedItemsBackQueued,
             // A tree-summary backfill's progress and end (commands/operation_log.rs).
             wire::OperationLogTreeBackfill,
             // The journal's folder-index build settled, so a waiting item tree reads again
@@ -1268,6 +1347,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // Operation manager registry snapshot (crates/cmdr-operations/src/manager.rs).
             wire::OperationsChanged,
             SuggestionsChanged,
+            // The activity view's history moved (agent/activity/).
+            crate::agent::activity::wire::ActivityChanged,
             // How far a rename review's check has got (tools/propose/rename/check.rs).
             BulkRenameCheckProgress,
             // Every Ask Cmdr turn's progress, keyed by conversation: rail sends and wakes
@@ -1285,13 +1366,18 @@ pub fn builder() -> Builder<tauri::Wry> {
             // A state file Cmdr couldn't read was set aside; the main window drains the queue
             // (state_recovery/).
             StateRecoveryQueued,
-            // A saved-server list's save didn't land; the main window drains the queue
+            // A change to a list the person built didn't save, or did since; the main window asks
             // (state_recovery/unsaved.rs).
-            UnsavedListQueued,
+            UnsavedListsChanged,
+            // A proxy setting Cmdr can't use stopped a connection; the main window takes the notice
+            // (proxy.rs).
+            RefusedProxyQueued,
             // The quit gate holding an exit while operations run, and the same quit
             // being called off from a surface that isn't holding the prompt (quit/).
             QuitRequested,
             QuitCalledOff,
+            // The main window's first close in background mode (background/).
+            crate::background::BackgroundCloseAsked,
             // Listing sink (crates/cmdr-listing/src/streaming.rs `TauriListingEventSink`).
             ListingOpeningEvent,
             ListingStalledEvent,
@@ -1318,6 +1404,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // A saved server moved to a new address, so its places have new ids
             // (server_move.rs).
             ServerPlaceMoved,
+            // A saved SMB server was forgotten, so its places leave the panes' memory (commands/servers.rs).
+            ServerForgotten,
             VolumesBusyChanged,
             // The volumes with an eject still running (file_system/volume/eject/in_flight.rs).
             VolumesEjectingChanged,
@@ -1457,6 +1545,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             TagsClipboard,
             ShowSearchResultInFolder,
             OpenSettings,
+            // A `cmdr://settings/…` link from outside Cmdr (settings_link/).
+            OpenSettingsLink,
             OpenFileViewer,
             FocusFileViewer,
             FocusAbout,
@@ -1485,6 +1575,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             TabContextAction,
             // emit_to("main"): a date picked from a file list header's Sort by popup, for its pane.
             DateSortMenuPick,
+            // emit_to("main"): one of the header popup's column rows (a column, or automatic widths), for its pane.
+            FullColumnsPick,
             FunctionKeyBarHideRequested,
             // emit_to("main"): a tag toggle left unreadable files alone; the FE toasts it.
             TagsSkipped,
@@ -1499,7 +1591,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenErrorReport,
             // The Dock tile menu opens a favorite by id (dock/menu/).
             OpenFavorite,
-            // The organization's managed policy changed while Cmdr runs (managed_policy/cache.rs).
+            // The organization's managed policy changed while Cmdr runs (managed_policy/effects.rs).
             ManagedPolicyChanged,
             // The active theme changed: a new selection, a save, a policy change (themes/).
             crate::themes::CmdrThemeChanged,
@@ -1510,6 +1602,10 @@ pub fn builder() -> Builder<tauri::Wry> {
             crate::sync::wire::SyncContentProgress,
         ])
 }
+
+#[cfg(test)]
+#[path = "ipc_dispatch_stack_tests.rs"]
+mod dispatch_stack_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1538,6 +1634,30 @@ mod tests {
             out_path,
         )
         .expect("Failed to export bindings");
+    }
+
+    /// A volume id is a type in Rust and plain text to the frontend. A field that carries it
+    /// through a serde codec has to name its wire type, so this also fails when one doesn't.
+    #[test]
+    fn a_volume_id_is_a_string_in_the_bindings() {
+        let dir = crate::test_support::TestDir::new("bindings-volume-id");
+        let out = dir.join("bindings.ts");
+        builder()
+            .export(specta_typescript::Typescript::default(), &out)
+            .expect("the bindings export");
+        let exported = std::fs::read_to_string(&out).expect("the exported bindings");
+        for (name, field) in [
+            ("LocationInfo", "\tid: string,"),
+            ("SavedShareMeta", "\tvolumeId: string,"),
+        ] {
+            let row = exported
+                .split(&format!("export type {name} = {{"))
+                .nth(1)
+                .and_then(|rest| rest.split("\n}").next())
+                .expect("the type is exported");
+            assert!(row.contains(field), "{name}: {row}");
+        }
+        assert!(!exported.contains("VolumeId ="), "a volume id is no type of its own");
     }
 
     fn exported_command_names() -> Vec<String> {
@@ -1578,5 +1698,21 @@ mod tests {
         let mut deduped = names.clone();
         deduped.dedup();
         assert_eq!(names, deduped, "a command appears in more than one manifest group");
+    }
+
+    /// Dispatch finds a command by its function's name, so the name Tauri knows it by has to be that
+    /// one, and no two commands may share it.
+    #[test]
+    fn every_command_answers_to_its_own_name() {
+        let handlers = command_handlers();
+        assert_eq!(handlers.len(), COMMAND_HANDLERS.len(), "two commands share a name");
+        let unanswered: Vec<_> = exported_command_names()
+            .into_iter()
+            .filter(|name| !handlers.contains_key(name.as_str()))
+            .collect();
+        assert!(
+            unanswered.is_empty(),
+            "in the bindings but not dispatched: {unanswered:?}"
+        );
     }
 }

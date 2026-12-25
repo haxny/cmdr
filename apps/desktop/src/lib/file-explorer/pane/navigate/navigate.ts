@@ -123,6 +123,8 @@
 import type { TabManager } from '../../tabs/tab-state-manager.svelte'
 import { getActiveTab, pushHistoryEntry, MAX_TABS_PER_PANE } from '../../tabs/tab-state-manager.svelte'
 import type { TabState } from '../../tabs/tab-types'
+import { copyColumnWidthsState } from '../../views/full-list-column-widths'
+import { copyColumnOrder, copyVisibleColumns } from '../../views/full-list-column-model'
 import {
   back,
   forward,
@@ -159,6 +161,7 @@ import {
   type NavigateSource,
 } from './navigate-commit'
 import { commitAhead, returnToShown } from './navigate-return'
+import { bestPathArgs, isUndecidedPick, isUnopenedPick } from './opening-path'
 
 const log = getAppLogger('fileExplorer')
 
@@ -212,6 +215,9 @@ function spliceNewUnpinnedTab(mgr: TabManager, activeTab: TabState, target: { vo
     sortBy: activeTab.sortBy,
     sortOrder: activeTab.sortOrder,
     viewMode: activeTab.viewMode,
+    columnWidths: copyColumnWidthsState(activeTab.columnWidths),
+    visibleColumns: copyVisibleColumns(activeTab.visibleColumns),
+    columnOrder: copyColumnOrder(activeTab.columnOrder),
     pinned: false,
     cursorFilename: null,
     unreachable: null,
@@ -267,21 +273,16 @@ function scheduleVolumePathCorrection(
   exact: boolean,
 ): Promise<void> {
   const correctionGen = (deps.correctionGen.value += 1)
-  const other = deps.otherPane(pane)
+  // An unconnected SFTP server's connect decides where a pick opens (`opening-path.ts`), and it
+  // may land while this is out, so the standing is read now.
+  const connectDecides = deps.getVolumeConnectionStateById(volumeId) === 'saved'
   return deps
-    .determineNavigationPath({
-      volumeId,
-      volumePath,
-      targetPath,
-      exact,
-      otherPane: {
-        otherPaneVolumeId: deps.getPaneVolumeId(other),
-        otherPanePath: deps.getPanePath(other),
-      },
-      landingPath: deps.getVolumeLandingById(volumeId),
-      connectionState: deps.getVolumeConnectionStateById(volumeId),
-    })
+    .determineNavigationPath(bestPathArgs(deps, pane, { volumeId, volumePath, targetPath, exact }))
     .then((betterPath) => {
+      // The pick is decided, even when the gates below drop the answer.
+      if (deps.tokens.get(pane) === token && !connectDecides) {
+        getActiveTab(deps.getTabMgr(pane)).picked = undefined
+      }
       // GLOBAL supersede (matches the old `volumeChangeGeneration`, which was a
       // single counter shared by BOTH panes): a later volume change on EITHER
       // pane drops this pending correction. A per-pane token would let both
@@ -302,6 +303,7 @@ function scheduleVolumePathCorrection(
       if (betterPath !== targetPath) {
         commitAhead(deps, pane, () => {
           deps.setPanePath(pane, betterPath)
+          getActiveTab(deps.getTabMgr(pane)).picked = undefined
           deps.setPaneHistory(pane, pushHistoryEntry(deps.getPaneHistory(pane), { volumeId, path: betterPath }))
         })
         deps.persist({ kind: 'pane-state', pane })
@@ -345,10 +347,14 @@ function commitVolumeSwitch(
   if (!options.terminal) {
     const activeTab = getActiveTab(deps.getTabMgr(pane))
     // Record the OLD path as the last-used for the OLD volume before the swap.
-    deps.persist({ kind: 'last-used-path', record: { volumeId: activeTab.volumeId, path: activeTab.path } })
+    if (!isUnopenedPick(deps, activeTab, volumeId)) {
+      deps.persist({ kind: 'last-used-path', record: { volumeId: activeTab.volumeId, path: activeTab.path } })
+    }
   }
+  const picked = !options.terminal && options.exact !== true && targetPath === volumePath
 
   if (!options.terminal && tryPinnedVolumeFork(deps, pane, { volumeId, path: targetPath })) {
+    if (picked) getActiveTab(deps.getTabMgr(pane)).picked = true
     if (options.shiftFocus) deps.setFocusedPane(pane)
     deps.persist({ kind: 'pane-state', pane })
     return scheduleVolumePathCorrection(deps, pane, token, volumeId, volumePath, targetPath, options.exact === true)
@@ -361,6 +367,7 @@ function commitVolumeSwitch(
       path: targetPath,
       history: options.pushHistory === false ? 'none' : 'push-entry',
     })
+    if (picked) getActiveTab(deps.getTabMgr(pane)).picked = true
   }
   if (options.fromCancel) {
     // A cancel's own landing (the walk-up) is no place for a later Escape to return to.
@@ -526,15 +533,20 @@ function navigateSnapshot(deps: NavigateDeps, pane: 'left' | 'right', snapshotId
   return { status: 'started', settled: SETTLED_NOOP, corrected }
 }
 
-/** The `{ history }` arm: back / forward walk the stack; parent delegates to the FilePane primitive. */
+/**
+ * The `{ history }` arm: back / forward walk the stack; parent delegates to the
+ * FilePane primitive, except on a snapshot pane, where "up" walks Back instead.
+ */
 function navigateHistory(
   deps: NavigateDeps,
   pane: 'left' | 'right',
   action: 'back' | 'forward' | 'parent',
 ): NavigateResult {
   const paneRef = deps.getPaneRef(pane)
+  const onSnapshot = isSnapshotPath(deps.getPanePath(pane))
+  const walk = action === 'parent' && onSnapshot ? 'back' : action
 
-  if (action === 'parent') {
+  if (walk === 'parent') {
     // Delegates to the FilePane primitive; its onPathChange re-enters as a
     // same-token self-re-entry (commitPathFromListing). `settled` is the primitive's.
     if (!paneRef) return { status: 'started', settled: SETTLED_NOOP }
@@ -544,9 +556,9 @@ function navigateHistory(
 
   const history = deps.getPaneHistory(pane)
   let newHistory: NavigationHistory
-  if (action === 'back' && canGoBack(history)) {
+  if (walk === 'back' && canGoBack(history)) {
     newHistory = back(history)
-  } else if (action === 'forward' && canGoForward(history)) {
+  } else if (walk === 'forward' && canGoForward(history)) {
     newHistory = forward(history)
   } else {
     return { status: 'started', settled: SETTLED_NOOP }
@@ -644,7 +656,9 @@ export function commitPathFromListing(deps: NavigateDeps, pane: 'left' | 'right'
 
   // A listing landed, so the pane shows its committed state: nothing is ahead of it now.
   deps.returnPoints.delete(pane)
+  const undecided = isUndecidedPick(getActiveTab(deps.getTabMgr(pane)), path)
   commit(deps, { pane, path, history: 'push-path' })
+  if (undecided) return true
   deps.persist({ kind: 'last-used-path', record: { volumeId: deps.getPaneVolumeId(pane), path } })
   return true
 }

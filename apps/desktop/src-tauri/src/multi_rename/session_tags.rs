@@ -56,15 +56,18 @@ pub(crate) fn plan_for_tags(
     expected_sequence: u64,
 ) -> Result<TagsPlan, MultiRenameError> {
     let listings = crate::listing_host::listings();
-    let id = ListingId::new(listing_id);
+    let id = ListingId::from_wire(listing_id);
     let gone = || MultiRenameError::Gone {
         listing_id: listing_id.to_string(),
     };
     let lookup_error = |error: ListingLookupError| match error {
         ListingLookupError::Gone { .. } => gone(),
-        ListingLookupError::Changed { .. } => MultiRenameError::SelectionChanged {
-            listing_id: listing_id.to_string(),
-        },
+        // `Superseded` answers a waiting re-sort only; a selection read never waits.
+        ListingLookupError::Changed { .. } | ListingLookupError::Superseded { .. } => {
+            MultiRenameError::SelectionChanged {
+                listing_id: listing_id.to_string(),
+            }
+        }
     };
     let rows: Vec<usize> = match selected {
         Some(selected) => selected.to_vec(),
@@ -81,7 +84,7 @@ pub(crate) fn plan_for_tags(
     let (volume_id, dir) = listings.location(&id).ok_or_else(gone)?;
     Ok(TagsPlan {
         listing_id: listing_id.to_string(),
-        volume_id,
+        volume_id: volume_id.into_unswept(),
         dir,
         include_hidden,
         entries,
@@ -153,7 +156,15 @@ impl TagsPlan {
             handshake,
         )?;
         let opened = handshake
-            .store(|| app_multi_rename().insert_new(self.listing_id, self.volume_id, self.dir, names.into(), &[]))
+            .store(|| {
+                app_multi_rename().insert_new(
+                    ListingId::from_wire(&self.listing_id),
+                    self.volume_id,
+                    self.dir,
+                    names.into(),
+                    &[],
+                )
+            })
             .ok_or(MultiRenameError::TimedOut)?;
         Ok(TagsOpened {
             session_id: opened.session_id,

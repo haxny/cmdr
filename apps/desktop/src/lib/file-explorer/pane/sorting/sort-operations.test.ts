@@ -4,6 +4,7 @@ import type { ResortResult, SortColumn, SortOrder } from '../../types'
 import type { AppliedSnapshotSort } from '#lib/search/snapshot-store.svelte.js'
 import type { PaneSelection } from '#lib/ipc/bindings.js'
 import { createPaneRowState } from '../listing/pane-row-state'
+import { createSortHold } from './sort-hold.svelte'
 
 const {
   resortListingSpy,
@@ -12,9 +13,9 @@ const {
   getSnapshotSpy,
   commitSizeSortLimitSpy,
   addToastForPaneSpy,
-  showDateSortMenuSpy,
+  showHeaderSortMenuSpy,
 } = vi.hoisted(() => ({
-  showDateSortMenuSpy: vi.fn<(...args: unknown[]) => Promise<void>>(),
+  showHeaderSortMenuSpy: vi.fn<(...args: unknown[]) => Promise<void>>(),
   commitSizeSortLimitSpy: vi.fn<(listingId: string) => number | null>(),
   addToastForPaneSpy: vi.fn(),
   resortListingSpy: vi.fn<(...args: unknown[]) => Promise<ResortResult>>(),
@@ -25,7 +26,7 @@ const {
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   resortListing: resortListingSpy,
-  showDateSortMenu: showDateSortMenuSpy,
+  showHeaderSortMenu: showHeaderSortMenuSpy,
 }))
 vi.mock('../../git/commit-count-fill', () => ({ commitSizeSortLimit: commitSizeSortLimitSpy }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToastForPane: addToastForPaneSpy }))
@@ -57,6 +58,7 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     getOperationActive: () => false,
     getIncludeHidden: () => false,
   })
+  const hold = createSortHold({ subscribe: () => Promise.resolve(() => {}) })
   const ref = {
     cancelRename: vi.fn(),
     clearJumpState: vi.fn(),
@@ -70,6 +72,7 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     setSelectedIndices: vi.fn(),
     refreshView: vi.fn(),
     getRowState: () => rows,
+    getSortHold: () => hold,
     applyRowResult: vi.fn(),
     ...overrides,
   }
@@ -461,27 +464,40 @@ describe('createSortOperations', () => {
   // opened over, and picking the date already asked for does nothing.
 
   it('opens the menu for the pane it was asked over, with that pane’s requested column and the anchor', async () => {
-    showDateSortMenuSpy.mockResolvedValue(undefined)
+    showHeaderSortMenuSpy.mockResolvedValue(undefined)
     const { deps } = makeDeps(makePaneRef(), { sortBy: 'added', sortOrder: 'descending' })
 
-    await createSortOperations(deps).openDateSortMenu('right', { x: 10, y: 20 })
+    await createSortOperations(deps).openHeaderSortMenu('right', { x: 10, y: 20 })
 
-    expect(showDateSortMenuSpy).toHaveBeenCalledWith('right', 'added', { x: 10, y: 20 })
+    // No `getHeaderColumns`: the popup carries no column rows.
+    expect(showHeaderSortMenuSpy).toHaveBeenCalledWith('right', 'added', null, { x: 10, y: 20 })
+  })
+
+  it('hands the popup the pane’s column state for its column rows', async () => {
+    showHeaderSortMenuSpy.mockResolvedValue(undefined)
+    const { deps } = makeDeps(makePaneRef(), { sortBy: 'name', sortOrder: 'ascending' })
+    const columns = { autoWidths: true, visible: ['size' as const, 'date' as const] }
+    const getHeaderColumns = vi.fn((pane: 'left' | 'right') => (pane === 'right' ? columns : null))
+
+    await createSortOperations({ ...deps, getHeaderColumns }).openHeaderSortMenu('right', null)
+
+    expect(getHeaderColumns).toHaveBeenCalledWith('right')
+    expect(showHeaderSortMenuSpy).toHaveBeenCalledWith('right', 'name', columns, null)
   })
 
   it('opens the menu with a snapshot pane’s own column, or none in the ranked order', async () => {
-    showDateSortMenuSpy.mockResolvedValue(undefined)
+    showHeaderSortMenuSpy.mockResolvedValue(undefined)
     const { deps } = makeDeps(makeSnapshotPaneRef(), { sortBy: 'name', sortOrder: 'ascending' })
     const ops = createSortOperations(deps)
 
     getSnapshotSpy.mockReturnValue({ sort: { column: 'created', order: 'ascending' } })
-    await ops.openDateSortMenu('left', null)
+    await ops.openHeaderSortMenu('left', null)
     getSnapshotSpy.mockReturnValue({ sort: null })
-    await ops.openDateSortMenu('left', null)
+    await ops.openHeaderSortMenu('left', null)
 
-    expect(showDateSortMenuSpy.mock.calls).toEqual([
-      ['left', 'created', null],
-      ['left', null, null],
+    expect(showHeaderSortMenuSpy.mock.calls).toEqual([
+      ['left', 'created', null, null],
+      ['left', null, null, null],
     ])
   })
 
@@ -522,5 +538,125 @@ describe('createSortOperations', () => {
 
     await ops.pickSortColumn('left', 'created')
     expect(sortSnapshotSpy).toHaveBeenCalledWith('sr-7', { column: 'created', order: 'descending' })
+  })
+})
+
+// A re-sort by tags on a listing whose tags aren't all read is held by the backend until they settle
+// ("Reading tags…"). The held call is replaced, not queued behind, by the next sort or Escape.
+describe('a re-sort held for tags', () => {
+  const resultFor = (column: SortColumn): ResortResult => ({
+    newCursorIndex: null,
+    newSelection: null,
+    sequence: 1,
+    totalCount: 3,
+    hiddenCount: 0,
+    effectiveSortBy: column,
+  })
+
+  /** The backend's answer to a tag sort it holds: pending until `settle`, or `supersede` ends it quietly. */
+  function holdTagSort() {
+    let settle = () => {}
+    let supersede = () => {}
+    resortListingSpy.mockImplementation((_listingId, column) => {
+      if (column !== 'tags') return Promise.resolve(resultFor(column as SortColumn))
+      return new Promise<ResortResult>((resolve, reject) => {
+        settle = () => {
+          resolve(resultFor('tags'))
+        }
+        supersede = () => {
+          // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the wire's typed refusal, as the IPC wrapper throws it
+          reject({ failure: { type: 'superseded', listingId: 'listing-1' } })
+        }
+      })
+    })
+    return {
+      settle: () => {
+        settle()
+      },
+      supersede: () => {
+        supersede()
+      },
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getDirectorySortModeSpy.mockReturnValue('foldersFirst')
+    sortSnapshotSpy.mockResolvedValue(null)
+    getSnapshotSpy.mockReturnValue(undefined)
+    commitSizeSortLimitSpy.mockReturnValue(null)
+  })
+
+  it('shows the hold while the backend waits and lands the sort when it settles', async () => {
+    const backend = holdTagSort()
+    const paneRef = makePaneRef()
+    const { deps, setPaneSort } = makeDeps(paneRef, { sortBy: 'name', sortOrder: 'ascending' })
+
+    const done = createSortOperations(deps).handleSortChange('left', 'tags')
+    await vi.waitFor(() => {
+      expect(resortListingSpy).toHaveBeenCalled()
+    })
+    expect(paneRef.getSortHold().active).toBe(true)
+    expect(setPaneSort).not.toHaveBeenCalled()
+
+    backend.settle()
+    await done
+
+    expect(paneRef.getSortHold().active).toBe(false)
+    expect(setPaneSort).toHaveBeenCalledWith('left', 'tags', 'ascending')
+  })
+
+  it('holds for no other column', async () => {
+    holdTagSort()
+    const paneRef = makePaneRef()
+    const { deps } = makeDeps(paneRef, { sortBy: 'name', sortOrder: 'ascending' })
+    const done = createSortOperations(deps).handleSortChange('left', 'size')
+    expect(paneRef.getSortHold().active).toBe(false)
+    await done
+  })
+
+  it('Escape sorts back by the previous column straight away and the held call ends quietly', async () => {
+    const backend = holdTagSort()
+    const paneRef = makePaneRef()
+    const { deps, setPaneSort } = makeDeps(paneRef, { sortBy: 'name', sortOrder: 'descending' })
+    const held = createSortOperations(deps).handleSortChange('left', 'tags')
+    await vi.waitFor(() => {
+      expect(paneRef.getSortHold().active).toBe(true)
+    })
+
+    expect(paneRef.getSortHold().cancel()).toBe(true)
+    // The revert reaches the backend while the tag sort is still pending: it isn't queued behind it.
+    await vi.waitFor(() => {
+      expect(resortListingSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(resortListingSpy.mock.calls[1].slice(1, 3)).toEqual(['name', 'descending'])
+    expect(paneRef.getSortHold().active).toBe(false)
+
+    backend.supersede()
+    await held
+
+    // The requested sort never landed, so the tab keeps its own and menus and header stay on it.
+    expect(setPaneSort).not.toHaveBeenCalled()
+  })
+
+  it('another sort pick during the hold replaces it the same way', async () => {
+    const backend = holdTagSort()
+    const paneRef = makePaneRef()
+    const { deps, setPaneSort } = makeDeps(paneRef, { sortBy: 'name', sortOrder: 'ascending' })
+    const ops = createSortOperations(deps)
+    const held = ops.handleSortChange('left', 'tags')
+    await vi.waitFor(() => {
+      expect(paneRef.getSortHold().active).toBe(true)
+    })
+
+    const next = ops.handleSortChange('left', 'size')
+    await vi.waitFor(() => {
+      expect(resortListingSpy).toHaveBeenCalledTimes(2)
+    })
+    backend.supersede()
+    await Promise.all([held, next])
+
+    expect(setPaneSort).toHaveBeenCalledTimes(1)
+    expect(setPaneSort).toHaveBeenCalledWith('left', 'size', expect.anything())
   })
 })

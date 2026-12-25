@@ -251,8 +251,8 @@ describe('characterization — id partition self-check', () => {
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
-  it('dispatchable set is exactly 166 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(166)
+  it('dispatchable set is exactly 177 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(177)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {
@@ -961,7 +961,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
 
     const order: string[] = []
     const dispatchDone = tagOnResolve(
-      handleCommandExecute('cursor.moveTo', makeCtx(explorer), { pane: 'left', to: 3 }),
+      handleCommandExecute('cursor.moveTo', makeCtx(explorer), { pane: 'left', to: { index: 3, rowRevision: 7 } }),
       'dispatch',
       order,
     )
@@ -972,7 +972,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
     d.resolve(undefined)
     await dispatchDone
     expect(order).toEqual(['dispatch'])
-    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', 3, 'tool')
+    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', { index: 3, rowRevision: 7 }, 'tool')
   })
 
   // Weaker "resolves" pins for the OTHER await arms: they don't gate an MCP ack,
@@ -1023,7 +1023,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
 // Preamble order + the exempt no-op.
 // ===========================================================================
 describe('characterization — preamble order', () => {
-  it('runs text-region check → log.info(id) → record_breadcrumb → showCommandPalette(false) → handler', async () => {
+  it('runs text-region check → log.info(id) → record_breadcrumb → record_command_use → showCommandPalette(false) → handler', async () => {
     const order: string[] = []
     logInfo.mockImplementation((...a: unknown[]) => {
       order.push(`log:${String(a[0])}`)
@@ -1041,7 +1041,13 @@ describe('characterization — preamble order', () => {
 
     await handleCommandExecute('pane.switch', ctx)
 
-    expect(order).toEqual(['log:pane.switch', 'invoke:record_breadcrumb', 'palette:false', 'handler'])
+    expect(order).toEqual([
+      'log:pane.switch',
+      'invoke:record_breadcrumb',
+      'invoke:record_command_use',
+      'palette:false',
+      'handler',
+    ])
   })
 
   it('text-region intercept bails BEFORE log.info for edit.copy with a non-collapsed selection in an error pane', async () => {
@@ -1102,11 +1108,12 @@ describe('characterization — exempt ids (preamble-then-silent-no-op)', () => {
 
     await expect(handleCommandExecute(id, ctx)).resolves.toBe('ran')
 
-    // Preamble ran: log + breadcrumb.
+    // Preamble ran: log + breadcrumb + usage count.
     expect(logInfo).toHaveBeenCalledExactlyOnceWith(id)
-    expect(invoke).toHaveBeenCalledExactlyOnceWith('record_breadcrumb', {
-      event: { type: 'command', commandId: id },
-    })
+    expect(invoke.mock.calls).toEqual([
+      ['record_breadcrumb', { event: { type: 'command', commandId: id } }],
+      ['record_command_use', { commandId: id, trigger: 'palette', caller: null }],
+    ])
     // showCommandPalette(false) is part of the preamble and fires too.
     expect(ctx.dialogs.showCommandPalette).toHaveBeenCalledExactlyOnceWith(false)
     // Silent no-op: no explorer method, no toast.
@@ -1128,10 +1135,10 @@ describe('characterization — every dispatchable id dispatches without throwing
   const ARGS: Partial<Record<CommandId, unknown>> = {
     'view.setMode': { pane: 'left', mode: 'brief', fromMenu: true },
     'sort.set': { pane: 'left', column: 'name', order: 'asc' },
-    'selection.mcpSelect': { pane: 'left', start: 0, count: 'all', mode: 'replace' },
+    'selection.mcpSelect': { pane: 'left', rows: 'all', mode: 'replace' },
     'selection.mcpSelectByNames': { pane: 'left', names: ['a.txt'], mode: 'replace' },
-    'cursor.moveTo': { pane: 'left', to: 0 },
-    'cursor.scrollTo': { pane: 'left', index: 0 },
+    'cursor.moveTo': { pane: 'left', to: 'a.txt' },
+    'cursor.scrollTo': { pane: 'left', to: { index: 0, rowRevision: 7 } },
     'volume.selectByName': { pane: 'left', name: 'X' },
     'tab.mcpAction': { pane: 'left', action: 'activate', tabId: 't', pinned: false },
     'dialog.confirm': { type: 'delete-confirmation' },

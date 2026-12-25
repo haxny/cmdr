@@ -21,6 +21,7 @@ use std::sync::Arc;
 use cmdr_fs::rt::Runtime;
 
 use super::error::ArchiveError;
+use super::link_target::LinkTarget;
 use super::raw::{MAX_TREE_NODES, RawEntry};
 use super::reader::{ArchiveEntryReader, pump_read};
 use super::source::{ArchiveByteSource, ReadWindow};
@@ -69,11 +70,11 @@ pub(super) struct IsoFile {
 
 /// The disc image entry store: each file's ranges by its sanitized inner path.
 pub(super) struct IsoStore {
-    files: HashMap<String, IsoFile>,
+    files: HashMap<Arc<str>, IsoFile>,
 }
 
 impl IsoStore {
-    pub(super) fn new(files: HashMap<String, IsoFile>) -> Self {
+    pub(super) fn new(files: HashMap<Arc<str>, IsoFile>) -> Self {
         Self { files }
     }
 
@@ -234,7 +235,8 @@ impl Walk {
         let raw = RawEntry {
             name: found.path,
             is_dir: found.is_dir,
-            is_symlink: found.is_symlink,
+            // A link's target isn't read from a disc, so it lists as a link that points nowhere.
+            link: found.is_symlink.then_some(LinkTarget::Unreadable),
             size: Some(if found.is_dir { 0 } else { found.size }),
             compressed_size: if found.is_dir { 0 } else { found.size },
             modified: found.modified,
@@ -242,7 +244,7 @@ impl Walk {
             encrypted: false,
             mode: found.mode.map(|mode| mode & 0o777).filter(|mode| *mode != 0),
             xattrs: Vec::new(),
-            sidecar_bytes: None,
+            sidecar_xattrs: None,
         };
         self.entries.push((raw, IsoFile { extents: found.extents }));
         Ok(())

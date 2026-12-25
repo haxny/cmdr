@@ -16,6 +16,9 @@
 //! live index. `snapshot_indexing` / `snapshot_volume_indexing` do the global
 //! reads.
 
+use cmdr_fs::pluralize::grouped;
+use cmdr_fs::volume::VolumeId;
+
 use crate::events::index_mapping::StepsAheadMs;
 use crate::index_host::index;
 use crate::search::format_size;
@@ -118,38 +121,9 @@ fn phase_step_index(phase: &ActivityPhase) -> usize {
     }
 }
 
-/// The freshness token an agent matches on: `fresh` / `scanning` / `stale` /
-/// `failed` / `paused`, or `off` when no index is registered. This is the single mapping the
-/// resource and the `await index_status` condition share.
-pub(crate) fn freshness_token(freshness: Option<Freshness>) -> &'static str {
-    match freshness {
-        Some(Freshness::Fresh) => "fresh",
-        Some(Freshness::Scanning) => "scanning",
-        Some(Freshness::Stale) => "stale",
-        // The DB died with a fatal storage error; indexing stopped until rebuilt.
-        Some(Freshness::Failed) => "failed",
-        // The disk the index lives on is nearly full: nothing writes, the last-known
-        // sizes keep serving (as stale), and it resumes by itself once there's room.
-        Some(Freshness::Paused) => "paused",
-        None => "off",
-    }
-}
-
-/// The status token shown for a whole volume: `off` when its index isn't
-/// registered/active, else the freshness token. The one place `enabled` +
-/// `freshness` collapse into a single agent-facing word, shared by the
-/// `cmdr://indexing` summary and the `cmdr://state` volumes `indexStatus` field
-/// so the two can never disagree.
-///
-/// A paused index isn't active, yet it's no more "off" than a running one: its
-/// sizes still serve. So `paused` shows through whatever `enabled` says.
-pub(crate) fn status_token(enabled: bool, freshness: Option<Freshness>) -> &'static str {
-    match freshness {
-        Some(Freshness::Paused) => freshness_token(freshness),
-        _ if enabled => freshness_token(freshness),
-        _ => "off",
-    }
-}
+// The one word an agent reads for an index's state, owned by `cmdr-agent-tools` so its tools
+// and these resources can never disagree.
+pub(crate) use cmdr_agent_tools::{freshness_token, status_token};
 
 /// Format a duration in milliseconds as a human-readable string.
 pub fn format_duration_human(ms: u64) -> String {
@@ -173,19 +147,6 @@ pub fn format_duration_human(ms: u64) -> String {
     }
 }
 
-/// Format a number with comma separators.
-pub fn format_number(n: u64) -> String {
-    let s = n.to_string();
-    let mut result = String::new();
-    for (i, c) in s.chars().rev().enumerate() {
-        if i > 0 && i % 3 == 0 {
-            result.push(',');
-        }
-        result.push(c);
-    }
-    result.chars().rev().collect()
-}
-
 /// The `db: …` line, or `None` when no counts are known (never-scanned volume).
 fn db_line(snap: &VolumeIndexingSnapshot) -> Option<String> {
     let (entries, dirs) = (snap.db_entry_count?, snap.db_dir_count?);
@@ -193,12 +154,7 @@ fn db_line(snap: &VolumeIndexingSnapshot) -> Option<String> {
         .db_file_size
         .map(|s| format!(", {}", format_size(s)))
         .unwrap_or_default();
-    Some(format!(
-        "{} entries, {} dirs{}",
-        format_number(entries),
-        format_number(dirs),
-        size
-    ))
+    Some(format!("{} entries, {} dirs{}", grouped(entries), grouped(dirs), size))
 }
 
 /// The `scan progress: …` line while a scan is running, with a percent + ETA
@@ -210,8 +166,8 @@ fn scan_progress_line(snap: &VolumeIndexingSnapshot) -> Option<String> {
     }
     let mut line = format!(
         "{} entries, {} dirs, {}",
-        format_number(snap.entries_scanned),
-        format_number(snap.dirs_found),
+        grouped(snap.entries_scanned),
+        grouped(snap.dirs_found),
         format_size(snap.bytes_scanned)
     );
     if let Some(total) = snap.volume_used_bytes
@@ -291,7 +247,7 @@ fn coverage_line(snap: &VolumeIndexingSnapshot) -> Option<String> {
     }
     let covered = snap
         .db_entry_count
-        .map(|n| format!("{} entries covered so far", format_number(n)))
+        .map(|n| format!("{} entries covered so far", grouped(n)))
         .unwrap_or_else(|| "still counting".to_string());
     Some(format!(
         "building folder by folder, in the order this user's folders matter; {covered}. Search answers for what is covered and the rest arrives as the walk reaches it"
@@ -315,11 +271,7 @@ fn last_scan_line(snap: &VolumeIndexingSnapshot, now_unix_s: u64) -> String {
 
 /// Render one volume's summary block (shared by the default and deep views).
 fn push_volume_summary(lines: &mut Vec<String>, snap: &VolumeIndexingSnapshot, now_unix_s: u64) {
-    let header = match snap.kind {
-        Some(kind) => format!("{} ({}):", snap.volume_id, kind),
-        None => format!("{}:", snap.volume_id),
-    };
-    lines.push(header);
+    lines.push(volume_header(snap));
 
     lines.push(format!("  status: {}", status_token(snap.enabled, snap.freshness)));
 
@@ -402,26 +354,26 @@ pub(crate) fn build_volume_debug_text(snap: &VolumeIndexingSnapshot, now_unix_s:
         lines.push(format!(
             "    watcher: {}, {} live events",
             if debug.watcher_active { "on" } else { "off" },
-            format_number(debug.live_event_count)
+            grouped(debug.live_event_count)
         ));
         lines.push(format!("    verifying: {}", if debug.verifying { "yes" } else { "no" }));
         lines.push(format!(
             "    mustScan: {} events, {} rescans completed",
-            format_number(debug.must_scan_count),
-            format_number(debug.must_scan_rescans_completed)
+            grouped(debug.must_scan_count),
+            grouped(debug.must_scan_rescans_completed)
         ));
         if debug.verify_declined_dirs > 0 || debug.verify_truncated_dirs > 0 {
             lines.push(format!(
                 "    verify guard: {} declined, {} partially diffed",
-                format_number(debug.verify_declined_dirs),
-                format_number(debug.verify_truncated_dirs)
+                grouped(debug.verify_declined_dirs),
+                grouped(debug.verify_truncated_dirs)
             ));
         }
         if debug.reconcile_budget_subtrees > 0 {
             lines.push(format!(
                 "    reconcile budget: {} subtrees over budget, {} dirs left undescended",
-                format_number(debug.reconcile_budget_subtrees),
-                format_number(debug.reconcile_budget_skipped_dirs)
+                grouped(debug.reconcile_budget_subtrees),
+                grouped(debug.reconcile_budget_skipped_dirs)
             ));
         }
 
@@ -437,7 +389,7 @@ pub(crate) fn build_volume_debug_text(snap: &VolumeIndexingSnapshot, now_unix_s:
         if let (Some(pages), Some(free)) = (debug.db_page_count, debug.db_freelist_count)
             && free > 0
         {
-            db_detail.push(format!("{} pages, {} free", format_number(pages), format_number(free)));
+            db_detail.push(format!("{} pages, {} free", grouped(pages), grouped(free)));
         }
         if !db_detail.is_empty() {
             lines.push(format!("    db detail: {}", db_detail.join(", ")));
@@ -476,6 +428,39 @@ pub(crate) fn build_volume_debug_text(snap: &VolumeIndexingSnapshot, now_unix_s:
     lines.join("\n")
 }
 
+/// What `?volume=` says for a volume with no index.
+pub(crate) fn no_index_text(volume_id: &str) -> String {
+    format!("No index found for volume '{volume_id}'.")
+}
+
+/// The view for a caller working under a grant, over the volumes it was given something on: whether an index
+/// can be trusted and how old it is. ❗ No count, no size, no progress, and no timeline: each is over the
+/// whole volume, so it speaks of what the grant leaves out.
+pub(crate) fn build_outline_text(snapshots: &[VolumeIndexingSnapshot], now_unix_s: u64) -> String {
+    if snapshots.is_empty() {
+        return "No volumes you've been given access to have an index.".to_string();
+    }
+    let mut lines = vec!["Index status for the volumes you've been given access to:".to_string()];
+    for snap in snapshots {
+        lines.push(String::new());
+        lines.push(volume_header(snap));
+        lines.push(format!("  status: {}", status_token(snap.enabled, snap.freshness)));
+        let last = match snap.scan_completed_at {
+            Some(at) => format!("{} ago", format_duration_human(now_unix_s.saturating_sub(at) * 1000)),
+            None => "none yet".to_string(),
+        };
+        lines.push(format!("  last scan: {last}"));
+    }
+    lines.join("\n")
+}
+
+fn volume_header(snap: &VolumeIndexingSnapshot) -> String {
+    match snap.kind {
+        Some(kind) => format!("{} ({}):", snap.volume_id, kind),
+        None => format!("{}:", snap.volume_id),
+    }
+}
+
 /// Map an [`IndexVolumeKind`](cmdr_index::IndexVolumeKind) to its resource token.
 fn kind_token(kind: cmdr_index::IndexVolumeKind) -> &'static str {
     use cmdr_index::IndexVolumeKind;
@@ -492,7 +477,7 @@ fn kind_token(kind: cmdr_index::IndexVolumeKind) -> &'static str {
 /// the deep-view detail. Freshness / scan facts come from
 /// `get_volume_index_status`; phase, counts, and DB internals from
 /// `get_debug_status`.
-fn collect_volume_snapshot(volume_id: &str, with_debug: bool) -> VolumeIndexingSnapshot {
+fn collect_volume_snapshot(volume_id: &VolumeId, with_debug: bool) -> VolumeIndexingSnapshot {
     let status = index().volume_status(volume_id);
     let debug_status = index().debug_status(volume_id).ok();
     let kind = index().volume_kind(volume_id).map(kind_token);
@@ -596,10 +581,10 @@ fn collect_volume_snapshot(volume_id: &str, with_debug: bool) -> VolumeIndexingS
 
 /// The set of known (registered) volume ids, root first then the rest sorted, so
 /// the resource order is stable.
-fn known_volume_ids() -> Vec<String> {
+fn known_volume_ids() -> Vec<VolumeId> {
     let mut ids = index().volume_ids();
     ids.sort();
-    ids.sort_by_key(|id| id != cmdr_index::ROOT_VOLUME_ID);
+    ids.sort_by_key(|id| id.as_str() != cmdr_index::ROOT_VOLUME_ID);
     ids
 }
 
@@ -615,10 +600,8 @@ pub(crate) fn snapshot_indexing() -> Vec<VolumeIndexingSnapshot> {
 /// volume isn't a known (registered) index — an honest "no index" beats showing
 /// another volume's global phase timeline.
 pub(crate) fn snapshot_volume_indexing(volume_id: &str) -> Option<VolumeIndexingSnapshot> {
-    if !index().volume_ids().iter().any(|id| id == volume_id) {
-        return None;
-    }
-    Some(collect_volume_snapshot(volume_id, true))
+    let volume_id = index().volume_ids().into_iter().find(|id| id.as_str() == volume_id)?;
+    Some(collect_volume_snapshot(&volume_id, true))
 }
 
 /// Current wall-clock time in Unix seconds, for the production builders.

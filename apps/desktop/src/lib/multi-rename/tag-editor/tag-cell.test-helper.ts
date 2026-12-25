@@ -66,7 +66,7 @@ export async function toggleTrack(root: HTMLElement, path: string): Promise<void
   await tick()
 }
 
-/** Opens a pane's in-place editor on its cursor row with F2 (`tags.edit`), and returns it. */
+/** Opens a pane's in-place editor on its cursor row with F2 (`tags.editValue`), and returns it. */
 export async function editCursorRow(list: HTMLElement): Promise<HTMLInputElement | HTMLTextAreaElement> {
   await press(list, 'F2')
   const editor = list.parentElement?.querySelector<HTMLInputElement | HTMLTextAreaElement>('.tag-value-editor')

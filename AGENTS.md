@@ -90,11 +90,11 @@ Writing them:
   touching it (like `test/e2e-playwright/CLAUDE.md` before the E2E suite).
 - **Before planning**, read `docs/architecture.md`: the subsystem map (what + where + a pointer per area).
 - **Filing or triaging an issue**: `docs/tooling/backlog-board.md` (labels and board fields).
+- **A small docs fix** (about a minute, all in): `docs/guides/docs-fix.md`.
 - **A procedure** (release, screenshots, deps, a window): `docs/guides/` and the skills. New crate:
   `docs/guides/adding-a-crate.md`. Building a dialog, settings screen, window, or form control:
-  `docs/guides/building-ui.md` (house primitives, and where each deeper doc lives). Two "icon" docs: a UI glyph is
-  `docs/guides/icons.md`; the app icon and every logo raster come from `brand/logos/cmdr.svg` via
-  `docs/guides/updating-icon.md`.
+  `docs/guides/building-ui.md` (house primitives, deeper docs). UI glyphs: `docs/guides/icons.md`; the app icon and logo
+  rasters: `brand/logos/cmdr.svg` via `docs/guides/updating-icon.md`.
 - **Debugging a running app / reading logs**: [This](docs/tooling/logging.md) is the first stop, before `Console.app` or
   grepping code. All (FE & BE) log paths, format, and `RUST_LOG` recipes, plus how to read a past Ask Cmdr chat.
 - **CPU, RAM, or idle cost**: `docs/notes/performance/README.md` first.
@@ -118,14 +118,16 @@ Writing them:
 - `crates/`: `cmdr-fs` (filesystem vocabulary + host primitives), `cmdr-index` (file, media, folder-importance indexes),
   `cmdr-archive` (zip/tar/7z; a new backend's model), `cmdr-smb` (SMB and its protocol layer), `cmdr-nfs`, `cmdr-s3`,
   `cmdr-sftp`, and `cmdr-webdav` (those servers), `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB phones), `cmdr-git`
-  (repos, `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F), `cmdr-recents` (recents), `cmdr-presets`
-  (preset lists), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings), `cmdr-collation` (filename order),
-  `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW table), `cmdr-brief-columns` (Brief columns),
-  `cmdr-local` (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation
-  journal, rollback planner), `cmdr-operations` (write engine), `cmdr-platform-cfg` (platform cfgs), `cmdr-viewer`,
-  `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌘S), `cmdr-about` (item facts), `cmdr-theme` (themes), `cmdr-update-trust`,
-  `cmdr-update-manifest`, `cmdr-demo` (getcmdr.com/demo's engines), and two dev CLIs carry no `tauri`, enforced by
-  `index-crate-isolation`; plus `fsevent-stream` (our FSEvents fork).
+  (repos, `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F), `cmdr-scope` (include and exclude rules),
+  `cmdr-recents` (recents), `cmdr-presets` (preset lists), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings),
+  `cmdr-collation` (filename order), `cmdr-sort` (sort vocabulary), `cmdr-image-formats` (photo/RAW table),
+  `cmdr-brief-columns` (Brief columns), `cmdr-cli` (`cmdr`), `cmdr-explorer-command` (Explorer menu DLL), `cmdr-local`
+  (local disk), `cmdr-media-meta` (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation journal,
+  rollback planner), `cmdr-operations` (write engine), `cmdr-platform-cfg` (platform cfgs), `cmdr-viewer`,
+  `cmdr-multi-rename` (⌃M), `cmdr-sync` (⌥⇧F5), `cmdr-about` (item facts), `cmdr-agent-tools` (agent tools),
+  `cmdr-grants`, `cmdr-theme` (themes), `cmdr-update-trust`, `cmdr-update-manifest`, `cmdr-demo` (getcmdr.com/demo's
+  engines), and two dev CLIs carry no `tauri`, enforced by `index-crate-isolation`; plus `fsevent-stream` (our FSEvents
+  fork).
 - `brand/`: brand and press-kit assets.
 - `docs/`: `docs/architecture.md` (the map), `docs/guides/` (how-tos), `tooling/` (service and workflow references),
   `docs/business/README.md` (pricing, licensing, product facts), `docs/specs/DETAILS.md` (big design docs; open work is
@@ -133,29 +135,31 @@ Writing them:
   `maintenance.md`.
 - `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/` and `tools/demo-video/CLAUDE.md`
   (Remotion videos).
-- `vendor/`: third-party crates we patch (`notify`, `notify-debouncer-full`, `rc-zip`, `rfd`, `tauri-plugin-store`),
-  swapped in via `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling
-  skips it; `desktop-rust-vendor-patch-applied` guards the patch.
+- `vendor/`: third-party crates we patch (`memmap2`, `rc-zip`, `rfd`, `tauri-plugin-store`), swapped in via
+  `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling skips it;
+  `desktop-rust-vendor-patch-applied` guards the patch.
 - `scripts/check/`: the Go check runner. `.github/workflows/`: CI.
 
 ## Dependencies
 
-- ❌ Never add a dep without `cargo deny check` and the registry's latest version (not training data). Cargo refuses
-  crates under three days; `smb2` / `mtp-rs` override it (`docs/guides/update-dependencies.md`).
+- ❌ Never add a dep without `cargo deny check` and the registry's latest version. Cargo refuses crates under three
+  days; `smb2` / `mtp-rs` override it (`docs/guides/update-dependencies.md`).
 - After bumping npm deps, run `pnpm dedupe`. Without it, nested transitive deps stay pinned to old versions and cause
   false-positive failures (stylelint, Playwright skew).
 
 ## Checker script
 
-Always use **`pnpm check`** at the repo root (never raw `cargo` or `vitest`); it's cache-aware. **Before each commit:
-`pnpm check --fast && pnpm check svelte-tests-related`**, plus, if you touched Rust, `pnpm check clippy` (plus
-`clippy-windows` for `cfg(windows)`) and the Rust tests you touched (`cargo nextest run <name>`,
-`docs/tooling/testing.md`). `--fast` (~9 s) is scanners plus knip, no compilers or tests; `svelte-tests-related` runs
-the vitest files your branch reaches. **Before `pnpm land` (any push): `pnpm check pre-land`**, `--fast` plus CI's usual
-catches, scoped to the branch. Scope by name, tech (`rust`), or app (`desktop`). Docs: `scripts/check/CLAUDE.md`. Run
-only the checks your change touches, ❌ never a local full `pnpm check`: it takes 8–10 min, slows every session on the
-Mac, and CI runs it anyway. Add `pnpm check --only-slow`, also backgrounded, only after the last milestone of a large
-effort (5+ non-translator subagents). ❌ Never `--include-slow`.
+Always use **`pnpm check`** at the repo root (never raw `cargo` or `vitest`); it's cache-aware.
+
+- **Per commit: `pnpm check --fast && pnpm check svelte-tests-related`**, plus the Rust tests you touched
+  (`cargo nextest run <name>`, `docs/tooling/testing.md`). `--fast` (~9 s) is scanners plus knip, no compilers.
+- **Per milestone and before landing: plain `pnpm check`**. It runs what your branch can break, Rust tests included, so
+  green predicts CI. In a multi-agent effort the lead runs it once per batch: it loads the whole Mac. Its last lines say
+  when a translator is due.
+- `--include-slow` adds the slow lanes your branch can affect, E2E included; CI owns those, so not routinely. ❌ Nor
+  `--all`, which drops the scoping.
+
+Scope by name, tech (`rust`), or app (`desktop`). Docs: `scripts/check/CLAUDE.md`.
 
 ## Testing
 
@@ -195,9 +199,9 @@ inventory). Desktop-specific test, MCP, and E2E mechanics live in `apps/desktop/
 - Step back per milestone: is it solid AND elegant AND documented?
 - An **outside contributor's PR**: land it without asking them for anything, and have GitHub mark it merged.
   `docs/guides/handling-prs.md`.
-- **Landing**: a worktree branch reaches `main` only through `pnpm land`, on green CI (the lead lands in the background;
-  ETA: `pnpm land eta`). Push each green milestone with `pnpm land -no-wait`: a light run (all but macOS and E2E). Green
-  branches land as is; batch the rest (`docs/guides/multi-agent-refactors.md`). `scripts/land/CLAUDE.md`.
+- **Landing**: branches reach `main` only through `pnpm land`, on green CI (ETA: `pnpm land eta`). Push each green
+  milestone with `pnpm land -no-wait` (light: no macOS, no E2E). **One land run at a time**: green branches land as is;
+  batch the rest into one (`docs/guides/multi-agent-refactors.md`). `scripts/land/CLAUDE.md`.
 - Commits: nobody reads PRs, so the message explains the change. Conventional-commits style, leading with impact: the
   title says what the change achieves and why, which feeds our release notes. No title length cap, comprehensive bodies
   fine, no wraps, entities in backticks. Never `Co-Authored-By`.

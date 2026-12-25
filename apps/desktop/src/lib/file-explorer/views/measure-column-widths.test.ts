@@ -11,7 +11,7 @@ import { _setMeasureForTests, computeFullListColumnWidths, holdSizeColumnWidth }
 import { isDirSizeUpdating } from './full-list-utils'
 import { NO_WALKED_GROUND, isPathAffectedByWalk, type WalkedGround } from '#lib/indexing/walked-ground.js'
 import { _setFormatLocaleForTests, _setLocaleForTests } from '#lib/intl/locale.js'
-import { _setCatalogForTests } from '#lib/intl/messages.svelte.js'
+import { _setCatalogForTests, tString } from '#lib/intl/messages.svelte.js'
 import { formatSizeForDisplay } from '../selection/selection-info-utils'
 
 const fakeMeasure = (text: string): number => text.length * 7
@@ -251,7 +251,7 @@ describe('computeFullListColumnWidths', () => {
     const rows = [entry({ name: 'a', modifiedAt: 1, addedAt: 2 })]
     const modified = computeFullListColumnWidths({ ...baseArgs, formattedDate, entries: rows })
     const added = computeFullListColumnWidths({ ...baseArgs, formattedDate, entries: rows, dateColumn: 'added' })
-    // "Modified" 56 + the chevron's 20 + 2 outgrows the "short" cells.
+    // "Modified" 56 + the menu button's 20 + 2 outgrows the "short" cells.
     expect(modified.date).toBe(78)
     expect(added.date).toBe('2026-12-31 23:59:59 long'.length * 7 + 2)
   })
@@ -272,23 +272,23 @@ describe('computeFullListColumnWidths', () => {
       _setMeasureForTests(fakeMeasure)
       useLongAddedLabel('Added to this folder')
       const shown = { ...baseArgs, entries: [], dateColumn: 'added' as const }
-      // 20 chars × 7 = 140 + the chevron's 20 + 2 px pad; the caret's 12 only while the header is active.
+      // 20 chars × 7 = 140 + the menu button's 20 + 2 px pad; the caret's 12 only while the header is active.
       expect(computeFullListColumnWidths(shown).date).toBe(162)
       expect(computeFullListColumnWidths({ ...shown, sortBy: 'added' }).date).toBe(174)
     })
 
-    // The Sort by chevron shares the date track with the header button, always.
-    it('makes room for the Sort by chevron beside the header', () => {
+    // The Sort by menu button shares the date track with the header button, always.
+    it('makes room for the Sort by menu button beside the header', () => {
       _setMeasureForTests(fakeMeasure)
       useLongAddedLabel('Added to this folder')
-      // 20 chars × 7 = 140, the chevron's 12 px glyph + 8 px gap = 20, + 2 px pad.
+      // 20 chars × 7 = 140, the menu button's 12 px glyph + 8 px gap = 20, + 2 px pad.
       const shown = { ...baseArgs, entries: [], sortBy: 'name' as const, dateColumn: 'added' as const }
       expect(computeFullListColumnWidths(shown).date).toBe(140 + 20 + 2)
     })
 
     it('makes room for the fallback glyph beside the label', () => {
       _setMeasureForTests(fakeMeasure)
-      // Requested Added, rows in Modified: "Modified" 56 + caret 12 + chevron 20 + glyph 18 + pad 2.
+      // Requested Added, rows in Modified: "Modified" 56 + caret 12 + menu button 20 + glyph 18 + pad 2.
       const fallback = { ...baseArgs, entries: [], sortBy: 'added' as const, dateColumn: 'modified' as const }
       expect(computeFullListColumnWidths(fallback).date).toBe(90)
       expect(computeFullListColumnWidths({ ...fallback, dateFallbackGlyph: true }).date).toBe(108)
@@ -427,6 +427,16 @@ describe('computeFullListColumnWidths', () => {
     expect(scanning.size).toBeGreaterThan(idle.size)
   })
 
+  it('fits the `..` row’s placeholder while the folder’s size is unknown, where German cut off “<Ordner>”', () => {
+    const placeholder = tString('fileExplorer.dirSize.dirPlaceholder')
+    _setMeasureForTests((text) => (text === placeholder ? 300 : fakeMeasure(text)))
+    const files = [entry({ name: 'a', size: 1 })]
+    const inSight = computeFullListColumnWidths({ ...baseArgs, entries: files, showsParentRow: true })
+    expect(inSight.size).toBeGreaterThanOrEqual(300)
+    const scrolledAway = computeFullListColumnWidths({ ...baseArgs, entries: files })
+    expect(scrolledAway.size).toBeLessThan(300)
+  })
+
   it('includes parentDirStats size when provided', () => {
     _setMeasureForTests(fakeMeasure)
     const without = computeFullListColumnWidths({
@@ -561,8 +571,8 @@ describe('computeFullListColumnWidths', () => {
 // A pane sitting still on `~` under index churn saw its Size column flap between two widths (a folder's
 // hourglass or unit coming and going), and each flap ran a 300 ms transition over every row.
 describe('holdSizeColumnWidth', () => {
-  const wide = { ext: 30, size: 92, date: 80 }
-  const narrow = { ext: 30, size: 66, date: 80 }
+  const wide = { ext: 30, tags: 40, size: 92, date: 80, attributes: 70 }
+  const narrow = { ...wide, size: 66 }
 
   it('keeps the wider Size column while the rows on screen stay the same', () => {
     expect(holdSizeColumnWidth({ previous: wide, next: narrow, sameRows: true })).toEqual(wide)
@@ -577,11 +587,69 @@ describe('holdSizeColumnWidth', () => {
   })
 
   it('holds only the Size column: Ext and Modified still follow the rows', () => {
-    const next = { ext: 28, size: 66, date: 70 }
-    expect(holdSizeColumnWidth({ previous: wide, next, sameRows: true })).toEqual({ ext: 28, size: 92, date: 70 })
+    const next = { ...wide, ext: 28, size: 66, date: 70, tags: 55 }
+    expect(holdSizeColumnWidth({ previous: wide, next, sameRows: true })).toEqual({ ...next, size: 92 })
   })
 
   it('answers the previous object when nothing moved, so the grid is left alone', () => {
     expect(holdSizeColumnWidth({ previous: wide, next: { ...wide }, sameRows: true })).toBe(wide)
+  })
+})
+
+describe('Tags and Attributes widths', () => {
+  afterEach(() => {
+    _setMeasureForTests(null)
+  })
+
+  it('measure their header label alone when their columns are off, whatever the rows carry', () => {
+    _setMeasureForTests(fakeMeasure)
+    const widths = computeFullListColumnWidths({
+      ...baseArgs,
+      entries: [entry({ tags: [{ name: 'A very long tag name', color: 0 }], listedFlags: { user: 2 } })],
+    })
+    // "Tags" is 4 chars (28), "Attributes" 10 (70), plus the 2 px safety pad.
+    expect(widths.tags).toBe(30)
+    expect(widths.attributes).toBe(72)
+  })
+
+  it('fit the widest Tags cell: dots, names, and gaps, from the cell’s own function', () => {
+    _setMeasureForTests(fakeMeasure)
+    const widths = computeFullListColumnWidths({
+      ...baseArgs,
+      measureTags: true,
+      entries: [
+        entry({ tags: [{ name: 'Red', color: 6 }] }),
+        entry({
+          tags: [
+            { name: 'Work', color: 0 },
+            { name: 'Home', color: 0 },
+          ],
+        }),
+      ],
+    })
+    // Second row: two pills of (28 text + 10 padding and border) + 4 gap = 80 beats the first (a lone
+    // 10 px dot, "Red" being a system color word that draws no text); plus the 2 px pad.
+    expect(widths.tags).toBe(82)
+  })
+
+  it('caps a very long tag list, so it can’t squeeze Name', () => {
+    _setMeasureForTests(fakeMeasure)
+    const widths = computeFullListColumnWidths({
+      ...baseArgs,
+      measureTags: true,
+      entries: [entry({ tags: [{ name: 'x'.repeat(200), color: 0 }] })],
+    })
+    expect(widths.tags).toBe(28 * 7 + 2)
+  })
+
+  it('fit the widest Attributes cell, mode and letters together', () => {
+    _setMeasureForTests(fakeMeasure)
+    const widths = computeFullListColumnWidths({
+      ...baseArgs,
+      measureAttributes: true,
+      entries: [entry({ permissions: 0o644 }), entry({ permissions: 0o644, listedFlags: { user: 3 } })],
+    })
+    // "rw-r--r-- LH" is 12 chars (84), wider than the header (70); plus the pad.
+    expect(widths.attributes).toBe(86)
   })
 })

@@ -48,6 +48,7 @@ menu menu_edit menu.bar.edit
   item copy_filename menu.edit.copyFilename
   separator
   item search_files menu.edit.searchFiles [Ctrl+F|Control+F]
+  item quick_find menu.edit.quickFind [Ctrl+Shift+F|Control+Shift+F]
   separator
   item settings menu.app.settings [Ctrl+,|Control+,]
   item enter_license_key menu.app.licenseEnter
@@ -72,6 +73,12 @@ menu menu_view menu.bar.view
     radio view_mode_brief_right menu.view.briefView checked
   separator
   checkbox show_hidden_files menu.view.showHiddenFiles [Ctrl+Shift+.|Control+Shift+.]
+  submenu menu.view.columns menu.view.columns
+    checkbox column_tags menu.view.column.tags
+    checkbox column_size menu.view.column.size checked
+    checkbox column_date menu.view.column.date checked
+    checkbox column_attributes menu.view.column.attributes
+  checkbox auto_column_widths menu.view.autoColumnWidths checked
   submenu menu_sort_by menu.view.sortBy
     radio sort_by_name menu.sort.name [Ctrl+3|Control+3]
     radio sort_by_extension menu.sort.extension [Ctrl+4|Control+4]
@@ -79,6 +86,8 @@ menu menu_view menu.bar.view
     radio sort_by_size menu.sort.size [Ctrl+6|Control+6]
     radio sort_by_created menu.sort.dateCreated
     radio sort_by_added menu.sort.dateAdded
+    radio sort_by_tags menu.sort.tags
+    radio sort_by_attributes menu.sort.attributes
     separator
     radio sort_ascending menu.sort.ascending
     radio sort_descending menu.sort.descending
@@ -102,6 +111,7 @@ menu menu_view menu.bar.view
   item queue_show menu.view.operationQueue [Ctrl+Shift+Q|Control+Shift+Q]
   item operation_log menu.view.operationLog [Ctrl+Shift+L|Control+Shift+L]
   item suggested_ops menu.view.suggestedOps
+  item ai_activity menu.view.aiActivity
   item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K|Control+Shift+K]
 menu menu_go menu.bar.go
   item go_back menu.go.back [Alt+←|Alt+ArrowLeft]

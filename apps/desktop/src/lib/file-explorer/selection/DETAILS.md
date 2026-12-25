@@ -108,8 +108,41 @@ The colored Finder-tag cluster shown at the right edge of the Name cell in both 
   geometry constants (`TAG_DOT_SIZE`, `TAG_DOT_OVERLAP_OFFSET`, `TAG_CHIP_EXTRA`, `TAG_CLUSTER_GAP`) are exported and
   duplicated in the CSS literally; the dots overlap via negative margin, leftmost on top via descending inline z-index.
 
-The dots are decorative (`aria-hidden`, `pointer-events: none`); the cluster carries the accessible label. Data flow and
-the enrich/sweep wiring live in `../views/DETAILS.md` (the Finder-tags decision).
+The circles are drawn by `TagDotCluster.svelte` (`aria-hidden`; the Tags column draws the same cluster from
+`dotClusterModel`); `TagDots` wraps it with the accessible label and the hover tooltip. The wrapper takes the pointer (a
+click still bubbles to the row) so the tooltip can show.
+
+**Decision**: the Name cell's tooltip and label list EVERY tag by name, color tags included ("Red, Work"). **Why**: with
+the Tags column off, every colored tag collapses into a dot (a named one in its own color), and a `+N` chip hides some
+of them; only a full list recovers which tags those are. It's what Finder lists, and a screen reader or voice user needs
+the words; "named tags plus a color count" would hide which colors. The row's spoken name carries the same list
+(`../views/DETAILS.md`).
+
+## Tag colors, dots, and pills (`tag-colors.ts`, `TagsCell.svelte`)
+
+- **The rule**: `adjustTagColor(base, mode)` moves a base color by the least OKLCH lightness (hue and chroma kept) until
+  `TAG_INK` (`#1a1a1a`) on it clears WCAG 4.5:1 AND APCA |Lc| 45 (the app's text floor) and it clears 3:1 against the
+  pane (`--color-bg-primary`, `TAG_SURFACE`). A color that already passes stays. Light mode moves most (yellow darkens
+  to `#b88f0c`; purple, blue, and red lighten so the dark ink reads); dark mode already clears all three.
+- **Pinned in one place**: `app.css` holds the result as literal `--color-tag-*` tokens (the checker and the browser
+  read CSS), and `tag-colors.test.ts` fails when a token drifts from `adjustedTagColors(mode)`. The Go checker also
+  gates the WCAG parts (`non_text_states.go`: each token 3:1 on the pane, `--color-tag-ink` 4.5:1 on each token).
+- **Pills**: 16px tall (`TAG_PILL_HEIGHT`), vertically centered on the dots' middle line, 1px `--color-tag-border`, 4px
+  side padding, the name inside the color in `--color-tag-ink`; a colorless tag is a neutral pill
+  (`--color-bg-tertiary`, `--color-text-primary`). The name uses the pane font, so `tagPillWidthPx` is the measurer's
+  width. The last pill ellipsizes first when the track is narrow.
+- **Dot vs pill** (`isSystemColorTag` in `system-color-tags.svelte.ts`, the one predicate the cell and the tag editor
+  share): color 1-7 AND the name is that color's system name, in English ("Gray" or "Grey"), the UI language
+  (`menu.tag.*`), or ANY language macOS ships. Finder writes the name in the macOS language at tagging time and keeps
+  it, so "Piros" from a Hungarian Mac stays the red dot after either language changes. The every-language names come
+  from Finder's own string table, read once at startup (`get_system_tag_color_names`; source and evidence:
+  `src-tauri/src/file_system/tag_editor/platform/macos_color_names.rs`), together with red's name on this Mac today
+  (`currentRedTagName`, for the search dialog's `tag:` example). A named tag at a color ("Urgent" at red) is a pill.
+- **Order**: dots first (capped to three, then two plus `+N`, like the Name cell), then pills; each group keeps Finder's
+  order. The native menu's `SWATCHES` (`src-tauri/src/menu/tag_row/model.rs`) are NOT adjusted: they sit on the menu's
+  surface and carry no text.
+
+Data flow and the enrich/sweep wiring live in `../views/DETAILS.md` (the Finder-tags decision).
 
 ## `SelectionInfo.svelte` display modes
 
@@ -251,6 +284,19 @@ folder's baked-in tint is discarded first, so a folder macOS rendered in any sys
   blob) and `path:*` (folders with a user-assigned Finder custom icon we must not override). ❌ Don't widen the gate to
   either; a "make all folders gold" refactor is exactly the regression the test guards.
 
+## `PictureTile.svelte`
+
+A file's picture for a tile nobody asked to open: Search's image grid and the bulk rename review. Props: `path`,
+`thumbnail` (what `mediaIndexThumbnailToken` answered), `iconSize`, `badgeId?`, and a `fallback` snippet.
+
+- **`picture`** loads `cmdr-media://<token>`, **`onlineOnly`** draws the type icon (`ext:heic`, from the icon cache)
+  with the file list's cloud badge, and **`noPicture`**, or no answer yet, draws the caller's fallback.
+- **The backend decides, and decides again.** A tile loads its picture when it scrolls into view, so the provider can
+  free the file after the mint. The request then answers 404 without reading it (`crates/cmdr-fs/DETAILS.md` § "Reading
+  only what's on this device"), and the tile asks ONCE why: the cloud badge, or the fallback for a format this webview
+  can't draw.
+- **The caller owns its token.** The tile drops only the one it minted to ask.
+
 ## `SortableHeader.svelte`
 
 Props: `column`, `label`, `currentSortColumn`, `currentSortOrder`, `onClick`, `align?` (`'left'` default, `'right'` for
@@ -316,12 +362,14 @@ present, else `tString(tooltipKey)`.
 
 - **File state → badge**: the pure `getImageIndexBadge(state)` in `../views/file-list-utils.ts` (unit-tested, exhaustive
   over `FileIndexState`): `indexed` → `circle-check`, `pending` → `circle-dashed`, `stale` → `rotate-cw`, `failed` →
-  `circle-x`, `excluded` → `circle-slash`. `notApplicable` (non-media, incl. folders) and an absent state → `null` (no
-  badge). Returns `{ icon, tooltipKey }`.
+  `circle-x`, `excluded` → `circle-slash`, `onlineOnly` → `circle-dashed` like `pending` (the row's own cloud badge says
+  where the photo is; the tooltip says why it isn't indexed). `notApplicable` (non-media, incl. folders) and an absent
+  state → `null` (no badge). Returns `{ icon, tooltipKey }`.
 - **Folder coverage → badge**: the pure `getFolderCoverageBadge(coverage, t)` (also unit-tested): `null` when coverage
   is absent or `eligible === 0`; all-indexed (`accounted >= eligible`) → `circle-check`; some-pending
   (`accounted < eligible`) → `circle-dot` (a distinct hollow-with-center glyph, quieter than the file `pending` dashes).
-  It resolves the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
+  A folder with photos only in the cloud (`onlineOnly`) is never all-indexed, and its tooltip counts them. It resolves
+  the `accounted/eligible` tooltip via a passed-in `t` (`tString`), counts preformatted as `*Text` params.
 - **Data flow mirrors `syncStatusMap`**: `FilePane` owns `indexStatusMap` (path → `FileIndexState`) AND
   `folderCoverageMap` (path → `FolderCoverage`), populated by `mediaIndexFileStatus` / `mediaIndexFolderCoverage` for
   the visible paths via the views' `onIndexStatusRequest` / `onFolderCoverageRequest` (same visible-range channel as

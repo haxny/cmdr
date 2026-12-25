@@ -67,6 +67,21 @@ describe('pinned-tab fork (L7 — unified, both arms)', () => {
     expect(active.path).toBe('/Volumes/Ext')
   })
 
+  it("a pinned tab's new unpinned tab inherits its column widths, as a copy", () => {
+    h = makeHarness()
+    const pinned = getActiveTab(h.mgr('left'))
+    pinned.pinned = true
+    pinned.columnWidths = { mode: 'manual', widths: { name: 300, ext: 40, size: 70, date: 95 } }
+
+    navigate({ pane: 'left', to: { selectVolume: { volumeId: 'ext', path: '/Volumes/Ext' } }, source: 'user' }, h.deps)
+
+    const active = getActiveTab(h.mgr('left'))
+    expect(active.id).not.toBe(pinned.id)
+    expect(active.columnWidths).toEqual(pinned.columnWidths)
+    if (active.columnWidths.mode === 'manual') active.columnWidths.widths.name = 1
+    expect(pinned.columnWidths).toMatchObject({ widths: { name: 300 } })
+  })
+
   it('opening a server from the Servers list on a pinned tab opens its share list in a NEW unpinned tab', () => {
     // Pinned means pinned: a share list is a new path like any folder, so the Servers list stays put.
     h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
@@ -103,6 +118,9 @@ describe('pinned-tab fork (L7 — unified, both arms)', () => {
         sortBy: 'name',
         sortOrder: 'ascending',
         viewMode: 'brief',
+        columnWidths: { mode: 'auto' },
+        visibleColumns: new Set(['size', 'date'] as const),
+        columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
         pinned: false,
         cursorFilename: null,
         unreachable: null,
@@ -289,6 +307,26 @@ describe('history walk ({ history } arm)', () => {
     expect(h.paneState.left.paneRef?.navigateToParent).toHaveBeenCalled()
     expect(result.status).toBe('started')
     if (result.status === 'started') await result.settled
+  })
+
+  it('parent on a snapshot pane walks back instead, so the results are exitable', async () => {
+    const mgr = h.mgr('left')
+    getActiveTab(mgr).history = {
+      stack: [
+        { volumeId: 'root', path: '/Users/me/deep' },
+        { volumeId: 'search-results', path: 'search-results://sr-1' },
+      ],
+      currentIndex: 1,
+    }
+    getActiveTab(mgr).volumeId = 'search-results'
+    getActiveTab(mgr).path = 'search-results://sr-1'
+
+    const result = navigate({ pane: 'left', to: { history: 'parent' }, source: 'user' }, h.deps)
+    if (result.status === 'started') await result.settled
+
+    expect(h.paneState.left.paneRef?.navigateToParent).not.toHaveBeenCalled()
+    expect(h.tab('left').path).toBe('/Users/me/deep')
+    expect(h.tab('left').history.currentIndex).toBe(0)
   })
 
   it('back across volumes lands on the share list the entry names', () => {

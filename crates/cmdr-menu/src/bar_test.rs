@@ -59,13 +59,14 @@ menu menu.bar.file id=menu_file
   15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
   16 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
   17 item edit_tags menu.file.editTags [Cmd+Shift+E] disabled tracked
-  18 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
-  19 separator
-  20 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
-  21 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  22 item get_info menu.file.getInfo [Cmd+I] tracked
-  23 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
-  24 item quick_look menu.file.quickLook [Shift+Space] tracked
+  18 item tags_edit menu.file.tags [Ctrl+T] tracked
+  19 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
+  20 separator
+  21 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
+  22 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  23 item get_info menu.file.getInfo [Cmd+I] tracked
+  24 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  25 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 item edit_undo menu.edit.undo [Cmd+Z] tracked
   1 predefined redo menu.edit.redo
@@ -80,6 +81,7 @@ menu menu.bar.edit id=menu_edit
   10 item copy_filename menu.edit.copyFilename tracked
   11 separator
   12 item search_files menu.edit.searchFiles [Cmd+F] tracked
+  13 item quick_find menu.edit.quickFind [Cmd+Shift+F] tracked
 menu menu.bar.select id=menu_select
   0 item select_all_files menu.select.all [Cmd+A] tracked
   1 item deselect_all menu.select.deselectAll [Cmd+Shift+A] tracked
@@ -99,17 +101,26 @@ menu menu.bar.view id=menu_view
       1 check view_mode_brief_right menu.view.briefView view-mode:right:brief
   2 separator
   3 check show_hidden_files menu.view.showHiddenFiles [Cmd+Shift+.] show-hidden-files
-  4 submenu menu.view.sortBy id=menu_sort_by sort-by
+  4 submenu menu.view.columns nested
+      0 check column_tags menu.view.column.tags column:tags tracked
+      1 check column_size menu.view.column.size column:size tracked
+      2 check column_date menu.view.column.date column:date tracked
+      3 check column_attributes menu.view.column.attributes column:attributes tracked
+  5 check auto_column_widths menu.view.autoColumnWidths auto-column-widths tracked
+  6 submenu menu.view.sortBy id=menu_sort_by sort-by
       0 check sort_by_name menu.sort.name [Cmd+3] sort:name tracked
       1 check sort_by_extension menu.sort.extension [Cmd+4] sort:extension tracked
       2 check sort_by_modified menu.sort.dateModified [Cmd+5] sort:modified tracked
       3 check sort_by_size menu.sort.size [Cmd+6] sort:size tracked
       4 check sort_by_created menu.sort.dateCreated sort:created
       5 check sort_by_added menu.sort.dateAdded sort:added
-      6 separator
-      7 check sort_ascending menu.sort.ascending sort:ascending
-      8 check sort_descending menu.sort.descending sort:descending
-  5 submenu menu.view.zoom nested
+      6 check sort_by_tags menu.sort.tags sort:tags
+      7 check sort_by_attributes menu.sort.attributes sort:attributes
+      8 separator
+      9 check sort_ascending menu.sort.ascending sort:ascending
+      10 check sort_descending menu.sort.descending sort:descending
+  7 item filter_by_tag menu.view.filterByTag tracked
+  8 submenu menu.view.zoom nested
       0 item view_zoom_75 menu.zoom.percent75 untracked
       1 item view_zoom_100 menu.zoom.percent100 [Cmd+0] untracked
       2 item view_zoom_125 menu.zoom.percent125 untracked
@@ -117,17 +128,18 @@ menu menu.bar.view id=menu_view
       4 separator
       5 item view_zoom_in menu.zoom.in [Cmd+Equal] untracked
       6 item view_zoom_out menu.zoom.out [Cmd+Minus] untracked
-  6 separator
-  7 item switch_pane menu.view.switchPane [Tab] tracked
-  8 item swap_panes menu.view.swapPanes [Cmd+U] tracked
-  9 item clone_pane menu.view.clonePane [Cmd+Shift+C] tracked
-  10 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  11 separator
-  12 item command_palette menu.view.commandPalette [Cmd+Shift+P] tracked
-  13 item queue_show menu.view.operationQueue [Cmd+Alt+Q] tracked
-  14 item operation_log menu.view.operationLog [Cmd+Alt+L] tracked
-  15 item suggested_ops menu.view.suggestedOps [Shift+F10] tracked
-  16 item ask_cmdr menu.view.askCmdr [F10] tracked
+  9 separator
+  10 item switch_pane menu.view.switchPane [Tab] tracked
+  11 item swap_panes menu.view.swapPanes [Cmd+U] tracked
+  12 item clone_pane menu.view.clonePane [Cmd+Shift+C] tracked
+  13 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  14 separator
+  15 item command_palette menu.view.commandPalette [Cmd+Shift+P] tracked
+  16 item queue_show menu.view.operationQueue [Cmd+Alt+Q] tracked
+  17 item operation_log menu.view.operationLog [Cmd+Alt+L] tracked
+  18 item suggested_ops menu.view.suggestedOps [Shift+F10] tracked
+  19 item ai_activity menu.view.aiActivity tracked
+  20 item ask_cmdr menu.view.askCmdr [F10] tracked
 menu menu.bar.go id=menu_go
   0 item go_back menu.go.back [Cmd+[] tracked
   1 item go_forward menu.go.forward [Cmd+]] tracked
@@ -206,11 +218,12 @@ menu menu.bar.edit
   9 item copy_filename menu.edit.copyFilename tracked
   10 separator
   11 item search_files menu.edit.searchFiles [Ctrl+F] tracked
-  12 separator
-  13 item settings menu.app.settings [Ctrl+,] tracked
-  14 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
-  15 item check_for_updates menu.app.checkForUpdates tracked
-  16 item changelog menu.app.changelog tracked
+  12 item quick_find menu.edit.quickFind [Ctrl+Shift+F] tracked
+  13 separator
+  14 item settings menu.app.settings [Ctrl+,] tracked
+  15 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
+  16 item check_for_updates menu.app.checkForUpdates tracked
+  17 item changelog menu.app.changelog tracked
 menu menu.bar.select
   0 item select_all_files menu.select.all [Ctrl+A] tracked
   1 item deselect_all menu.select.deselectAll [Ctrl+Shift+A] tracked
@@ -230,17 +243,25 @@ menu menu.bar.view
       1 check view_mode_brief_right menu.view.briefView view-mode:right:brief
   2 separator
   3 check show_hidden_files menu.view.showHiddenFiles [Ctrl+Shift+.] show-hidden-files
-  4 submenu menu.view.sortBy id=menu_sort_by sort-by
+  4 submenu menu.view.columns nested
+      0 check column_tags menu.view.column.tags column:tags tracked
+      1 check column_size menu.view.column.size column:size tracked
+      2 check column_date menu.view.column.date column:date tracked
+      3 check column_attributes menu.view.column.attributes column:attributes tracked
+  5 check auto_column_widths menu.view.autoColumnWidths auto-column-widths tracked
+  6 submenu menu.view.sortBy id=menu_sort_by sort-by
       0 check sort_by_name menu.sort.name [Ctrl+3] sort:name tracked
       1 check sort_by_extension menu.sort.extension [Ctrl+4] sort:extension tracked
       2 check sort_by_modified menu.sort.dateModified [Ctrl+5] sort:modified tracked
       3 check sort_by_size menu.sort.size [Ctrl+6] sort:size tracked
       4 check sort_by_created menu.sort.dateCreated sort:created
       5 check sort_by_added menu.sort.dateAdded sort:added
-      6 separator
-      7 check sort_ascending menu.sort.ascending sort:ascending
-      8 check sort_descending menu.sort.descending sort:descending
-  5 submenu menu.view.zoom nested
+      6 check sort_by_tags menu.sort.tags sort:tags
+      7 check sort_by_attributes menu.sort.attributes sort:attributes
+      8 separator
+      9 check sort_ascending menu.sort.ascending sort:ascending
+      10 check sort_descending menu.sort.descending sort:descending
+  7 submenu menu.view.zoom nested
       0 item view_zoom_75 menu.zoom.percent75 untracked
       1 item view_zoom_100 menu.zoom.percent100 [Ctrl+0] untracked
       2 item view_zoom_125 menu.zoom.percent125 untracked
@@ -248,19 +269,20 @@ menu menu.bar.view
       4 separator
       5 item view_zoom_in menu.zoom.in (Ctrl++) untracked
       6 item view_zoom_out menu.zoom.out (Ctrl+-) untracked
-  6 item view_full_screen menu.view.fullScreen (F11) tracked
-  7 check show_menu_bar menu.view.showMenuBar show-menu-bar
-  8 separator
-  9 item switch_pane menu.view.switchPane (Tab) tracked
-  10 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
-  11 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
-  12 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  13 separator
-  14 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
-  15 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
-  16 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
-  17 item suggested_ops menu.view.suggestedOps tracked
-  18 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
+  8 item view_full_screen menu.view.fullScreen (F11) tracked
+  9 check show_menu_bar menu.view.showMenuBar show-menu-bar
+  10 separator
+  11 item switch_pane menu.view.switchPane (Tab) tracked
+  12 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
+  13 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
+  14 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  15 separator
+  16 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
+  17 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
+  18 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
+  19 item suggested_ops menu.view.suggestedOps tracked
+  20 item ai_activity menu.view.aiActivity tracked
+  21 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
 menu menu.bar.go
   0 item go_back menu.go.back [Alt+Left] tracked
   1 item go_forward menu.go.forward [Alt+Right] tracked
@@ -341,11 +363,12 @@ menu menu.bar.edit
   9 item copy_filename menu.edit.copyFilename tracked
   10 separator
   11 item search_files menu.edit.searchFiles [Ctrl+F] tracked
-  12 separator
-  13 item settings menu.app.settings [Ctrl+,] tracked
-  14 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
-  15 item check_for_updates menu.app.checkForUpdates tracked
-  16 item changelog menu.app.changelog tracked
+  12 item quick_find menu.edit.quickFind [Ctrl+Shift+F] tracked
+  13 separator
+  14 item settings menu.app.settings [Ctrl+,] tracked
+  15 item enter_license_key menu.app.licenseEnter|menu.app.licenseDetails untracked
+  16 item check_for_updates menu.app.checkForUpdates tracked
+  17 item changelog menu.app.changelog tracked
 menu menu.bar.select
   0 item select_all_files menu.select.all [Ctrl+A] tracked
   1 item deselect_all menu.select.deselectAll [Ctrl+Shift+A] tracked
@@ -365,17 +388,25 @@ menu menu.bar.view
       1 check view_mode_brief_right menu.view.briefView view-mode:right:brief
   2 separator
   3 check show_hidden_files menu.view.showHiddenFiles [Ctrl+Shift+.] show-hidden-files
-  4 submenu menu.view.sortBy id=menu_sort_by sort-by
+  4 submenu menu.view.columns nested
+      0 check column_tags menu.view.column.tags column:tags tracked
+      1 check column_size menu.view.column.size column:size tracked
+      2 check column_date menu.view.column.date column:date tracked
+      3 check column_attributes menu.view.column.attributes column:attributes tracked
+  5 check auto_column_widths menu.view.autoColumnWidths auto-column-widths tracked
+  6 submenu menu.view.sortBy id=menu_sort_by sort-by
       0 check sort_by_name menu.sort.name [Ctrl+3] sort:name tracked
       1 check sort_by_extension menu.sort.extension [Ctrl+4] sort:extension tracked
       2 check sort_by_modified menu.sort.dateModified [Ctrl+5] sort:modified tracked
       3 check sort_by_size menu.sort.size [Ctrl+6] sort:size tracked
       4 check sort_by_created menu.sort.dateCreated sort:created
       5 check sort_by_added menu.sort.dateAdded sort:added
-      6 separator
-      7 check sort_ascending menu.sort.ascending sort:ascending
-      8 check sort_descending menu.sort.descending sort:descending
-  5 submenu menu.view.zoom nested
+      6 check sort_by_tags menu.sort.tags sort:tags
+      7 check sort_by_attributes menu.sort.attributes sort:attributes
+      8 separator
+      9 check sort_ascending menu.sort.ascending sort:ascending
+      10 check sort_descending menu.sort.descending sort:descending
+  7 submenu menu.view.zoom nested
       0 item view_zoom_75 menu.zoom.percent75 untracked
       1 item view_zoom_100 menu.zoom.percent100 [Ctrl+0] untracked
       2 item view_zoom_125 menu.zoom.percent125 untracked
@@ -383,19 +414,20 @@ menu menu.bar.view
       4 separator
       5 item view_zoom_in menu.zoom.in (Ctrl++) untracked
       6 item view_zoom_out menu.zoom.out (Ctrl+-) untracked
-  6 item view_full_screen menu.view.fullScreen (F11) tracked
-  7 check show_menu_bar menu.view.showMenuBar show-menu-bar
-  8 separator
-  9 item switch_pane menu.view.switchPane (Tab) tracked
-  10 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
-  11 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
-  12 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  13 separator
-  14 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
-  15 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
-  16 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
-  17 item suggested_ops menu.view.suggestedOps tracked
-  18 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
+  8 item view_full_screen menu.view.fullScreen (F11) tracked
+  9 check show_menu_bar menu.view.showMenuBar show-menu-bar
+  10 separator
+  11 item switch_pane menu.view.switchPane (Tab) tracked
+  12 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
+  13 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
+  14 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  15 separator
+  16 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
+  17 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
+  18 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
+  19 item suggested_ops menu.view.suggestedOps tracked
+  20 item ai_activity menu.view.aiActivity tracked
+  21 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
 menu menu.bar.go
   0 item go_back menu.go.back [Alt+Left] tracked
   1 item go_forward menu.go.forward [Alt+Right] tracked
@@ -460,7 +492,16 @@ fn every_handle_menu_state_keeps_is_built_exactly_once() {
                 EntryKind::Item(item) if item.tracking == Tracking::PinTab => Some("pin-tab".to_string()),
                 // Sort by's checks are kept in no field: `sort_checks.rs` finds them by id.
                 // Show menu bar has no native item: only a page draws it.
-                EntryKind::Check(check) if !matches!(check.role, CheckRole::Sort(_) | CheckRole::ShowMenuBar) => {
+                // Automatic column widths and the Columns checks are tracked rows: `MenuState.items` keeps them.
+                EntryKind::Check(check)
+                    if !matches!(
+                        check.role,
+                        CheckRole::Sort(_)
+                            | CheckRole::ShowMenuBar
+                            | CheckRole::AutoColumnWidths
+                            | CheckRole::Column(_)
+                    ) =>
+                {
                     Some(check_role(check.role))
                 }
                 EntryKind::Submenu(nested) if nested.role != SubmenuRole::Plain => Some(submenu_role(nested.role)),
@@ -722,6 +763,8 @@ fn check_role(role: CheckRole) -> String {
     match role {
         CheckRole::ShowHiddenFiles => "show-hidden-files".to_string(),
         CheckRole::ShowMenuBar => "show-menu-bar".to_string(),
+        CheckRole::AutoColumnWidths => "auto-column-widths".to_string(),
+        CheckRole::Column(column) => format!("column:{}", column.word()),
         CheckRole::ViewMode(pane, mode) => {
             let mode = match mode {
                 ViewMode::Full => "full",

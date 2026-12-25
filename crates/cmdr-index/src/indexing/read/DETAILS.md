@@ -116,7 +116,7 @@ mutate registry state.
   hourglass at the exact moment a rescan began. ⚠️ Nothing in either arm may read a database — the registry lock is
   held. Why the phase exists: `../lifecycle/DETAILS.md` § "The detached window".
 - `get_volume_index_status(path)` / `get_volume_index_status_by_id(volume_id)` — build the per-drive badge shape
-  (`VolumeIndexStatus { volume_id, enabled, freshness, scan_completed_at, scan_duration_ms, coalesced_signals_since_sweep, next_sweep_due_at, live_watch }`).
+  (`VolumeIndexStatus { volume_id, enabled, freshness, scan_completed_at, scan_duration_ms, coalesced_signals_since_sweep, rescans_due, next_sweep_due_at, live_watch }`).
   `live_watch` is the registered kind's `has_live_watch` (`true` with no index registered), so the badge and the
   one-time stale dialog word a phone's always-stale index without blaming a disconnect. The path form resolves the
   volume from a listing path (the always-visible active-drive badge); the id form is keyed by `volume.id` (the per-drive
@@ -127,11 +127,11 @@ mutate registry state.
 
 ### A stopped volume's database answers reads
 
-The three per-path reads (`get_dir_stats_on_volume`, `get_dir_stats_batch_on_volume`, `list_dir_children_on_volume`)
-open their index through one `IndexReader`: the volume's live `ReadPool` when it has an instance, else, for a volume the
-HOST DOESN'T SERVE (a saved share that isn't connected, an unplugged phone), its database on disk through
-`../store/stored.rs`'s `StoredIndex` (read-only, never rebuilt, one connection per call, nothing registered). Paths map
-into its index space against the root its last walk recorded (`volume_path`), through the same
+The per-path reads (`get_dir_stats_on_volume`, `get_dir_stats_batch_on_volume`, `list_dir_children_on_volume`,
+`get_entry_on_volume`) open their index through one `IndexReader`: the volume's live `ReadPool` when it has an instance,
+else, for a volume the HOST DOESN'T SERVE (a saved share that isn't connected, an unplugged phone), its database on disk
+through `../store/stored.rs`'s `StoredIndex` (read-only, never rebuilt, one connection per call, nothing registered).
+Paths map into its index space against the root its last walk recorded (`volume_path`), through the same
 `routing::index_read_path_pure` the live form uses; a database with no such meta can't place an SMB path and answers
 `None`. The "unlisted directory isn't its contents" rule holds offline too.
 
@@ -179,6 +179,10 @@ agent's `list_dir` once answered for a NAS path out of the boot disk's index.
   are a lower bound on what is there. A `Vec<EntryRow>` carries nowhere to say so, and the consumer's contract is that a
   lower-bound read has to say so, hence "not indexed" rather than a partial listing. `> 0` rather than "at the current
   epoch" matches the coverage descent rule: an old listing is stale, not absent (Decision 5 trusts it).
+- `get_entry_on_volume(volume_id, path)` — the ONE row a path has (folder or link, a file's size, mtime), for the
+  agent's `folder_sizes`, so asking about a file doesn't list its folder. Unlike the listing read, a row under an
+  unlisted directory still answers: the row is a fact about that entry, and only the directory's CONTENTS are a lower
+  bound.
 - `get_dir_stats_on_volume(volume_id, path)` / `get_dir_stats_batch_on_volume(volume_id, paths)` — read dir aggregates
   off the volume's `ReadPool` (mapping the path via `routing::index_read_path`). `dir_stats_from` derives the same
   `{complete, stale}` booleans as enrichment; `get_dir_stats_on_volume` reads `current_epoch` inside its `with_conn`,
@@ -201,7 +205,9 @@ groups the sources by parent folder and resolves each parent ONCE; a crowded gro
 pick) lists the folder in one query, a sparse one looks each name up. Folders then read `dir_stats` in batches, files
 their `logical_size`. Why per parent: ⌘A on 200,000 siblings paid ~10 reads each before the scan preview could walk
 (#1951); `siblings_cost_per_parent_not_per_source` counts the statements. Uses the same `ReadPool` as enrichment for
-lock-free reads. Used by `scan_preview.rs` and `scan.rs` in `crates/cmdr-operations/src/`.
+lock-free reads. Sources come as the machine names them, so `root_mount_root` comes off each first (`C:/` on Windows;
+nothing elsewhere), and one on another drive makes the answer `None`. Used by `scan_preview.rs` and `scan.rs` in
+`crates/cmdr-operations/src/`.
 
 **It returns `None` if ANY source isn't covered by the index** — no pool, no entry, no `dir_stats`, no `logical_size`,
 OR (via `per_source_contribution`) a directory whose subtree is incomplete (`min_subtree_epoch == 0`). A partial or
@@ -271,10 +277,10 @@ shape). `walk_pulse` rides along beside it from the same place, and says how far
 waiting on one can stop when it stops moving (`../lifecycle/cover/live/DETAILS.md` § "The pulse of a walk").
 
 **The product intent this serves**: indexing stays optional, so a search that runs to completion returns the same files
-with or without an index, only slower, on every volume kind. The walk that fills the gap writes what it finds into the
-drive index and watches the branches it covered, so a drive converges toward instant through use and stays there. That
-is why a frontier is a durable answer rather than a per-search one, and why a cut may never claim ground nothing read.
-Where the two halves still diverge, and what was accepted rather than fixed:
+with or without an index, only slower, on every volume kind. A search fills the gap by reading the frontier itself and
+writing nothing (`../ground_read/DETAILS.md`); the index grows only by its own walks, whose cover walk reads the same
+frontier. That is why a frontier is a durable answer rather than a per-search one, and why a cut may never claim ground
+nothing read. Where the two halves still diverge, and what was accepted rather than fixed:
 `apps/desktop/src-tauri/src/search/DETAILS.md` § The accepted differences. The WALK half, what actually fills a frontier
 in and why it may never delete, is `../lifecycle/cover/DETAILS.md`.
 

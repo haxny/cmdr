@@ -108,6 +108,9 @@ vi.mock('#lib/app-status-store.js', () => ({
         sortBy: 'name',
         sortOrder: 'ascending',
         viewMode: 'brief',
+        columnWidths: { mode: 'auto' },
+        visibleColumns: new Set(['size', 'date'] as const),
+        columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
         pinned: false,
       },
     ],
@@ -172,6 +175,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     onVolumeUnmounted: vi.fn().mockResolvedValue(() => {}),
     onVolumeRootChanged: vi.fn().mockResolvedValue(() => {}),
     onServerPlaceMoved: vi.fn().mockResolvedValue(() => {}),
+    onServerForgotten: vi.fn().mockResolvedValue(() => {}),
   }
 })
 
@@ -206,7 +210,7 @@ type ExplorerHandle = {
     to: { goTo: { volumeId: string; path: string } } | { selectVolume: { volumeId: string; path: string } }
     source: 'user' | 'mcp'
   }) => NavigateResult
-  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right') => void
+  openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right', options?: { inPlace: boolean }) => void
 }
 
 async function mountExplorer(): Promise<ExplorerHandle> {
@@ -312,6 +316,9 @@ describe('scenario 3: pinned-tab fork (L7)', () => {
         sortBy: 'name',
         sortOrder: 'ascending',
         viewMode: 'brief',
+        columnWidths: { mode: 'auto' },
+        visibleColumns: new Set(['size', 'date'] as const),
+        columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
         pinned: false,
         cursorFilename: null,
         unreachable: null,
@@ -360,6 +367,30 @@ describe('scenario 2: a resolved real-path `{ location }` switches a snapshot pa
   // can't be resolved, the edge resolver (`resolveLocationOrToast`) shows a toast
   // and never calls `navigate()`, so there is no in-`navigate()` no-op to test
   // here. Covered by navigate-and-select.test / go-to-path.test.
+})
+
+describe('opening a search snapshot in a pane', () => {
+  it('⌥⏎ opens the results in a new tab, so the searched folder stays one tab away', async () => {
+    const handle = await mountExplorer()
+    const mgr = leftMgr()
+    const tabCountBefore = mgr.tabs.length
+
+    handle.openSearchSnapshotInPane('sr-1', 'left')
+
+    expect(mgr.tabs.length).toBe(tabCountBefore + 1)
+  })
+
+  it('quick find opens the results in the current tab', async () => {
+    const handle = await mountExplorer()
+    const mgr = leftMgr()
+    const tabCountBefore = mgr.tabs.length
+    const activeId = getActiveTab(mgr).id
+
+    handle.openSearchSnapshotInPane('sr-1', 'left', { inPlace: true })
+
+    expect(mgr.tabs.length).toBe(tabCountBefore)
+    expect(getActiveTab(mgr).id).toBe(activeId)
+  })
 })
 
 describe('scenario 6: MTP fatal fallback', () => {

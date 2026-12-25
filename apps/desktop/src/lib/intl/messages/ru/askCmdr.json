@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Спросите подробнее…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Отправить сообщение",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -83,6 +87,14 @@
   "askCmdr.tool.listDir.done": "Папка просмотрена",
   "@askCmdr.tool.listDir.done": {
     "sourceHash": "5746fef"
+  },
+  "askCmdr.tool.folderSizes.doing": "Вычисление размеров",
+  "@askCmdr.tool.folderSizes.doing": {
+    "sourceHash": "be764bc"
+  },
+  "askCmdr.tool.folderSizes.done": "Размеры вычислены",
+  "@askCmdr.tool.folderSizes.done": {
+    "sourceHash": "6463a7b"
   },
   "askCmdr.tool.importantFolders.doing": "Поиск важных папок",
   "@askCmdr.tool.importantFolders.doing": {
@@ -211,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "Предложение о сервере подготовлено",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Проверка имен в вашей конфигурации SSH",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "Имена в вашей конфигурации SSH проверены",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Оценка, стоит ли об этом сообщать",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -529,6 +549,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "прямые подключения выключены",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "этот сервер не сохранен",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"
@@ -632,6 +656,34 @@
   "askCmdr.tool.preview.status.unreadable": "не удалось прочитать",
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
+  },
+  "askCmdr.tool.preview.status.permission": "нет прав доступа на чтение",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "нужен пароль",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "поврежден",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "в формате, который Cmdr не может прочитать",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "слишком большой, чтобы заглянуть внутрь",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "слишком большой, чтобы распаковать",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "внутри нет совпадений",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
   },
   "askCmdr.tool.preview.status.unreachable": "нет связи",
   "@askCmdr.tool.preview.status.unreachable": {
@@ -825,6 +877,14 @@
   "@askCmdr.spendPause.estimateNote": {
     "sourceHash": "cc8b4d1"
   },
+  "askCmdr.spendPause.questionNoPrice": "Возможно, стоимость этого ответа уже выше суммы, которую вы указали. Продолжить?",
+  "@askCmdr.spendPause.questionNoPrice": {
+    "sourceHash": "926e4e7"
+  },
+  "askCmdr.spendPause.noPriceNote": "Cmdr не знает цену этой модели, поэтому на всякий случай спрашивает.",
+  "@askCmdr.spendPause.noPriceNote": {
+    "sourceHash": "ebf24e7"
+  },
   "askCmdr.spendPause.keepGoing": "Продолжить",
   "@askCmdr.spendPause.keepGoing": {
     "sourceHash": "9d7fd0e"
@@ -832,6 +892,10 @@
   "askCmdr.spendPause.stop": "Остановить",
   "@askCmdr.spendPause.stop": {
     "sourceHash": "cae7d57"
+  },
+  "askCmdr.spendPause.adjust": "Изменить или выключить",
+  "@askCmdr.spendPause.adjust": {
+    "sourceHash": "d927764"
   },
   "askCmdr.limit.fixed": "Это фиксированный лимит, и в настройках его не изменить. Если он мешает, <feedback>напишите нам</feedback>.",
   "@askCmdr.limit.fixed": {
@@ -848,6 +912,10 @@
   "askCmdr.error.repeatedToolCall": "Один и тот же поиск повторялся без результата. Попробуйте спросить по-другому.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "У Cmdr больше нет этой карточки, поэтому ваше сообщение не отправлено. Оно снова в поле ввода. Чтобы задать вопрос с карточкой, еще раз откройте «Расскажите об этом» для этого объекта и продолжите оттуда.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "Ответ оборвался. Попробовать еще раз?",
   "@askCmdr.error.unfinishedReply": {
@@ -896,6 +964,14 @@
   "askCmdr.find.loadedOnly": "Поиск по загруженным сообщениям",
   "@askCmdr.find.loadedOnly": {
     "sourceHash": "8b4e09d"
+  },
+  "askCmdr.activity.open": "Действия ИИ",
+  "@askCmdr.activity.open": {
+    "sourceHash": "004ebca"
+  },
+  "askCmdr.wake.activity": "Действия ИИ",
+  "@askCmdr.wake.activity": {
+    "sourceHash": "004ebca"
   },
   "askCmdr.threads.open": "Чаты",
   "@askCmdr.threads.open": {
@@ -1048,6 +1124,14 @@
   "askCmdr.gate.cloudOff.openSettings": "Открыть настройки ИИ",
   "@askCmdr.gate.cloudOff.openSettings": {
     "sourceHash": "973a020"
+  },
+  "askCmdr.gate.consentChanged.title": "Облачному ИИ нужно ваше согласие на небольшие изменения",
+  "@askCmdr.gate.consentChanged.title": {
+    "sourceHash": "4463d05"
+  },
+  "askCmdr.gate.consentChanged.body": "{platform, select, windows {Теперь Cmdr может заглядывать в некоторые документы. Посмотрите, пожалуйста, в параметрах, что изменилось, и снова включите там облачный ИИ.} linuxGnome {Теперь Cmdr может заглядывать в некоторые документы. Посмотрите, пожалуйста, в параметрах, что изменилось, и снова включите там облачный ИИ.} linuxKde {Теперь Cmdr может заглядывать в некоторые документы. Посмотрите, пожалуйста, в окне «Настроить Cmdr», что изменилось, и снова включите там облачный ИИ.} other {Теперь Cmdr может заглядывать в некоторые документы. Посмотрите, пожалуйста, в настройках, что изменилось, и снова включите там облачный ИИ.}}",
+  "@askCmdr.gate.consentChanged.body": {
+    "sourceHash": "2887258"
   },
   "askCmdr.forget.title": "Забыть все, что Cmdr помнит о вас?",
   "@askCmdr.forget.title": {
@@ -1398,6 +1482,22 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Оставлено как есть: {name}. Объект сейчас используется, возможно, другим приложением.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Оставлено как есть: {countText} объект, который сейчас используется, возможно, другим приложением.} few {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.} many {Оставлено как есть: {countText} объектов, которые сейчас используются, возможно, другим приложением.} other {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Теперь есть под обоими именами: {name}. Удалите лишнее.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {Теперь под обоими именами есть {countText} объект. Удалите лишнее.} few {Теперь под обоими именами есть {countText} объекта. Удалите лишнее.} many {Теперь под обоими именами есть {countText} объектов. Удалите лишнее.} other {Теперь под обоими именами есть {countText} объекта. Удалите лишнее.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не удалось отменить {countText} {count, plural, one {пакет} few {пакета} many {пакетов} other {пакета}}. Подробности в журнале операций.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1437,6 +1537,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в параметрах.} linuxGnome {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в параметрах.} linuxKde {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в окне «Настроить Cmdr».} other {Ask Cmdr не удалось связаться с поставщиком {provider} в фоновом режиме, поэтому изменения теперь проверяются реже. Проверьте API-ключ или модель в настройках.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "Что такое {name}?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Что выяснил Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "Данные на <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Не завершено",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Скопировать текст ИИ",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Продолжить без карточки",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Изменения в {foldersText} {folders, plural, one {папке} few {папках} many {папках} other {папки}}",
   "@askCmdr.wakeDigest.summary": {
@@ -1677,6 +1801,78 @@
   "askCmdr.tool.copy.tried": "Попытка открыть диалог копирования",
   "@askCmdr.tool.copy.tried": {
     "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.copyItems.doing": "Копирование файлов",
+  "@askCmdr.tool.copyItems.doing": {
+    "sourceHash": "9d62832"
+  },
+  "askCmdr.tool.copyItems.done": "Запрос на копирование обработан",
+  "@askCmdr.tool.copyItems.done": {
+    "sourceHash": "705edbe"
+  },
+  "askCmdr.tool.copyItems.tried": "Попытка скопировать файлы",
+  "@askCmdr.tool.copyItems.tried": {
+    "sourceHash": "a1404a5"
+  },
+  "askCmdr.tool.renameItems.doing": "Переименование файлов",
+  "@askCmdr.tool.renameItems.doing": {
+    "sourceHash": "c4c9db3"
+  },
+  "askCmdr.tool.renameItems.done": "Запрос на переименование обработан",
+  "@askCmdr.tool.renameItems.done": {
+    "sourceHash": "5a9d1d4"
+  },
+  "askCmdr.tool.renameItems.tried": "Попытка переименовать файлы",
+  "@askCmdr.tool.renameItems.tried": {
+    "sourceHash": "e139b10"
+  },
+  "askCmdr.tool.compressItems.doing": "Сжатие файлов",
+  "@askCmdr.tool.compressItems.doing": {
+    "sourceHash": "e73644e"
+  },
+  "askCmdr.tool.compressItems.done": "Запрос на сжатие обработан",
+  "@askCmdr.tool.compressItems.done": {
+    "sourceHash": "c4b01df"
+  },
+  "askCmdr.tool.compressItems.tried": "Попытка сжать файлы",
+  "@askCmdr.tool.compressItems.tried": {
+    "sourceHash": "3a751b9"
+  },
+  "askCmdr.tool.moveItems.doing": "Перемещение файлов",
+  "@askCmdr.tool.moveItems.doing": {
+    "sourceHash": "a5860e0"
+  },
+  "askCmdr.tool.moveItems.done": "Запрос на перемещение обработан",
+  "@askCmdr.tool.moveItems.done": {
+    "sourceHash": "2654aee"
+  },
+  "askCmdr.tool.moveItems.tried": "Попытка переместить файлы",
+  "@askCmdr.tool.moveItems.tried": {
+    "sourceHash": "3e4bfd6"
+  },
+  "askCmdr.tool.trashItems.doing": "Перемещение файлов в Корзину",
+  "@askCmdr.tool.trashItems.doing": {
+    "sourceHash": "52d686d"
+  },
+  "askCmdr.tool.trashItems.done": "Запрос на перемещение в Корзину обработан",
+  "@askCmdr.tool.trashItems.done": {
+    "sourceHash": "521b63b"
+  },
+  "askCmdr.tool.trashItems.tried": "Попытка переместить файлы в Корзину",
+  "@askCmdr.tool.trashItems.tried": {
+    "sourceHash": "6003533"
+  },
+  "askCmdr.tool.extractArchive.doing": "Распаковка архива",
+  "@askCmdr.tool.extractArchive.doing": {
+    "sourceHash": "c83a55a"
+  },
+  "askCmdr.tool.extractArchive.done": "Запрос на распаковку обработан",
+  "@askCmdr.tool.extractArchive.done": {
+    "sourceHash": "50301b9"
+  },
+  "askCmdr.tool.extractArchive.tried": "Попытка распаковать архив",
+  "@askCmdr.tool.extractArchive.tried": {
+    "sourceHash": "d596bd7"
   },
   "askCmdr.tool.move.doing": "Открытие диалога перемещения",
   "@askCmdr.tool.move.doing": {
@@ -2245,5 +2441,13 @@
   "askCmdr.tool.outcome.protected": "скрыто от ИИ",
   "@askCmdr.tool.outcome.protected": {
     "sourceHash": "6a22c60"
+  },
+  "askCmdr.tool.operationStatus.doing": "Проверка состояния операции",
+  "@askCmdr.tool.operationStatus.doing": {
+    "sourceHash": "aa1cae0"
+  },
+  "askCmdr.tool.operationStatus.done": "Состояние операции проверено",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "e6069eb"
   }
 }

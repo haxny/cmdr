@@ -271,23 +271,28 @@ jobs:
           fi
 
       # The subset: the type check covers the whole frontend (a merge most often breaks types
-      # across the fork/upstream seam), the vitest dirs and Rust filters cover the fork's own
-      # features (Multi-Rename, the Tags window, the bundle identity) plus the locale catalogs the
-      # sync just rewrote. Upstream's own suites already passed upstream's CI for this tag.
+      # across the fork/upstream seam). The vitest dirs and Rust filters cover the fork's own
+      # features and every list both sides add to (commands, keys, menu bar, demo engine, tool
+      # schemas, window config): a merge breaks those without any conflict. Upstream's other
+      # suites already passed upstream's CI for this tag.
       - name: Type check (svelte-check)
         run: pnpm exec svelte-check --tsconfig ./tsconfig.json --threshold error
         working-directory: ./apps/desktop
 
-      - name: Vitest (Multi-Rename and the locale catalogs)
+      - name: Vitest (the fork's features and where they meet upstream's)
         # A hosted Intel runner is slow enough to push a passing dialog test past the 5 s default.
-        run: pnpm exec vitest run src/lib/multi-rename src/lib/intl --testTimeout=30000
+        run: >-
+          pnpm exec vitest run src/lib/multi-rename src/lib/intl src/lib/commands src/lib/command-palette
+          src/lib/file-explorer src/lib/demo src/routes --testTimeout=30000
         working-directory: ./apps/desktop
 
-      - name: Rust tests (Tags window, Multi-Rename, tag crate, bundle identity)
+      - name: Rust tests (the fork's features and where they meet upstream's)
         # Same feature set as `bindings:regen`, so it reuses that test build.
         run: >-
           cargo nextest run --locked --workspace --features cmdr/virtual-mtp --no-fail-fast -E 'test(tag_editor) |
-          test(multi_rename) | package(cmdr-tags) | test(bundle_identity) | test(keychain_macos) | test(updater::tests)'
+          test(multi_rename) | package(cmdr-tags) | test(bundle_identity) | test(keychain_macos) | test(updater::tests)
+          | package(cmdr-menu) | package(cmdr-demo) | package(cmdr-archive) | test(tauri_config) | test(tool_registry) |
+          test(tool_snapshot) | test(ipc::)'
 
       - name: Pick the fork version
         id: version

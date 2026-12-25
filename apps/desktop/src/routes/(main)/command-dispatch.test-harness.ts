@@ -118,7 +118,7 @@ export const EXEMPT_IDS = [
   'queue.close',
   'tags.close',
   'tags.switchPane',
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
   'tags.openInPlayer',
@@ -206,6 +206,8 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'compareDirectories',
     'compareByContent',
     'calculateFolderSizes',
+    'toggleAutoColumnWidths',
+    'toggleColumn',
     'toggleVolumeChooser',
     'toggleFavoritesMenu',
     'cycleQuickFilter',
@@ -225,13 +227,13 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'goToRoot',
     'getFocusedPane',
     'getPaneLocation',
+    'takeTypedPattern',
     'openItemUnderCursor',
     'openContextMenuAtCursor',
     'browseInsideItemUnderCursor',
     'openItemUnderCursorInDefaultApp',
     'openFolderUnderCursorInNewTab',
     'moveCursor',
-    'scrollTo',
     'showServersInFocusedPane',
     'openSmbHandOffInFocusedPane',
     'selectAddedServerInFocusedPane',
@@ -247,6 +249,8 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'readSelectedPathsForCopy',
     'getCursorRowForTerminal',
     'toggleTagOnFocusedSelection',
+    'openTagEditorPopover',
+    'openTagFilterPopover',
     'openCopyDialog',
     'duplicateInPlace',
     'openMoveDialog',
@@ -268,6 +272,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
   // Defaults for the methods whose return value the arm branches on.
   spy.getFocusedPane.mockReturnValue('left')
   spy.confirmDialog.mockResolvedValue({ pressed: true })
+  spy.takeTypedPattern.mockReturnValue('')
   return spy
 }
 
@@ -395,6 +400,37 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
   {
+    id: 'view.toggleAutoColumnWidths',
+    expect: (e) => {
+      // No pane: the focused one.
+      expect(e.toggleAutoColumnWidths).toHaveBeenCalledExactlyOnceWith()
+    },
+  },
+  {
+    id: 'view.toggleColumnTags',
+    expect: (e) => {
+      expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('tags')
+    },
+  },
+  {
+    id: 'view.toggleColumnSize',
+    expect: (e) => {
+      expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('size')
+    },
+  },
+  {
+    id: 'view.toggleColumnDate',
+    expect: (e) => {
+      expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('date')
+    },
+  },
+  {
+    id: 'view.toggleColumnAttributes',
+    expect: (e) => {
+      expect(e.toggleColumn).toHaveBeenCalledExactlyOnceWith('attributes')
+    },
+  },
+  {
     id: 'pane.swap',
     expect: (e) => {
       expect(e.swapPanes).toHaveBeenCalledOnce()
@@ -434,6 +470,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'pane.copyPathRightToLeft',
     expect: (e) => {
       expect(e.copyPathBetweenPanes).toHaveBeenCalledExactlyOnceWith({ source: 'right', target: 'left' })
+    },
+  },
+  {
+    id: 'pane.filterByTag',
+    expect: (e) => {
+      expect(e.openTagFilterPopover).toHaveBeenCalledOnce()
     },
   },
   {
@@ -594,12 +636,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
 
-  // --- Cursor (scrollTo is fire-and-forget; the two round-trip ids are pinned separately) ---
+  // --- Cursor (`cursor.moveTo` is pinned separately, for its await) ---
   {
     id: 'cursor.scrollTo',
-    args: { pane: 'left', index: 7 },
+    args: { pane: 'left', to: { index: 7, rowRevision: 3 } },
     expect: (e) => {
-      expect(e.scrollTo).toHaveBeenCalledExactlyOnceWith('left', 7)
+      expect(e.moveCursor).toHaveBeenCalledExactlyOnceWith('left', { index: 7, rowRevision: 3 }, 'tool')
     },
   },
 
@@ -647,6 +689,18 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'sort.byAdded',
     expect: (e) => {
       expect(e.setSortColumn).toHaveBeenCalledExactlyOnceWith('added')
+    },
+  },
+  {
+    id: 'sort.byTags',
+    expect: (e) => {
+      expect(e.setSortColumn).toHaveBeenCalledExactlyOnceWith('tags')
+    },
+  },
+  {
+    id: 'sort.byAttributes',
+    expect: (e) => {
+      expect(e.setSortColumn).toHaveBeenCalledExactlyOnceWith('attributes')
     },
   },
   {
@@ -869,9 +923,9 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   },
   {
     id: 'selection.mcpSelect',
-    args: { pane: 'left', start: 2, count: 5, mode: 'add' },
+    args: { pane: 'left', rows: { start: 2, count: 5, rowRevision: 7 }, mode: 'add' },
     expect: (e) => {
-      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', 2, 5, 'add')
+      expect(e.handleMcpSelect).toHaveBeenCalledExactlyOnceWith('left', { start: 2, count: 5, rowRevision: 7 }, 'add')
     },
   },
 

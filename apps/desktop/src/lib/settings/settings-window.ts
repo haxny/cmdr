@@ -80,6 +80,8 @@ export type SettingsSurface =
   | 'command'
   /** The `open-settings` event: the MCP `dialog open settings` tool, and the read-only Keyboard shortcuts window. */
   | 'ipc'
+  /** A `cmdr://settings/…` link from outside Cmdr: a support reply, the docs, the website (`settings-link.ts`). */
+  | 'external-link'
   /** "A previous run crashed" toast. */
   | 'crash-toast'
   /** The auto-send-error-reports toast. */
@@ -114,6 +116,8 @@ export type SettingsSurface =
   | 'open-rules-toast'
   /** The "From now on, Cmdr opens .flac files with …" toast after the menu's "Always open with", deep-linking to the open-with rules card. */
   | 'open-rules-menu-toast'
+  /** The once-ever notice after Enter opened one of several selected files, deep-linking to "Open all selected files". */
+  | 'enter-opens-selection-toast'
   /** A clickable `ShortcutChip`, deep-linking to that command's row. */
   | 'shortcut-chip'
   /** The Quick Look hint toast, deep-linking to the Quick Look shortcut row. */
@@ -132,6 +136,8 @@ export type SettingsSurface =
   | 'ask-cmdr-cloud-gate'
   /** Ask Cmdr's rail, while no AI provider is set up, deep-linking to AI > Provider. */
   | 'ask-cmdr-provider-notice'
+  /** Ask Cmdr's spend-pause card ("Adjust or turn off"), deep-linking to the "Check in when an answer costs over" row. */
+  | 'ask-cmdr-spend-pause'
   /** Settings > AI > Ask Cmdr's "cloud AI is off" hint, deep-linking to the same switch. */
   | 'ask-cmdr-settings-hint'
   /** Settings > AI > Ask Cmdr's provider line ("Change it in AI › Provider"), deep-linking to AI > Provider. */

@@ -27,7 +27,6 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
-  moveFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   onWriteProgress: vi.fn((cb: (event: Record<string, unknown>) => void) => {
@@ -108,7 +107,7 @@ afterEach(() => {
 /** Mounts the dialog exactly as `DialogManager` does on the Show path: the id
  *  and the snapshot's two paths, with no `direction`. */
 async function mountAdopted(
-  over: { operationType?: 'copy' | 'move' | 'delete'; reverses?: OpKind | null } = {},
+  over: { operationType?: 'copy' | 'move' | 'delete' | 'archive_edit'; reverses?: OpKind | null } = {},
 ): Promise<{ component: ReturnType<typeof mount>; target: HTMLDivElement }> {
   const target = document.createElement('div')
   document.body.appendChild(target)
@@ -132,12 +131,12 @@ async function mountAdopted(
 
 /** A reversal's bar has honest totals from its first frame: the backend counts
  *  the journal's rollback rows before the first act, so there is no scan phase. */
-async function emitReversalTick(operationType: string, filesTotal: number): Promise<void> {
+async function emitReversalTick(operationType: string, filesTotal: number, phase = 'rolling_back'): Promise<void> {
   for (const cb of [...progressCbs]) {
     cb({
       operationId: ADOPTED,
       operationType,
-      phase: 'rolling_back',
+      phase,
       currentFile: 'report.pdf',
       filesDone: 12,
       filesTotal,
@@ -188,6 +187,20 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
     void unmount(component)
   })
 
+  it('names the check of an undone compress until the delete starts, counting the originals', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'delete', reverses: 'archiveEdit' })
+    await emitReversalTick('delete', 5000, 'checking_originals')
+
+    expect(title(target)).toBe('Checking that the originals are still there…')
+    expect(title(target), 'nothing is being deleted yet').not.toContain('Deleting')
+    expect(target.textContent, 'its own count, of files and folders').toContain('12 / 5,000')
+
+    await emitReversalTick('delete', 1)
+    expect(title(target)).toBe('Deleting the file it created…')
+
+    void unmount(component)
+  })
+
   it('never titles a restore as a rollback that deletes', async () => {
     const { component, target } = await mountAdopted({ operationType: 'move', reverses: 'trash' })
     await emitReversalTick('move', 3)
@@ -230,5 +243,51 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
     expect(buttons).not.toContain('Rolling back…')
 
     void unmount(component)
+  })
+})
+
+describe('An adopted archive edit', () => {
+  it('has a title that says what the files are looked over for while it scans, as every other operation does', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
+    for (const cb of [...progressCbs]) {
+      cb({
+        operationId: ADOPTED,
+        operationType: 'archive_edit',
+        phase: 'scanning',
+        currentFile: null,
+        filesDone: 3,
+        filesTotal: 0,
+        bytesDone: 30,
+        bytesTotal: 0,
+      })
+    }
+    await flushPromises()
+
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Verifying before editing the archive…')
+
+    void unmount(component)
+    target.remove()
+  })
+
+  it('names the edit once the rewrite runs, and never says the files go to the trash', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
+    for (const cb of [...progressCbs]) {
+      cb({
+        operationId: ADOPTED,
+        operationType: 'archive_edit',
+        phase: 'copying',
+        currentFile: null,
+        filesDone: 3,
+        filesTotal: 10,
+        bytesDone: 30,
+        bytesTotal: 100,
+      })
+    }
+    await flushPromises()
+
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Editing archive')
+
+    void unmount(component)
+    target.remove()
   })
 })

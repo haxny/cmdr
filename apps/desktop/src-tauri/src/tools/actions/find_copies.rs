@@ -14,12 +14,20 @@
 //! - **A copy that wouldn't keep the bytes isn't offered**: trash and recycle folders and the
 //!   search's system, build, and cache folders aren't searched, and a symlink on a local disk is
 //!   no copy (trashing its target would break it).
+//! - **A file is never its own copy**, however either path is spelled, nor is a hard link or the
+//!   same share at another address (`same_file.rs`): those are `sameFile`, and a pair nothing can
+//!   tell apart is `maybeSameFile`, ❌ never in `copies`.
+//! - **`copies` holds one row per distinct file** (`find_copies/distinct.rs`): the same rule, asked
+//!   of the copies among themselves.
+//! - **Each searched volume carries its index's `coverage`**, and an empty answer over one that can't
+//!   vouch for it carries a `caveat`: a stale index misses the copy made since.
 //! - No hash and no byte ever reaches the model: only places and counts.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_agent_tools::IndexReads as _;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::rt::Runtime as FsRuntime;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_sync::content::compare_content;
@@ -30,14 +38,21 @@ use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 use tokio_util::sync::CancellationToken;
 
-use super::{ToolError, ToolResult, fit_to_result_budget};
-use crate::file_system::volume::manager::get_volume_manager;
+use super::same_file::{Place, Sameness, sameness};
+use super::{ToolError, ToolResult};
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
-use crate::location::resolve::{LocationInput, ResolvedLocation, VolumeFacts, resolve};
+use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
 use crate::search::{SearchQuery, format_size};
 use crate::sync::app::app_sync;
+use crate::tools::hosted::index_reads::AppIndexReads;
 use crate::tools::policy::ToolCtx;
+use crate::volume_registry::{app_path_routes_over_its_parent, get_volume_manager};
+
+mod answer;
+mod distinct;
+use answer::{FileAnswer, Standing, shape};
+use distinct::{CopyRow, sort_out};
 
 /// The most files one call proves.
 const MAX_FILES: usize = 20;
@@ -51,7 +66,7 @@ pub(crate) const BYTE_ALLOWANCE: u64 = 1 << 30;
 pub(crate) const TIME_BUDGET: Duration = Duration::from_secs(45);
 /// Comparisons in flight at once, before the volumes' own ceilings.
 const COMPARES_IN_FLIGHT: usize = 4;
-/// How many copies a file's row names; `copyCount` has them all.
+/// How many distinct copies a file's row names; `copyCount` has them all.
 const COPIES_SHOWN: usize = 20;
 /// How long a local disk's link check may take before the candidate counts as unreadable.
 const LINK_CHECK_WAIT: Duration = Duration::from_secs(5);
@@ -71,24 +86,20 @@ const RECYCLE_FOLDERS: &[&str] = &[
 
 /// The file a call asked about, as a volume reads it.
 pub(crate) struct Original {
-    pub volume: Arc<dyn Volume>,
-    pub path: AppPathBuf,
+    pub place: Place,
     pub size: u64,
-}
-
-/// A same-size file the index found, and the volume that reads it.
-pub(crate) struct Candidate {
-    pub location: Location,
-    pub volume: Arc<dyn Volume>,
-    pub path: AppPathBuf,
 }
 
 /// What the bytes said about one original's candidates.
 // DEFAULT-OK: nothing compared yet is a tally of zeros.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tally {
-    /// Byte-identical, by path.
-    pub copies: Vec<Location>,
+    /// Byte-identical, one row per distinct file, by path.
+    pub copies: Vec<CopyRow>,
+    /// The original itself at another path (a hard link, the share's other address), by path.
+    pub same_file: Vec<Location>,
+    /// Perhaps the original itself: nothing tells the two apart. By path.
+    pub maybe_same_file: Vec<Location>,
     pub same_size_different: u64,
     pub unreadable: u64,
     /// Found but not compared: past the per-file cap, the byte allowance, or the time budget.
@@ -116,25 +127,50 @@ enum Settled {
     Different,
     Unreadable,
     NotChecked,
-    /// A symlink: no copy, and no count.
-    Link,
 }
 
-/// Compares `original` against each candidate, a few at a time, within `allowance` and until
-/// `stop` fires. Candidates are tried in the order given.
+/// Compares `original` against each candidate (a same-size file the index found), a few at a time,
+/// within `allowance` and until `stop` fires. Candidates are tried in the order given.
 pub(crate) async fn confirm(
+    facts: &VolumeFacts,
     original: &Original,
-    candidates: Vec<Candidate>,
+    candidates: Vec<Place>,
     allowance: &mut Allowance,
     runtime: &FsRuntime,
     stop: &CancellationToken,
 ) -> Tally {
     let mut tally = Tally::default();
     let mut admitted = Vec::new();
+    let (mut itself, mut maybe_itself) = (Vec::new(), Vec::new());
     for candidate in candidates {
-        if admitted.len() >= COMPARES_PER_FILE {
+        if admitted.len() >= COMPARES_PER_FILE || stop.is_cancelled() {
             tally.not_checked += 1;
             continue;
+        }
+        // Before the allowance: only a file that can be a copy costs a read.
+        match link_check(&candidate).await {
+            LinkCheck::File => {}
+            LinkCheck::Link => continue,
+            LinkCheck::Silent => {
+                tally.unreadable += 1;
+                continue;
+            }
+        }
+        match sameness(facts, &original.place, &candidate, stop).await {
+            Sameness::Distinct => {}
+            Sameness::Itself => continue,
+            Sameness::SameFile => {
+                itself.push(candidate);
+                continue;
+            }
+            Sameness::Maybe => {
+                maybe_itself.push(candidate);
+                continue;
+            }
+            Sameness::Silent => {
+                tally.unreadable += 1;
+                continue;
+            }
         }
         if original.size > allowance.bytes_left {
             allowance.ran_out = true;
@@ -148,44 +184,37 @@ pub(crate) async fn confirm(
     let slots = admitted
         .iter()
         .fold(
-            COMPARES_IN_FLIGHT.min(original.volume.max_concurrent_ops()),
+            COMPARES_IN_FLIGHT.min(original.place.volume.max_concurrent_ops()),
             |slots, c| slots.min(c.volume.max_concurrent_ops()),
         )
         .max(1);
-    let settled: Vec<(Location, Settled)> = stream::iter(admitted)
+    let settled: Vec<(Place, Settled)> = stream::iter(admitted)
         .map(|candidate| async move {
             let settled = settle(original, &candidate, runtime, stop).await;
-            (candidate.location, settled)
+            (candidate, settled)
         })
         .buffer_unordered(slots)
         .collect()
         .await;
-    for (location, settled) in settled {
+    let mut copies = Vec::new();
+    for (place, settled) in settled {
         match settled {
-            Settled::Copy => tally.copies.push(location),
+            Settled::Copy => copies.push(place),
             Settled::Different => tally.same_size_different += 1,
             Settled::Unreadable => tally.unreadable += 1,
             Settled::NotChecked => tally.not_checked += 1,
-            Settled::Link => {}
         }
     }
-    tally
-        .copies
-        .sort_by(|a, b| (&a.volume_id, &a.path).cmp(&(&b.volume_id, &b.path)));
+    let sorted = sort_out(facts, itself, maybe_itself, copies, stop).await;
+    tally.copies = sorted.copies;
+    tally.same_file = sorted.same_file;
+    tally.maybe_same_file = sorted.maybe_same_file;
     tally
 }
 
-async fn settle(original: &Original, candidate: &Candidate, runtime: &FsRuntime, stop: &CancellationToken) -> Settled {
-    if stop.is_cancelled() {
-        return Settled::NotChecked;
-    }
-    match link_check(candidate).await {
-        LinkCheck::File => {}
-        LinkCheck::Link => return Settled::Link,
-        LinkCheck::Silent => return Settled::Unreadable,
-    }
+async fn settle(original: &Original, candidate: &Place, runtime: &FsRuntime, stop: &CancellationToken) -> Settled {
     let outcome = compare_content(
-        (&original.volume, &original.path),
+        (&original.place.volume, &original.place.path),
         (&candidate.volume, &candidate.path),
         original.size,
         runtime,
@@ -212,7 +241,7 @@ enum LinkCheck {
 /// its target's. Only a local disk is asked: there the stat runs on the blocking pool, so a
 /// timeout drops nothing mid-read. A remote backend's metadata read isn't dropped early, so it
 /// isn't asked; its reads don't follow links to another file the way a local open does.
-async fn link_check(candidate: &Candidate) -> LinkCheck {
+async fn link_check(candidate: &Place) -> LinkCheck {
     if candidate.volume.local_path().is_none() {
         return LinkCheck::File;
     }
@@ -320,6 +349,7 @@ fn size_query(size: u64, area: &Area) -> SearchQuery {
         case_sensitive: None,
         sort_by: None,
         exclude_system_dirs: Some(true),
+        tags: Vec::new(),
         count_only: false,
     }
 }
@@ -329,6 +359,8 @@ enum Found {
     Rows {
         paths: Vec<String>,
         past_limit: u64,
+        /// Scope folders this index doesn't hold, so nothing looked in them.
+        unresolved: Vec<String>,
     },
     /// The area can't be searched, for the `notSearched` reason given.
     Skipped(&'static str),
@@ -356,64 +388,32 @@ async fn search_area(size: u64, area: &Area) -> Found {
                 .filter(|entry| !entry.is_directory)
                 .map(|entry| entry.path)
                 .collect();
-            Found::Rows { paths, past_limit }
+            Found::Rows {
+                paths,
+                past_limit,
+                unresolved: result.unresolved_scopes,
+            }
         }
     }
 }
 
 // ── One file ──────────────────────────────────────────────────────────────────
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FileAnswer {
-    /// The file as asked.
-    file: LocationInput,
-    /// `checked`, `empty` (no bytes to prove: every empty file matches), `notAFile`,
-    /// `unreadable`, `notReached` (the budget ran out first), or `miss`.
-    status: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    miss: Option<LocationMissResult>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    location: Option<Location>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    size: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    size_human: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    copies: Option<Vec<Location>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    copy_count: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    same_size_different: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    unreadable: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    not_checked: Option<u64>,
-}
-
-impl FileAnswer {
-    fn with_status(file: &LocationInput, status: &'static str) -> Self {
-        Self {
-            file: file.clone(),
-            status,
-            miss: None,
-            location: None,
-            size: None,
-            size_human: None,
-            copies: None,
-            copy_count: None,
-            same_size_different: None,
-            unreadable: None,
-            not_checked: None,
-        }
+/// The volume that reads the bytes of the file at `path`. ❗ An archive's own path stays on the
+/// volume holding it: `resolve` answers it as the folder a pane enters, which has no bytes to
+/// compare. Only a place a route serves (inside an archive, a repo's `.git` trees) goes through
+/// its route.
+async fn reader_of(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>> {
+    let manager = get_volume_manager();
+    if app_path_routes_over_its_parent(path) {
+        manager.resolve(volume_id, path).await.volume
+    } else {
+        manager.get(volume_id)
     }
 }
 
 /// The original a call names, or the answer that stands in for its row.
-async fn place_original(
-    facts: &VolumeFacts,
-    input: &LocationInput,
-) -> Result<(ResolvedLocation, Original), Box<FileAnswer>> {
+async fn place_original(facts: &VolumeFacts, input: &LocationInput) -> Result<Original, Box<FileAnswer>> {
     let resolved = match resolve(facts, input) {
         Ok(resolved) if resolved.live => resolved,
         Ok(resolved) => {
@@ -435,14 +435,10 @@ async fn place_original(
             ..FileAnswer::with_status(input, "miss")
         })
     };
-    let Ok(path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+    let Ok(path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
         return Err(missed(MissToken::NotFound, "That isn't a file path Cmdr can read."));
     };
-    let Some(volume) = get_volume_manager()
-        .resolve(&resolved.location.volume_id, &path)
-        .await
-        .volume
-    else {
+    let Some(volume) = reader_of(&resolved.location.volume_id, &path).await else {
         return Err(missed(
             MissToken::Unreachable,
             "That volume isn't answering right now. It may have been disconnected.",
@@ -483,7 +479,10 @@ async fn place_original(
             size_human: Some(format_size(0)),
             ..answer("empty")
         })),
-        Some(size) => Ok((resolved, Original { volume, path, size })),
+        Some(size) => {
+            let place = Place::new(resolved.location, volume, path);
+            Ok(Original { place, size })
+        }
     }
 }
 
@@ -496,6 +495,8 @@ struct Run<'a> {
     allowance: Allowance,
     /// Areas whose index couldn't answer, by position, with the `notSearched` reason.
     skipped: Vec<(usize, &'static str)>,
+    /// How each area's index stood, by position.
+    standings: Vec<Standing>,
 }
 
 impl Run<'_> {
@@ -503,48 +504,70 @@ impl Run<'_> {
         if self.stop.is_cancelled() {
             return FileAnswer::with_status(input, "notReached");
         }
-        let (resolved, original) = match place_original(self.facts, input).await {
+        let original = match place_original(self.facts, input).await {
             Ok(placed) => placed,
             Err(answer) => return *answer,
         };
-        let mut candidates = Vec::new();
+        let mut rows = Vec::new();
         let mut past_limit = 0u64;
-        let mut unplaced = 0u64;
         for (at, area) in self.areas.iter().enumerate() {
             if self.skipped.iter().any(|(i, _)| *i == at) {
                 continue;
             }
-            let paths = match search_area(original.size, area).await {
-                Found::Skipped(reason) => {
-                    self.skipped.push((at, reason));
-                    continue;
-                }
+            self.standings[at].before_a_search(area, AppIndexReads.volume_status(&area.index_volume_id));
+            match search_area(original.size, area).await {
+                Found::Skipped(reason) => self.skipped.push((at, reason)),
                 Found::Rows {
                     paths,
                     past_limit: more,
+                    unresolved,
                 } => {
+                    self.standings[at].unresolved = unresolved;
                     past_limit += more;
-                    paths
-                }
-            };
-            for path in paths {
-                match self.candidate(path, &resolved.location).await {
-                    Placed::Candidate(candidate) => candidates.push(candidate),
-                    Placed::Itself => {}
-                    Placed::Unreadable => unplaced += 1,
+                    rows.extend(paths);
                 }
             }
         }
+        self.prove(input, &original, rows, past_limit).await
+    }
+
+    /// What `original`'s bytes say about the index's same-size `rows`. `past_limit` counts the
+    /// ones the search didn't hand back.
+    async fn prove(
+        &mut self,
+        input: &LocationInput,
+        original: &Original,
+        rows: Vec<String>,
+        past_limit: u64,
+    ) -> FileAnswer {
+        let mut candidates = Vec::new();
+        let mut unplaced = 0u64;
+        for path in rows {
+            match self.candidate(path).await {
+                Placed::Candidate(candidate) => candidates.push(candidate),
+                Placed::Unreadable => unplaced += 1,
+            }
+        }
         // Another volume's copy first: that's the one "already backed up" rests on.
-        candidates.sort_by_key(|c| c.location.volume_id == resolved.location.volume_id);
-        let tally = confirm(&original, candidates, &mut self.allowance, self.runtime, self.stop).await;
+        candidates.sort_by_key(|c| c.location.volume_id == original.place.location.volume_id);
+        let tally = confirm(
+            self.facts,
+            original,
+            candidates,
+            &mut self.allowance,
+            self.runtime,
+            self.stop,
+        )
+        .await;
         let copy_count = tally.copies.len();
         FileAnswer {
-            location: Some(resolved.location),
+            location: Some(original.place.location.clone()),
             size: Some(original.size),
             size_human: Some(format_size(original.size)),
             copies: Some(tally.copies.into_iter().take(COPIES_SHOWN).collect()),
             copy_count: Some(copy_count),
+            same_file: tally.same_file,
+            maybe_same_file: tally.maybe_same_file,
             same_size_different: Some(tally.same_size_different),
             unreadable: Some(tally.unreadable + unplaced),
             not_checked: Some(tally.not_checked + past_limit),
@@ -553,60 +576,27 @@ impl Run<'_> {
     }
 
     /// An index row as a candidate: the volume that holds it now, and the reader for it.
-    async fn candidate(&self, path: String, original: &Location) -> Placed {
+    async fn candidate(&self, path: String) -> Placed {
         let input = LocationInput { volume_id: None, path };
         let Ok(resolved) = resolve(self.facts, &input) else {
             return Placed::Unreadable;
         };
-        if &resolved.location == original {
-            return Placed::Itself;
-        }
-        let Ok(app_path) = crate::commands::wire_path::read_on_volume(&resolved.location.path) else {
+        let Ok(app_path) = crate::wire_path::read_on_volume(&resolved.location.path) else {
             return Placed::Unreadable;
         };
-        match get_volume_manager()
-            .resolve(&resolved.location.volume_id, &app_path)
-            .await
-            .volume
-        {
-            Some(volume) => Placed::Candidate(Candidate {
-                location: resolved.location,
-                volume,
-                path: app_path,
-            }),
+        match reader_of(&resolved.location.volume_id, &app_path).await {
+            Some(volume) => Placed::Candidate(Place::new(resolved.location, volume, app_path)),
             None => Placed::Unreadable,
         }
     }
 }
 
 enum Placed {
-    Candidate(Candidate),
-    Itself,
+    Candidate(Place),
     Unreadable,
 }
 
-// ── The answer ────────────────────────────────────────────────────────────────
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SearchedVolume<'a> {
-    volume_id: &'a str,
-    name: &'a str,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Answer<'a> {
-    results: Vec<FileAnswer>,
-    total: usize,
-    returned: usize,
-    truncated: bool,
-    searched: Vec<SearchedVolume<'a>>,
-    not_searched: Vec<NotSearched>,
-    /// Why some candidates are `notChecked`: `timeBudget`, `byteBudget`, or `cancelled`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    stopped: Option<&'static str>,
-}
+// ── The call ────────────────────────────────────────────────────────────────
 
 fn parse_places(params: &Value, key: &str) -> Result<Option<Vec<LocationInput>>, ToolError> {
     let Some(items) = params.get(key).and_then(Value::as_array) else {
@@ -634,8 +624,8 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
             "One call proves up to {MAX_FILES} files. Split the rest into another call."
         )));
     }
-    let facts = VolumeFacts::now().await;
-    let (areas, mut not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
+    let facts = crate::location::facts::now().await;
+    let (areas, not_searched) = match parse_places(params, "scope")?.filter(|scope| !scope.is_empty()) {
         None => areas_everywhere(&facts),
         Some(scope) => match areas_in_scope(&facts, &scope) {
             Ok(areas) => (areas, Vec::new()),
@@ -663,6 +653,7 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
         stop: &stop,
         allowance: Allowance::new(BYTE_ALLOWANCE),
         skipped: Vec::new(),
+        standings: areas.iter().map(Standing::now).collect(),
     };
     let mut results = Vec::with_capacity(files.len());
     for file in &files {
@@ -679,32 +670,8 @@ pub async fn execute_find_copies<R: Runtime>(_app: &AppHandle<R>, ctx: &ToolCtx,
     } else {
         None
     };
-    let mut searched = Vec::new();
-    for (at, area) in areas.iter().enumerate() {
-        if let Some(&(_, reason)) = run.skipped.iter().find(|(i, _)| *i == at) {
-            not_searched.push(NotSearched {
-                volume_id: area.index_volume_id.clone(),
-                name: area.name.clone(),
-                reason,
-            });
-        } else {
-            searched.push(SearchedVolume {
-                volume_id: &area.index_volume_id,
-                name: &area.name,
-            });
-        }
-    }
-    let fitted = fit_to_result_budget(results);
-    let answer = Answer {
-        total: fitted.total,
-        returned: fitted.items.len(),
-        truncated: fitted.truncated,
-        results: fitted.items,
-        searched,
-        not_searched,
-        stopped,
-    };
-    serde_json::to_value(answer).map_err(|e| ToolError::internal(e.to_string()))
+    let Run { skipped, standings, .. } = run;
+    shape(results, &areas, &standings, &skipped, not_searched, stopped)
 }
 
 #[cfg(test)]

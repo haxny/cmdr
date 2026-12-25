@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
@@ -25,6 +24,7 @@ import (
 //   - CONSUME (`rustTestScopeFromEnv`, read by `runNextestLane`): the
 //     `CMDR_RUST_TEST_SCOPE` value becomes a nextest `package(=…)` filterset ANDed
 //     onto the lane's own filter. Unset means everything, which is the default.
+//     Rustdoc documents the same crates (`desktop-rust-rustdoc-scope.go`).
 //
 // ❗ The build stays workspace-wide (`HostCargoLaneArgs`); only the RUN narrows. A
 // `-p` build resolves features differently and thrashes the shared `target/`
@@ -133,22 +133,6 @@ func rustLaneNotRun(err error) (CheckResult, error) {
 	return CheckResult{}, err
 }
 
-// rustTestScopeFromEnv reads `CMDR_RUST_TEST_SCOPE`. Unset, empty, or "all" is
-// everything. A name that isn't a workspace member fails the lane rather than
-// dropping out quietly: a typo'd crate would otherwise be a crate nobody tests.
-func rustTestScopeFromEnv(rootDir string) (RustTestScope, error) {
-	raw := os.Getenv(RustTestScopeEnv)
-	members, err := WorkspaceMembers(rootDir)
-	if err != nil {
-		return RustTestScope{}, err
-	}
-	names := make([]string, 0, len(members))
-	for _, m := range members {
-		names = append(names, m.Name)
-	}
-	return parseRustTestScope(raw, names)
-}
-
 // parseRustTestScope parses a scope value against the workspace's package names.
 func parseRustTestScope(raw string, members []string) (RustTestScope, error) {
 	fields := strings.FieldsFunc(raw, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' || r == '\t' })
@@ -248,6 +232,7 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: "Cargo.lock", Effect: scopeAll, Why: "the resolved dependency versions every member builds against"},
 	{Glob: "rust-toolchain.toml", Effect: scopeAll, Why: "the compiler every member builds with"},
 	{Glob: ".mise.toml", Effect: scopeAll, Why: "tool versions (cargo-nextest, Go, Node) the lanes run with"},
+	{Glob: ".cargo/config.toml", Effect: scopeAll, Why: "cargo's own config, read on every call"},
 	{Glob: ".config/nextest.toml", Effect: scopeAll, Why: "nextest's per-test caps, retries, and groups"},
 	{Glob: "vendor/**", Effect: scopeAll, Why: "patched third-party crates, swapped in for the whole graph via `[patch.crates-io]`"},
 	{Glob: "apps/desktop/test/nfs-servers/**", Effect: scopeAll, Why: "a fixture server the integration lanes run against"},
@@ -259,10 +244,13 @@ var rustTestScopeRules = []rustScopeRule{
 	{Glob: ".github/workflows/rust-lane.yml", Effect: scopeAll, Why: "defines how the Linux Rust lane runs"},
 	{Glob: ".github/workflows/rust-fixtures-lane.yml", Effect: scopeAll, Why: "defines how the fixtures Rust lane runs"},
 	{Glob: ".github/workflows/macos-lane.yml", Effect: scopeAll, Why: "defines how the macOS Rust lane runs"},
+	{Glob: ".github/workflows/windows-lane.yml", Effect: scopeAll, Why: "defines how the Windows Rust lane runs"},
+	{Glob: "scripts/windows-test-baseline/**", Effect: scopeAll, Why: "the Windows lane's shards, ratchet, and known-failures list; a list edit has to be judged against every crate"},
 	// The composite actions the Rust lane files use; another action (say `light-cache`) has no
 	// rule, so it falls through to the unknown-path `all`, which only ever widens.
 	{Glob: ".github/actions/free-disk-if-small/**", Effect: scopeAll, Why: "a composite action the Rust lanes use"},
 	{Glob: ".github/actions/pinned-rust-toolchain/**", Effect: scopeAll, Why: "a composite action the Rust lanes use (the compiler they build with)"},
+	{Glob: ".github/actions/windows-rust-setup/**", Effect: scopeAll, Why: "a composite action the Windows lanes use (the compiler they build with)"},
 	{Glob: ".github/actions/tauri-linux-deps/**", Effect: scopeAll, Why: "a composite action the Rust lanes use (the system libraries they link)"},
 	{Glob: ".github/actions/wasm-toolchain/**", Effect: scopeAll, Why: "a composite action the Rust lanes use"},
 	{Glob: ".github/actions/rust-test-scope/**", Effect: scopeAll, Why: "computes this very scope in the Rust lanes"},
@@ -291,10 +279,12 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "`cmdr-about`'s type-claim test parses the browsable-suffix table so its archive extensions can't drift from it (`sniff.rs`)"},
 	{Glob: "crates/cmdr-fs/src/volume/mod.rs", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "`cmdr-operations`' forwarding test parses the `Volume` trait so a method added without a forwarding arm fails (`transfer/volume/forward_volume_tests.rs`)"},
+	{Glob: "crates/cmdr-operations/tests/backend_suites/*_test_support.rs", Effect: scopeReaders, Readers: []string{"cmdr"},
+		Why: "the app compiles the transfer scenarios for its phone cells (`operations_host/backend_suites/mod.rs`)"},
 	{Glob: "fuzz/seeds/write_sequences/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "the generated-sequences replay reads each committed seed file, and a sync test holds them to the programs `fuzzing/seeds.rs` lists"},
-	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
-		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`)"},
+	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations", "cmdr"},
+		Why: "the copy engine's one-pass and batch tests copy out of real RAR fixtures (`transfer/volume/sequential_batch_tests.rs`, `copy_sequential_batch_tests.rs`, `strategy_sequential_tests.rs`), and the agent grants' tests open a split one (`tools/granted_escape_tests.rs`)"},
 
 	// Paths outside every member that a member's tests or build read.
 	{Glob: "CHANGELOG.md", Effect: scopeReaders, Readers: []string{"cmdr"},
@@ -379,6 +369,19 @@ type rustCrateGraph struct {
 	// dependents maps a member to the members that depend on it directly, over
 	// every edge kind (normal, build, dev) and every target.
 	dependents map[string][]string
+	// docDeps maps a member to the members a build of it (not its tests) compiles
+	// directly: normal and build edges, no dev ones.
+	docDeps map[string][]rustCrateDep
+	// features maps a member to the features it declares.
+	features map[string][]string
+}
+
+// rustCrateDep is one member's dependency on another.
+type rustCrateDep struct {
+	name string
+	// renamed says the manifest gives it another name (`package = "…"`), so
+	// `--features <name>/…` doesn't reach it.
+	renamed bool
 }
 
 // cargoMetadataNoDeps is the slice of `cargo metadata --no-deps` JSON read here.
@@ -387,8 +390,14 @@ type cargoMetadataNoDeps struct {
 	Packages      []struct {
 		Name         string `json:"name"`
 		ManifestPath string `json:"manifest_path"`
+		// Features maps each feature to what it turns on; only the names matter here.
+		Features     map[string][]string `json:"features"`
 		Dependencies []struct {
 			Name string `json:"name"`
+			// Kind is null for a normal dependency, else "dev" or "build".
+			Kind string `json:"kind"`
+			// Rename is the name the manifest uses when it isn't the package's.
+			Rename string `json:"rename"`
 			// Path is set for path dependencies only, which is every edge between
 			// two members (a `workspace = true` dep resolves to its path here).
 			Path string `json:"path"`
@@ -415,7 +424,10 @@ func parseRustCrateGraph(raw []byte) (rustCrateGraph, error) {
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return rustCrateGraph{}, fmt.Errorf("couldn't parse cargo metadata: %w", err)
 	}
-	graph := rustCrateGraph{dirs: map[string]string{}, dependents: map[string][]string{}}
+	graph := rustCrateGraph{
+		dirs: map[string]string{}, dependents: map[string][]string{},
+		docDeps: map[string][]rustCrateDep{}, features: map[string][]string{},
+	}
 	byDir := map[string]string{}
 	for _, p := range meta.Packages {
 		rel, err := filepath.Rel(meta.WorkspaceRoot, filepath.Dir(p.ManifestPath))
@@ -424,6 +436,9 @@ func parseRustCrateGraph(raw []byte) (rustCrateGraph, error) {
 		}
 		graph.dirs[p.Name] = filepath.ToSlash(rel)
 		byDir[filepath.Clean(filepath.Dir(p.ManifestPath))] = p.Name
+		for f := range p.Features {
+			graph.features[p.Name] = append(graph.features[p.Name], f)
+		}
 	}
 	for _, p := range meta.Packages {
 		seen := map[string]bool{}
@@ -432,7 +447,13 @@ func parseRustCrateGraph(raw []byte) (rustCrateGraph, error) {
 				continue
 			}
 			dep, ok := byDir[filepath.Clean(d.Path)]
-			if !ok || dep == p.Name || seen[dep] {
+			if !ok || dep == p.Name {
+				continue
+			}
+			if d.Kind != "dev" {
+				graph.docDeps[p.Name] = append(graph.docDeps[p.Name], rustCrateDep{name: dep, renamed: d.Rename != ""})
+			}
+			if seen[dep] {
 				continue
 			}
 			seen[dep] = true
@@ -593,41 +614,6 @@ func renderRustScopeNotes(scope RustTestScope, decisions []rustScopeDecision, ch
 		}
 	}
 	return notes
-}
-
-// changedPathsSince lists every path that differs between base and the working
-// tree, plus untracked files. `--no-renames` reports a move as both its old and
-// its new path, so the crate a file left is affected too.
-func changedPathsSince(rootDir, base string) ([]string, error) {
-	diff, err := gitStdout(rootDir, "diff", "--name-only", "--no-renames", "-z", base, "--")
-	if err != nil {
-		return nil, fmt.Errorf("git diff against %s: %w", base, err)
-	}
-	untracked, err := gitStdout(rootDir, "ls-files", "--others", "--exclude-standard", "-z")
-	if err != nil {
-		return nil, err
-	}
-	var paths []string
-	for _, chunk := range []string{diff, untracked} {
-		for p := range strings.SplitSeq(chunk, "\x00") {
-			if p != "" {
-				paths = append(paths, p)
-			}
-		}
-	}
-	return paths, nil
-}
-
-// gitStdout runs git and returns its stdout alone: `runGit` folds stderr in, and
-// a warning line there would read as a changed path.
-func gitStdout(rootDir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = rootDir
-	var stdout, stderr bytes.Buffer
-	if err := RunCommandTo(cmd, &stdout, &stderr); err != nil {
-		return "", fmt.Errorf("git %s: %w\n%s", strings.Join(args, " "), err, indentOutput(stderr.String()))
-	}
-	return stdout.String(), nil
 }
 
 // readPathList reads one path per line, skipping blanks.

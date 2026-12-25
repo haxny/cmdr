@@ -21,7 +21,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TRIPLE=x86_64-pc-windows-msvc
-BINARY="../../target/$TRIPLE/e2e/Cmdr.exe"
+# A lighter `e2e` (root `Cargo.toml`): the smoke wants a release-shaped app, never a fast one.
+PROFILE=e2e-light
+BINARY="../../target/$TRIPLE/$PROFILE/Cmdr.exe"
 mode=all
 case "${1:-}" in
   --build-only) mode="build" ;;
@@ -33,11 +35,32 @@ case "${1:-}" in
     ;;
 esac
 
+# Compiles everything below the app crate, so the CPU isn't idle while vite builds the frontend, which
+# only the app crate embeds. Cargo has no way to say "all but this one" and keep this one's features, so
+# this asks for the app itself with a `TAURI_CONFIG` its build script refuses, and `--keep-going` builds
+# the rest. The failure is the plan: the app can't compile against a half-written frontend. The features
+# are the ones the Tauri CLI passes, `custom-protocol` being its mark of a production build; should they
+# ever differ, the real build below compiles these crates again, slower and still right.
+build_below_the_app() {
+  (cd src-tauri && TAURI_CONFIG='not JSON, on purpose' cargo build --keep-going --bins --target "$TRIPLE" \
+    --profile "$PROFILE" --features playwright-e2e,tauri/custom-protocol) >"$1" 2>&1 || true
+}
+
 if [ "$mode" != test ]; then
   # CMDR_E2E_BUILD=1 bakes in what the E2E build carries (the dialog gallery); `playwright-e2e`
   # brings the plugin and its permissions. No `virtual-mtp`: the smoke opens no device.
   echo "Building the E2E app for $TRIPLE..."
-  CMDR_E2E_BUILD=1 pnpm tauri build --ci --no-bundle --target "$TRIPLE" -- --profile e2e --features playwright-e2e
+  export CMDR_E2E_BUILD=1
+  below_log="$(mktemp)"
+  build_below_the_app "$below_log" &
+  # What `beforeBuildCommand` runs (`tauri.conf.json`), which the build below then skips.
+  go run scripts/download-llama-server.go
+  pnpm build
+  echo "The frontend is built; waiting for the crates below the app..."
+  wait $!
+  echo "Built $(grep -c 'Compiling' "$below_log" || true) crates below the app."
+  pnpm tauri build --ci --no-bundle --target "$TRIPLE" --config '{"build":{"beforeBuildCommand":""}}' \
+    -- --profile "$PROFILE" --features playwright-e2e
 fi
 [ "$mode" = build ] && exit 0
 
@@ -133,7 +156,27 @@ else
   fi
 fi
 
-if [ "$playwright_status" -ne 0 ] || [ "$quit_status" -ne 0 ]; then
+# How deep the flows took the main thread's stack, out of Windows' 1 MB. Half is the most this
+# release-shaped build may use: a person's machine adds what the smoke doesn't reach (shell
+# extensions, input methods), and overflowing it ends the app. No line at all is red too, or the
+# guard could go quiet unnoticed.
+# The app writes them at debug (`src-tauri/src/ipc_dispatch.rs`), which its log file always has and its
+# terminal doesn't.
+STACK_LIMIT_KB=512
+stack_status=0
+stack_peaks="$(grep -oE 'main_stack_peak_kb=[0-9]+ of [0-9]+, seen after [A-Za-z0-9_:|-]+' "$CMDR_DATA_DIR/logs/cmdr.log" || true)"
+stack_peak="$(tail -1 <<<"$stack_peaks" | sed -E 's/^main_stack_peak_kb=([0-9]+).*/\1/')"
+echo "The main thread's stack, each time it went deeper:"
+echo "$stack_peaks"
+if [ -z "$stack_peak" ]; then
+  echo "::error::The app logged no main-thread stack depth (ipc_dispatch.rs)."
+  stack_status=1
+elif [ "$stack_peak" -gt "$STACK_LIMIT_KB" ]; then
+  echo "::error::The main thread's stack went $stack_peak KB deep, past $STACK_LIMIT_KB KB (docs/tooling/ci.md § Windows E2E smoke)."
+  stack_status=1
+fi
+
+if [ "$playwright_status" -ne 0 ] || [ "$quit_status" -ne 0 ] || [ "$stack_status" -ne 0 ]; then
   echo "The app's output (also in $APP_LOG):"
   cat "$APP_LOG"
   exit 1

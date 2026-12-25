@@ -29,6 +29,7 @@ use tauri_specta::Event;
 
 use super::message_view::MessageView;
 use super::runtime::{AgentChatEvent, AgentErrorKind, ResolvedCall};
+use crate::agent::chat::spend_pause::SpendQuestion;
 use crate::agent::line::{ToolOutcome, ToolSubject};
 use crate::agent::llm::types::{AgentStopReason, AgentUsage};
 use crate::agent::store::TurnStats;
@@ -156,12 +157,12 @@ pub enum AskCmdrStreamEvent {
     /// A completed model call was just metered; the rail re-reads the thread's cost so the
     /// footer moves during the turn. No figures ride along: the meter is the one source.
     CostMetered,
-    /// The turn's estimated spend passed the user's threshold (Settings › AI), so it waits
-    /// between rounds for Keep going (`ask_cmdr_keep_going`) or Stop. `cost_micros` is what the
-    /// turn has spent so far, estimated at list prices (prompt caching usually makes it less). A
-    /// reloaded rail reads the same question off `ConversationDetailView::spend_paused_micros`.
-    SpendPaused { cost_micros: i64 },
-    /// Keep going was pressed: the turn runs on, and the question leaves the screen.
+    /// The turn's estimated spend passed the user's limit (Settings › AI), so it waits
+    /// between rounds for Keep going (`ask_cmdr_keep_going`), a higher limit, or Stop. The question's amount is
+    /// what the turn has spent so far, estimated from the price table, cache reads and writes at their
+    /// own rates. A reloaded rail reads the same question off `ConversationDetailView::spend_question`.
+    SpendPaused { question: SpendQuestion },
+    /// Keep going was pressed, or the limit was raised past the spend: the turn runs on, and the question leaves the screen.
     SpendResumed,
     /// The provider is overloaded and the turn waits to try the same model call again, before
     /// anything of it streamed. `attempt` is the try about to start (2 for the first retry), of
@@ -213,6 +214,10 @@ pub enum AgentErrorKindView {
     /// (`budget::BudgetRefusal::LocalWindowBelowFloor`). View-only: the runtime never produces
     /// it, the command layer refuses ahead of the turn. The copy names the setting to change.
     LocalWindowTooSmall,
+    /// The "Tell me about this" card this message was to open with isn't held any more, so the
+    /// send was refused rather than sent without it. View-only: the command layer refuses ahead
+    /// of the turn.
+    AboutCardGone,
     Unavailable,
     Timeout,
     AuthFailed,
@@ -245,8 +250,8 @@ impl AgentErrorKindView {
     /// [`AgentErrorKind::as_token`] for every variant the two enums have in common (a test
     /// pins that). Both feed the SAME `failure` prop on `ask_cmdr_turn`, so a gate that
     /// tokenized differently either side of the turn boundary would be two numbers for one
-    /// thing. `AskCmdrOff`, `NoCloudConsent`, and `LocalWindowTooSmall` are view-only: the
-    /// runtime has no variant for them, because the send refuses ahead of the turn.
+    /// thing. `AskCmdrOff`, `NoCloudConsent`, `LocalWindowTooSmall`, and `AboutCardGone` are
+    /// view-only: the runtime has no variant for them, because the send refuses ahead of the turn.
     pub fn as_token(self) -> &'static str {
         match self {
             AgentErrorKindView::NoKey => "no_key",
@@ -255,6 +260,7 @@ impl AgentErrorKindView {
             AgentErrorKindView::NoCloudConsent => "no_cloud_consent",
             AgentErrorKindView::ManagedByOrganization => "managed_by_organization",
             AgentErrorKindView::LocalWindowTooSmall => "local_window_too_small",
+            AgentErrorKindView::AboutCardGone => "about_card_gone",
             AgentErrorKindView::Unavailable => "unavailable",
             AgentErrorKindView::Timeout => "timeout",
             AgentErrorKindView::AuthFailed => "auth_failed",
@@ -420,7 +426,7 @@ pub fn to_wire_event(event: AgentChatEvent) -> AskCmdrStreamEvent {
             elided_results,
         },
         AgentChatEvent::CostMetered => AskCmdrStreamEvent::CostMetered,
-        AgentChatEvent::SpendPaused { cost_micros } => AskCmdrStreamEvent::SpendPaused { cost_micros },
+        AgentChatEvent::SpendPaused { question } => AskCmdrStreamEvent::SpendPaused { question },
         AgentChatEvent::SpendResumed => AskCmdrStreamEvent::SpendResumed,
         AgentChatEvent::ProviderBusyRetrying { attempt, attempts } => {
             AskCmdrStreamEvent::ProviderBusyRetrying { attempt, attempts }

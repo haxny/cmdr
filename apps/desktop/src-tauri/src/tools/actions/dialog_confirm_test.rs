@@ -119,7 +119,10 @@ async fn a_foreground_confirm_the_start_gate_refused_names_the_blocking_dialog()
     let outcome = execute_dialog_confirm(&handle, &json!({ "type": "transfer-confirmation" })).await;
 
     let error = outcome.expect_err("the progress slot is taken");
-    assert_eq!(error.data, Some(json!({ "blockingDialog": "transfer-progress" })));
+    assert_eq!(
+        error.data,
+        Some(json!({ "refusal": "dialogOpen", "blockingDialog": "transfer-progress" }))
+    );
 }
 
 #[tokio::test]
@@ -595,7 +598,7 @@ async fn it_refuses_an_outside_client_off_direct_mode_with_the_typed_reason() {
     )
     .await
     .expect_err("this isn't an E2E run, and nothing asked for direct mode");
-    assert_eq!(error.data, Some(json!({ "reason": "directModeOff" })));
+    assert_eq!(error.data, Some(json!({ "refusal": "directModeOff" })));
 }
 
 #[tokio::test]
@@ -605,14 +608,12 @@ async fn the_agent_never_reaches_it() {
     handle.state::<SoftDialogTracker>().open(TRANSFER.to_string());
     let error = crate::tools::execute_tool(
         &handle,
-        &crate::tools::ToolCtx {
-            caller: crate::tools::Caller::Agent {
+        &crate::tools::ToolCtx::for_test(
+            crate::tools::Caller::Agent {
                 origin: crate::agent::types::TurnOrigin::Text,
             },
-            cancel: tokio_util::sync::CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-        },
+            tokio_util::sync::CancellationToken::new(),
+        ),
         "dialog_confirm",
         &json!({ "type": TRANSFER }),
     )

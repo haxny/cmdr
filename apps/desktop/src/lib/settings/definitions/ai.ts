@@ -246,8 +246,8 @@ export const aiSettings: SettingDefinitionSource[] = [
   },
   {
     // Where one answer the user started pauses on its estimated spend and asks to keep going.
-    // Read fresh per send by `load_ask_cmdr_spend_pause_micros`, so like the two above it applies
-    // to the next message, never moves a turn in flight, and needs no `settings-applier` case.
+    // Unlike the two above it reaches the answer running or paused right now: the backend's store
+    // watcher re-reads it on every change (`FreshKeyMove::SpendPause`), so no `settings-applier` case.
     // The Rust loader mirrors the default ($2; why: `agent/chat/DETAILS.md` § Constants table),
     // since the store is sparse and an untouched row arrives as an absent key.
     id: 'askCmdr.spendPause',
@@ -348,6 +348,27 @@ export const aiSettings: SettingDefinitionSource[] = [
   // stable persistence key; homing the setting under AI doesn't touch it.)
   // ========================================================================
   {
+    // The one switch for agents in every build: it starts and stops the agent socket (`cmdr mcp`
+    // forwards to it), and with it on, closing the window keeps Cmdr running. Rust reads it from
+    // `settings.json` at launch and takes live changes from `set_agents_enabled`
+    // (`src-tauri/src/settings/agent_access.rs`). The default matches Rust's: on in a dev build, off
+    // in a shipped one, and a stored `developer.mcpEnabled: true` carries over (settings migration 12).
+    id: 'agents.enabled',
+    section: ['AI', 'MCP server'],
+    labelKey: 'settings.agents.enabled.label',
+    descriptionKey: 'settings.agents.enabled.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.agents.enabled.keywords',
+    terms: ['mcp', 'agent'],
+    type: 'boolean',
+    default: import.meta.env.DEV,
+    component: 'switch',
+    // A person decides who may reach Cmdr: an agent never switches itself on.
+    mcpSettable: false,
+  },
+  {
+    // The HTTP door's switch (debug and E2E builds only: `needsCapability`). It never starts the
+    // agent socket; that's `agents.enabled`.
     id: 'developer.mcpEnabled',
     section: ['AI', 'MCP server'],
     labelKey: 'settings.developer.mcpEnabled.label',
@@ -358,6 +379,9 @@ export const aiSettings: SettingDefinitionSource[] = [
     type: 'boolean',
     default: false,
     component: 'switch',
+    needsCapability: 'mcpHttpDoor',
+    // It opens a door: an agent never switches it on.
+    mcpSettable: false,
   },
   {
     id: 'developer.mcpPort',
@@ -379,5 +403,6 @@ export const aiSettings: SettingDefinitionSource[] = [
       max: 65535,
       step: 1,
     },
+    needsCapability: 'mcpHttpDoor',
   },
 ]

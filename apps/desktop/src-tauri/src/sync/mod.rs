@@ -18,9 +18,13 @@ pub(crate) mod walk;
 pub(crate) mod wire;
 
 #[cfg(test)]
+mod archive_run_test;
+#[cfg(test)]
 mod last_settings_test;
 #[cfg(test)]
 mod preset_store_test;
+#[cfg(test)]
+mod provenance_test;
 #[cfg(test)]
 mod run_test;
 #[cfg(test)]

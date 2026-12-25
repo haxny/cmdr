@@ -130,6 +130,13 @@ fn restricted_window_settings_carry_the_size_format() {
 }
 
 #[test]
+fn restricted_window_settings_carry_the_size_colors() {
+    // Transfers and the viewer draw sizes, in the palette every other window uses.
+    let parsed = parse_restricted_window_settings(r#"{ "appearance.sizeColors": "rainbow" }"#);
+    assert_eq!(parsed.appearance_size_colors.as_deref(), Some("rainbow"));
+}
+
+#[test]
 fn the_disk_space_poller_learns_the_size_format() {
     // The poller rounds like the readout, so it has to know which base the readout steps by.
     let json = r#"{ "appearance.fileSizeFormat": "si" }"#;
@@ -236,6 +243,7 @@ fn restricted_window_settings_missing_keys_are_none() {
     assert_eq!(parsed.appearance_text_size, None);
     assert_eq!(parsed.appearance_app_color, None);
     assert_eq!(parsed.appearance_file_size_format, None);
+    assert_eq!(parsed.appearance_size_colors, None);
     // `None` here means `'system'`: follow the OS, which is the registry default.
     assert_eq!(parsed.appearance_language, None);
     assert_eq!(parsed.appearance_menu_bar, None);
@@ -459,4 +467,28 @@ fn media_index_folder_settings_keep_their_bytes() {
     let settings = parse_settings(&json).expect("parses");
     assert_eq!(settings.media_index_always_index_folders, folders);
     assert_eq!(settings.media_index_excluded_folders, folders);
+}
+
+/// The startup seed folds the three Opening files rows the way the frontend does, so
+/// the first listing already honors a person's added and removed archive extensions.
+#[test]
+fn the_archive_extension_rows_fold_into_the_backend_seed() {
+    let json = r#"{
+        "behavior.archiveExtensions.zip": ["+ktmod", "-cbz"],
+        "behavior.archiveExtensions.ooxml": ["-cbr", "+cbz", "+war"],
+        "behavior.archiveExtensions.bundle": ["+plugin", "+cbr"]
+    }"#;
+    let seeded = parse_settings(json).unwrap().archive_extensions;
+    assert_eq!(seeded.added_archives, ["ktmod"]);
+    assert_eq!(
+        seeded.added_documents,
+        ["war"],
+        "the Docs & packs row's additions are documents"
+    );
+    // `.cbz` moved between the archive rows stays; `.cbr` taken out of its row goes.
+    assert_eq!(seeded.removed, ["cbr"]);
+    assert_eq!(
+        parse_settings("{}").unwrap().archive_extensions,
+        cmdr_fs::archive_format::ArchiveExtensionOverrides::default()
+    );
 }

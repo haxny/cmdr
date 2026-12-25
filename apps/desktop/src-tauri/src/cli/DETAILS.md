@@ -15,10 +15,18 @@ Up: `CLAUDE.md`. Issue: [#95](https://github.com/getcmdr/cmdr/issues/95).
 - `--print-url` prints the URL instead of opening Cmdr (the tests drive the script through it); `--version` reads
   `CFBundleShortVersionString` from the bundle the script sits in.
 
+## Who runs the script
+
+The `cmdr` on PATH is the binary (`Contents/Helpers/cmdr`, `crates/cmdr-cli/DETAILS.md`). It handles `cmdr mcp` and
+`exec`s this script for everything else, with `argv[0]` set to the script's path, so `find_bundle` works as before. A
+link made before the binary shipped points at the script itself, which forwards `mcp` to the binary (or says the copy
+of Cmdr is too old). Install links the binary when the bundle has it (every release does), else the script; both count
+as ours.
+
 ## The transport
 
 `script → open -a <bundle> 'cmdr-cli://open?path=%2F…&pane=left&tab=new' → application:openURLs: → RunEvent::Opened →
-reveal::on_urls_opened → requests_from_urls → PendingReveals → deliver → tools::go_to_in_pane`.
+reveal::delivery::on_urls_opened → requests_from_urls → PendingReveals → deliver → tools::go_to_in_pane`.
 
 **Decision: a custom URL through the reveal door, not a second channel.** `RunEvent::Opened` already solves the hard
 part, a cold launch (the event arrives before `setup`, `reveal/DETAILS.md` § "How a cold-launch reveal arrives"), and
@@ -34,6 +42,10 @@ the pane move. A plain open-documents event can't carry the pane or the tab; a U
 `applicationDidFinishLaunching`) and while running; `open 'cmdr-cli://…'` with no app named failed with
 `kLSApplicationNotFoundErr`. So only a local process that names our bundle can send it, and a local process could drive
 Cmdr in other ways anyway. A registered scheme would let any web page fire it (browsers ask first, but still).
+
+Cmdr does register one scheme, `cmdr://`, and that changes nothing here: it's a separate scheme with a separate parser,
+and all it can do is show Settings, which is why a web page may fire it (`../settings_link/DETAILS.md` § "Two schemes").
+`settings_link/claim_tests.rs` fails if a release ever claims `cmdr-cli` too.
 
 **The URL is still treated as untrusted** (`open_url.rs`): only host `open` with no path, port, user, or fragment;
 `path` repeats (1–10,000, each absolute, no NUL, at most 4 KiB); `pane` is `left` or `right`; `tab` is `new`;
@@ -72,7 +84,7 @@ App menu > "Install “cmdr” command" (macOS only). Its label follows the file
 - **`InstalledByHomebrew`**: "“cmdr” command installed by Homebrew". A click explains that Homebrew manages it.
 
 **Decision: the label is re-read, never stored.** `commands::refresh_menu_item` runs after every bar build
-(`menu::install::at_startup`, `menu::rebuild`) and on every main-window focus-gain (`activate_window_menu('main')`),
+(`menu::install::at_startup` is handed it at launch, and `menu::rebuild` runs it again) and on every main-window focus-gain (`activate_window_menu('main')`),
 since returning from a terminal is when it may have changed. The palette row (`app.toggleCliCommand`) reads the same
 fact through `#lib/cli-command/`.
 
@@ -89,7 +101,7 @@ fact through `#lib/cli-command/`.
 Only when the state is `Installed`. Try `remove_file` as the user; on `PermissionDenied`, the root step is
 `[ "$(readlink link)" = '<target we saw>' ] && rm link`, so a link swapped in after we looked can't be what's deleted.
 
-**What counts as ours:** a symlink whose target ends in `.app/Contents/Resources/bin/cmdr`, and whose bundle either
+**What counts as ours:** a symlink whose target ends in `.app/Contents/Helpers/cmdr` or `.app/Contents/Resources/bin/cmdr`, and whose bundle either
 carries a `com.veszelovszki.cmdr*` id or is gone (a moved or deleted Cmdr leaves exactly that dangling link, and the
 user has to be able to remove it). A lookalike path inside another app's bundle is `TakenByOther`.
 
@@ -110,7 +122,7 @@ under `subprocess::output_within` with a 5-minute deadline that stops `osascript
 for as long as the password dialog is up. The cost: the dialog names `osascript` rather than Cmdr in its title, which
 the `with prompt` sentence makes up for.
 
-**Decision: dev builds change nothing.** Same gate as the reveal handler (`reveal::registration::own_bundle_id`): a
+**Decision: dev builds change nothing.** Same gate as the reveal handler (`prod_instance::platform::macos::own_bundle_id`): a
 build in `target/` would plant a link that dangles on the next `cargo clean`, and a dev build removing the installed
 copy's link would be reaching into a setup it doesn't own. Such a build still READS the state, so its label is honest.
 

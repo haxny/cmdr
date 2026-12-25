@@ -19,7 +19,12 @@ import { paneCanvasFont } from '#lib/font-metrics/pane-font-size.js'
 import { onPaneFontChanged } from '#lib/font-metrics/pane-font.js'
 
 import type { DirStats } from './file-list-utils'
+import { coloredTagCount, tagClusterWidthPx } from '../selection/tag-dots-utils'
+import { tagsCellParts, tagsCellWidthPx } from './tags-cell'
+import { attributesCellText } from './attributes-cell'
+import { nameKindOf } from '#lib/utils/file-extension.js'
 import {
+  getNameColumnText,
   getDirSizeDisplayState,
   LOWER_BOUND_GLYPH,
   extCellText,
@@ -29,12 +34,13 @@ import {
 } from './full-list-utils'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { dateHeaderSortColumn, dateOf, headerLabelKey, type DateColumn } from '../displayed-date'
+import type { ColumnId, OptionalColumn } from './full-list-column-model'
 
-export interface ColumnWidths {
-  ext: number
-  size: number
-  date: number
-}
+/**
+ * The measured Full-view tracks: every optional column but Git, whose width is fixed.
+ * Tags and Attributes measure their header label alone until their cells exist.
+ */
+export type ColumnWidths = Record<Exclude<OptionalColumn, 'git'>, number>
 
 /**
  * Builds the CSS `font` shorthand for `.col-date`, `.col-size`, `.col-ext`
@@ -74,11 +80,11 @@ const HEADER_CHROME_INACTIVE = 0
 const HEADER_FALLBACK_GLYPH = 18
 
 /**
- * The Sort by chevron that shares the date track with its header, always: `DateSortChevron`'s
+ * The Sort by menu button that shares the date track with its header, always: `DateSortMenuButton`'s
  * 12px icon (its padding is canceled by an equal negative margin) plus `.header-date`'s 8px gap.
- * Mirrors `DateSortChevron.svelte` and `FullListHeader.svelte`; change them together.
+ * Mirrors `DateSortMenuButton.svelte` and `FullListHeader.svelte`; change them together.
  */
-const HEADER_DATE_SORT_CHEVRON = 20
+const HEADER_DATE_SORT_MENU_BUTTON = 20
 
 /**
  * Per-cell measurement safety pad in CSS pixels.
@@ -125,6 +131,12 @@ const EXT_CAP_SAMPLE = 'extensionxx'
  * rather than squeezing Name. Measured like `EXT_CAP_SAMPLE`, so it scales too.
  */
 const PROSE_CAP_SAMPLE = 'description'.repeat(3)
+
+/**
+ * The Tags cap: about 24 characters, so a long tag list ellipsizes rather than squeezing Name.
+ * Measured like `EXT_CAP_SAMPLE`, so it scales with the font.
+ */
+const TAGS_CAP_SAMPLE = 'tagname'.repeat(4)
 
 let measureWidthCached: ((text: string) => number) | null = null
 let measureUnavailable = false
@@ -315,6 +327,8 @@ function sizeIconSuffixForEntry(
 export function computeFullListColumnWidths(args: {
   entries: FileEntry[]
   parentDirStats?: DirStats | null
+  /** Whether the ".." row is in sight: it reads `<dir>` while its folder's size is unknown. */
+  showsParentRow?: boolean
   formattedDate: (timestamp: number) => FormattedDate
   sizeDisplayMode: 'smart' | 'logical' | 'physical'
   /** Whether THIS row's folder size is in flux, so the size cell draws an
@@ -349,6 +363,10 @@ export function computeFullListColumnWidths(args: {
   extProse?: boolean
   /** The date header's words when the pane's kind names it otherwise (`ListWords.dateHeader`). */
   dateHeader?: string
+  /** The Tags column is on, so its cells count. Off, the track measures its header alone. */
+  measureTags?: boolean
+  /** The Attributes column is on, so its cells count. Off, the track measures its header alone. */
+  measureAttributes?: boolean
 }): ColumnWidths {
   const {
     entries,
@@ -373,8 +391,10 @@ export function computeFullListColumnWidths(args: {
   if (!measure) {
     return {
       ext: showExtensionInName ? 0 : extFloor(),
+      tags: MIN_SIZE_WIDTH,
       size: MIN_SIZE_WIDTH,
       date: MIN_DATE_WIDTH,
+      attributes: MIN_SIZE_WIDTH,
     }
   }
 
@@ -389,12 +409,14 @@ export function computeFullListColumnWidths(args: {
   let extMax = measure(extHeader ?? tString('fileExplorer.columns.ext')) + chromeFor('extension')
   let sizeMax = measure(tString('fileExplorer.columns.size')) + chromeFor('size')
   // The date header sorts by the requested date (`dateHeaderSortColumn`), so it's active for any
-  // date sort while its label names the date it shows. Its Sort by chevron rides in the same track.
+  // date sort while its label names the date it shows. Its Sort by menu button rides in the same track.
   let dateMax =
     measure(dateHeader ?? tString(headerLabelKey(dateColumn))) +
     chromeFor(dateHeaderSortColumn(sortBy)) +
     (dateFallbackGlyph ? HEADER_FALLBACK_GLYPH : 0) +
-    HEADER_DATE_SORT_CHEVRON
+    HEADER_DATE_SORT_MENU_BUTTON
+  let tagsMax = measure(tString('fileExplorer.columns.tags')) + chromeFor('tags')
+  let attributesMax = measure(tString('fileExplorer.columns.attributes')) + chromeFor('attributes')
 
   // Cap on per-row Ext text width so a single pathological extension can't
   // push the rest of the row off-screen. Compared against the row's text-only
@@ -422,28 +444,36 @@ export function computeFullListColumnWidths(args: {
     isRestricted,
     formattedDate,
     dateColumn,
+    tagsMax,
+    tagsCap: measure(TAGS_CAP_SAMPLE),
+    measureTags: args.measureTags === true,
+    attributesMax,
+    measureAttributes: args.measureAttributes === true,
   })
   extMax = rowResult.extMax
   sizeMax = rowResult.sizeMax
   sizeIconSuffixMax = rowResult.sizeIconSuffixMax
   dateMax = rowResult.dateMax
+  tagsMax = rowResult.tagsMax
+  attributesMax = rowResult.attributesMax
 
   // The ".." row borrows the current folder's recursive size, often the largest
   // number in the listing, so fold it in or the column snaps wider the moment it loads.
-  if (parentDirStats) {
-    const s = shownSize(parentDirStats.shownSize, sizeDisplayMode)
-    if (s !== undefined) {
-      const w = measureNum(sizeCellText(s, sizeFormatOpts)) + sizeIconSuffixMax
-      if (w > sizeMax) sizeMax = w
-    }
+  const parentSize = parentDirStats ? shownSize(parentDirStats.shownSize, sizeDisplayMode) : undefined
+  if (parentSize !== undefined) {
+    sizeMax = Math.max(sizeMax, measureNum(sizeCellText(parentSize, sizeFormatOpts)) + sizeIconSuffixMax)
+  } else if (args.showsParentRow === true) {
+    sizeMax = Math.max(sizeMax, measureNum(tString('fileExplorer.dirSize.dirPlaceholder')))
   }
 
   return {
     // The Ext column is hidden when the extension rides in the Name column, so
     // reserve no width for it (the grid template drops the track to match).
     ext: showExtensionInName ? 0 : Math.max(extFloor(), Math.ceil(extMax + MEASUREMENT_SAFETY_PAD)),
+    tags: Math.ceil(tagsMax + MEASUREMENT_SAFETY_PAD),
     size: Math.max(MIN_SIZE_WIDTH, Math.ceil(sizeMax + MEASUREMENT_SAFETY_PAD)),
     date: Math.max(MIN_DATE_WIDTH, Math.ceil(dateMax + MEASUREMENT_SAFETY_PAD)),
+    attributes: Math.ceil(attributesMax + MEASUREMENT_SAFETY_PAD),
   }
 }
 
@@ -469,14 +499,46 @@ interface FoldEntriesContext {
   isRestricted?: (path: string) => boolean
   formattedDate: (timestamp: number) => FormattedDate
   dateColumn: DateColumn
+  tagsMax: number
+  tagsCap: number
+  measureTags: boolean
+  attributesMax: number
+  measureAttributes: boolean
+}
+
+/** The Tags and Attributes cells of one row, through the same functions the renderer calls. */
+function foldTagsAndAttributes(
+  entry: FileEntry,
+  ctx: Pick<FoldEntriesContext, 'measure' | 'tagsCap' | 'measureTags' | 'measureAttributes'>,
+  max: { tagsMax: number; attributesMax: number },
+): { tagsMax: number; attributesMax: number } {
+  let { tagsMax, attributesMax } = max
+  if (ctx.measureTags) {
+    tagsMax = Math.max(tagsMax, Math.min(tagsCellWidthPx(tagsCellParts(entry.tags), ctx.measure), ctx.tagsCap))
+  }
+  if (ctx.measureAttributes) {
+    const text = attributesCellText(entry.permissions, entry.listedFlags).text
+    if (text) attributesMax = Math.max(attributesMax, ctx.measure(text))
+  }
+  return { tagsMax, attributesMax }
 }
 
 function foldEntries(
   entries: FileEntry[],
   ctx: FoldEntriesContext,
-): { extMax: number; sizeMax: number; sizeIconSuffixMax: number; dateMax: number } {
-  let { extMax, sizeMax, sizeIconSuffixMax, dateMax } = ctx
+): {
+  extMax: number
+  sizeMax: number
+  sizeIconSuffixMax: number
+  dateMax: number
+  tagsMax: number
+  attributesMax: number
+} {
+  let { extMax, sizeMax, sizeIconSuffixMax, dateMax, tagsMax, attributesMax } = ctx
   for (const entry of entries) {
+    const cells = foldTagsAndAttributes(entry, ctx, { tagsMax, attributesMax })
+    tagsMax = cells.tagsMax
+    attributesMax = cells.attributesMax
     const ext = extCellText(entry)
     if (ext) {
       const w = Math.min(ctx.measure(ext), ctx.extCap)
@@ -507,7 +569,7 @@ function foldEntries(
       if (w > dateMax) dateMax = w
     }
   }
-  return { extMax, sizeMax, sizeIconSuffixMax, dateMax }
+  return { extMax, sizeMax, sizeIconSuffixMax, dateMax, tagsMax, attributesMax }
 }
 
 /**
@@ -518,7 +580,7 @@ function foldEntries(
  * row, which on a pane sitting on `~` under ordinary background writes meant a transition every few
  * seconds for a change nobody asked for. So while the rows are the same ones (`sameRows`), Size grows at
  * once but never shrinks; any change to which rows are on screen, or to how they're measured, lets it
- * shrink-wrap again. Ext and the date don't move on index updates, so they always follow `next`.
+ * shrink-wrap again. No other track moves on index updates, so the rest always follow `next`.
  *
  * Returns `previous` itself when nothing moved, so the caller can skip the write.
  */
@@ -528,7 +590,81 @@ export function holdSizeColumnWidth(args: {
   sameRows: boolean
 }): ColumnWidths {
   const { previous, next, sameRows } = args
-  const size = sameRows ? Math.max(previous.size, next.size) : next.size
-  if (size === previous.size && next.ext === previous.ext && next.date === previous.date) return previous
-  return { ext: next.ext, size, date: next.date }
+  const held: ColumnWidths = { ...next, size: sameRows ? Math.max(previous.size, next.size) : next.size }
+  const columns = Object.keys(held) as (keyof ColumnWidths)[]
+  return columns.some((column) => held[column] !== previous[column]) ? held : previous
+}
+
+/**
+ * A `StatusGlyph` after a name (restricted, cold storage): its 12px icon plus its 2px left
+ * margin. Mirrors `StatusGlyph.svelte`; change them together.
+ */
+const NAME_STATUS_GLYPH = 14
+
+/** The `.header-name-ext` gap between the split Name and Ext triggers (`--spacing-sm`). */
+const HEADER_SPLIT_GAP = 8
+
+/** The Git header's floor, at 100 % text size: its short label plus breathing room. */
+const MIN_GIT_WIDTH = 20
+
+/** Every column's drag floor: its header label plus the sort caret's allowance. */
+export type ColumnMinWidths = Record<ColumnId, number>
+
+/**
+ * The narrowest each Full-view column may be dragged (manual mode): its header label with
+ * the active caret's room (`HEADER_CHROME_ACTIVE`) whether or not it's the sorted column, so a
+ * re-sort never clips the label. The date also keeps its Sort by menu button and, when shown,
+ * the fallback glyph; under `showExtensionInName` Name keeps both split triggers. Same
+ * `HEADER_*` contract as `computeFullListColumnWidths`.
+ */
+export function computeFullListMinWidths(args: {
+  dateColumn: DateColumn
+  dateFallbackGlyph?: boolean
+  showExtensionInName?: boolean
+  extHeader?: string
+  dateHeader?: string
+}): ColumnMinWidths {
+  const scale = getEffectiveScale()
+  const measure = getMeasure() ?? ((text: string) => text.length * 7 * scale)
+  const label = (text: string): number => Math.ceil(measure(text) + HEADER_CHROME_ACTIVE + MEASUREMENT_SAFETY_PAD)
+  const ext = label(args.extHeader ?? tString('fileExplorer.columns.ext'))
+  const name = label(tString('fileExplorer.columns.name')) + (args.showExtensionInName ? HEADER_SPLIT_GAP + ext : 0)
+  return {
+    name,
+    git: Math.round(MIN_GIT_WIDTH * scale),
+    ext,
+    tags: label(tString('fileExplorer.columns.tags')),
+    size: label(tString('fileExplorer.columns.size')),
+    date:
+      label(args.dateHeader ?? tString(headerLabelKey(args.dateColumn))) +
+      HEADER_DATE_SORT_MENU_BUTTON +
+      (args.dateFallbackGlyph === true ? HEADER_FALLBACK_GLYPH : 0),
+    attributes: label(tString('fileExplorer.columns.attributes')),
+  }
+}
+
+/**
+ * The widest Name cell among `entries` (a border double-click fits Name to it): the text
+ * the cell renders (`getNameColumnText`, the renderer's own), plus the status glyphs and
+ * the tag cluster that ride after it. `0` when nothing can be measured.
+ */
+export function measureFullListNameWidth(args: {
+  entries: FileEntry[]
+  showExtensionInName: boolean
+  showTags: boolean
+  isRestricted?: (path: string) => boolean
+  /** Whether a `..` row is on screen (its name is the two dots). */
+  includeParentRow?: boolean
+}): number {
+  const measure = getMeasure()
+  if (!measure) return 0
+  let widest = args.includeParentRow === true ? measure('..') : 0
+  for (const entry of args.entries) {
+    let w = measure(getNameColumnText(entry.name, nameKindOf(entry), args.showExtensionInName))
+    if (args.isRestricted?.(entry.path) === true) w += NAME_STATUS_GLYPH
+    if (entry.inColdStorage === true) w += NAME_STATUS_GLYPH
+    if (args.showTags) w += tagClusterWidthPx(coloredTagCount(entry.tags))
+    if (w > widest) widest = w
+  }
+  return widest > 0 ? Math.ceil(widest + MEASUREMENT_SAFETY_PAD) : 0
 }

@@ -49,13 +49,15 @@ describe('SearchDialog "Open in pane"', () => {
 
   it('calls onOpenInPane with the new snapshot id, persists to recent searches, and closes the dialog', async () => {
     let openedId: string | null = null
+    let openedInPlace: boolean | null = null
     let closed = false
     const { cleanup } = await mountDialog({
       onClose: () => {
         closed = true
       },
-      onShowAllInMainWindow: (id) => {
+      onShowAllInMainWindow: (id, options) => {
         openedId = id
+        openedInPlace = options.inPlace
       },
     })
     setQuery('*.pdf')
@@ -73,6 +75,8 @@ describe('SearchDialog "Open in pane"', () => {
 
     expect(openedId).toMatch(/^sr-\d+$/)
     expect(closed).toBe(true)
+    // ⌥⏎ keeps the searched folder one tab away; only quick find replaces it in place.
+    expect(openedInPlace).toBe(false)
     expect(addRecentSearchMock).toHaveBeenCalledTimes(1)
     const firstCall = addRecentSearchMock.mock.calls[0] as unknown[] | undefined
     expect(firstCall).toBeDefined()
@@ -161,6 +165,23 @@ describe('SearchDialog "Open in pane"', () => {
     expect(entry.resultCount).toBe(1)
     expect(navigatedTo).toBe('/Users/test/docs/doc.pdf')
 
+    cleanup()
+  })
+
+  it('opens the folder whose path pill was clicked, instead of revealing it in its parent', async () => {
+    const onOpenFolder = vi.fn()
+    const onNavigate = vi.fn()
+    const { overlay, cleanup } = await mountDialog({ onOpenFolder, onNavigate })
+    setQuery('*.pdf')
+    setMode('filename')
+    await seedResults()
+    await tick()
+
+    const pill = [...overlay.querySelectorAll<HTMLElement>('.result-row .pill')].find((p) => p.textContent === 'test')
+    pill?.click()
+
+    expect(onOpenFolder).toHaveBeenCalledExactlyOnceWith('/Users/test')
+    expect(onNavigate).not.toHaveBeenCalled()
     cleanup()
   })
 

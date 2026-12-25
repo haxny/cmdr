@@ -18,20 +18,27 @@ import {
   copyBetweenVolumes,
   deleteFiles,
   moveBetweenVolumes,
-  moveFiles,
   renameByMove,
   trashFiles,
   changeAttributes,
+  startTagRename,
   DEFAULT_VOLUME_ID,
   type Initiator,
 } from '#lib/tauri-commands/index.js'
 import { emit } from '@tauri-apps/api/event'
 import type { ConflictResolution, TransferOperationType, WriteOperationError } from '#lib/file-explorer/types.js'
 import { getSetting } from '#lib/settings/index.js'
-import { pathCrossesArchiveBoundary, pathInsideArchive } from '#lib/file-explorer/pane/volume/archive-paths.js'
-import type { AttributeChangeRequest, ItemKinds, OsJunkFiles, SpaceShortfall } from '#lib/ipc/bindings.js'
+import type {
+  AttributeChangeRequest,
+  ItemKinds,
+  OsJunkFiles,
+  SpaceShortfall,
+  TagRenameRequest,
+} from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { plainText } from '#lib/utils/plain-text.js'
 import { pluralize } from '#lib/utils/pluralize.js'
+import { getUserFriendlyMessage } from './transfer-error-messages'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
 import { OS_JUNK_FILES_SETTING, defaultOsJunkFiles } from './os-junk-files'
@@ -61,6 +68,9 @@ export interface TransferDispatchConfig {
    *  said. Absent (nobody saw the toggle), the `fileOperations.osJunkFiles` default
    *  decides (`os-junk-files.ts`). */
   osJunkFiles?: OsJunkFiles
+  /** Move only: the person confirmed with the line about what the move loses on screen. Absent, the
+   *  backend keeps every original that would lose extra data at the destination. */
+  warnedOfLostStreams?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -69,6 +79,11 @@ export interface TransferDispatchConfig {
   compressPassword?: string
   /** Compress only: a 7z's header encryption (the filenames hide too). Only sent as `true`, with a password. */
   compressEncryptFilenames?: boolean
+  /** Compress only: the originals go once the archive is in place (`compress-move-sources.ts`). */
+  compressMovesSources?: boolean
+  /** Delete only: the compress whose originals these are. The backend keeps the ones that
+   *  changed since it packed them. */
+  packedBy?: string
   /** Per-item sizes for trash progress (from scan or drive index). */
   itemSizes?: number[]
   /** Who triggered this operation: `user` for a person's own action, `aiClient` or `agent` for a
@@ -84,52 +99,19 @@ export interface TransferDispatchConfig {
   folderCount?: number
   /** Change attributes only: what the person touched in the dialog, applied per item in Rust. */
   attributesChange?: AttributeChangeRequest
+  /** Tag rename only: the rename and where it looks, found and applied in Rust. */
+  tagRename?: TagRenameRequest
   /** Trash only: `true` from the person's "Ask Finder to delete" click. Absent, the
    *  `fileOperations.trashThroughFinder` setting decides (`ask-finder.ts`). */
   askFinderToTrash?: boolean
+  /** `true` from the person's "Go on anyway" where nobody can tell a share's links from its folders. */
+  acceptHiddenLinks?: boolean
 }
 
 /** The sources split by kind for the backend's queue summary, when the caller knew. */
 function sourceKindsOf(config: TransferDispatchConfig): ItemKinds | undefined {
   if (config.fileCount === undefined || config.folderCount === undefined) return undefined
   return { files: config.fileCount, folders: config.folderCount }
-}
-
-/**
- * A move whose source OR destination is inside a zip must NOT take the local
- * `moveFiles` fast-path: an archive-inner path isn't a real folder, and the
- * backend fast-path rejects it. Route it through `moveBetweenVolumes`, which
- * resolves the archive boundary and runs the managed archive-edit flow (move
- * into = `{ add }`, move out = extract + `{ delete }`). Source and dest can share
- * the parent drive's `volumeId` (a zip lives on the same drive), so the volume-id
- * comparison alone misses this — the path check is what catches it.
- *
- * **The two sides ask DIFFERENT questions, and swapping them breaks a real flow.**
- * A DESTINATION names a container to write INTO, so it takes the WIDE check: the
- * pane can sit AT `/a/foo.zip` (exactly where Enter on a zip lands you), and F6
- * there is the ordinary way to move something into an archive. A SOURCE is a
- * thing being operated ON, so it takes the NARROW one: moving the `.zip` FILE
- * itself is an ordinary move that must keep the local fast path.
- *
- * The backend encodes the same asymmetry, which is what settles it: `create`
- * uses `path_crosses_archive_boundary` because a new entry's parent can BE the
- * `.zip`, while delete and the move SOURCE use `path_is_inside_archive`
- * (`volume/manager/archive_routing.rs`).
- *
- * Asking narrow on both sides sends an archive-root destination down the local
- * `moveFiles` path, where the backend stats a regular file and refuses with
- * "Destination must be a directory". The source half is what keeps a `.docx` (or
- * `.zip`) move on the fast path, and it is untouched by this.
- */
-export function isVolumeMove(config: TransferDispatchConfig): boolean {
-  if (config.operationType !== 'move') return false
-  const touchesArchive =
-    pathCrossesArchiveBoundary(config.destinationPath ?? '') || config.sourcePaths.some((p) => pathInsideArchive(p))
-  return (
-    config.sourceVolumeId !== DEFAULT_VOLUME_ID ||
-    (config.destVolumeId ?? DEFAULT_VOLUME_ID) !== DEFAULT_VOLUME_ID ||
-    touchesArchive
-  )
 }
 
 export interface TransferStartConfig extends TransferDispatchConfig {
@@ -147,6 +129,14 @@ export interface TransferStartConfig extends TransferDispatchConfig {
  */
 export function holdOperationStartReply(mcpRequestId: string, holdMs: number): void {
   void emit('mcp-response', { requestId: mcpRequestId, holdMs })
+}
+
+/** What the waiting agent hears about a start that was refused: the words a person would read. */
+function whyForAgent(err: unknown, operationType: TransferOperationType): string {
+  if (err instanceof Error) return err.message
+  if (typeof err !== 'object' || err === null || !('type' in err)) return String(err)
+  const { title, message, suggestion } = getUserFriendlyMessage(err as WriteOperationError, operationType)
+  return [title, message, suggestion].map(plainText).join(' | ')
 }
 
 /** How a start ended: named, or refused before it ever ran. */
@@ -179,7 +169,7 @@ export async function startTransferOperation(config: TransferStartConfig): Promi
   } catch (err: unknown) {
     // The op never spawned, so the round-trip fails with no operationId.
     if (config.mcpRequestId) {
-      const message = err instanceof Error ? err.message : String(err)
+      const message = whyForAgent(err, config.operationType)
       void emit('mcp-response', { requestId: config.mcpRequestId, ok: false, error: message })
     }
     // Tauri commands reject with a structured `WriteOperationError` on a
@@ -213,7 +203,7 @@ function resolveOsJunkFiles(config: TransferDispatchConfig): OsJunkFiles {
   return config.osJunkFiles ?? defaultOsJunkFiles(getSetting(OS_JUNK_FILES_SETTING))
 }
 
-/** Trash, delete, and Change attributes: operations on the sources themselves, with no destination. `null` for the rest. */
+/** Trash, delete, Change attributes, and a tag rename: operations on the sources themselves, with no destination. `null` for the rest. */
 function startInPlaceOperation(
   config: TransferDispatchConfig,
   progressIntervalMs: number,
@@ -242,10 +232,20 @@ function startInPlaceOperation(
       config.initiator,
     )
   }
+  if (config.operationType === 'tag') {
+    if (!config.tagRename) return Promise.reject(new Error('a tag rename start carries no rename'))
+    return startTagRename(config.sourceVolumeId, config.tagRename, progressIntervalMs, config.initiator)
+  }
   if (config.operationType === 'delete') {
     return deleteFiles(
       config.sourcePaths,
-      { progressIntervalMs, previewId: config.previewId, sourceKinds },
+      {
+        progressIntervalMs,
+        previewId: config.previewId,
+        sourceKinds,
+        packedBy: config.packedBy,
+        acceptHiddenLinks: config.acceptHiddenLinks,
+      },
       config.sourceVolumeId,
       config.initiator,
     )
@@ -278,6 +278,8 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       compressionLevel,
       sourceKinds,
       osJunkFiles,
+      warnedOfLostStreams: config.warnedOfLostStreams ?? false,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.
     if (config.newName !== undefined) {
@@ -290,31 +292,14 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
         config.initiator,
       )
     }
-    // Volume move (MTP or other non-local); backend handles same-volume, cross-volume, etc.
-    if (isVolumeMove(config)) {
-      return moveBetweenVolumes(
-        config.sourceVolumeId,
-        config.sourcePaths,
-        config.destVolumeId ?? DEFAULT_VOLUME_ID,
-        config.destinationPath ?? '',
-        volumeMoveConfig,
-        config.initiator,
-      )
-    }
-    // Local-to-local move
-    return moveFiles(
+    // The one move door: the backend picks the route (the local engine for a local move,
+    // same-volume, cross-volume, both directions across a `.zip`), so nothing here asks which.
+    return moveBetweenVolumes(
+      config.sourceVolumeId,
       config.sourcePaths,
+      config.destVolumeId ?? DEFAULT_VOLUME_ID,
       config.destinationPath ?? '',
-      {
-        conflictResolution: config.conflictResolution,
-        progressIntervalMs,
-        maxConflictsToShow,
-        previewId: config.previewId,
-        preKnownConflicts: config.preKnownConflicts ?? [],
-        destinationName: config.destinationName,
-        sourceKinds,
-        osJunkFiles,
-      },
+      volumeMoveConfig,
       config.initiator,
     )
   }
@@ -349,6 +334,7 @@ function dispatchCopy(
       spaceShortfall: config.spaceShortfall ?? 'refuse',
       sourceKinds,
       osJunkFiles,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     },
     config.initiator,
   )
@@ -360,7 +346,9 @@ function dispatchCopy(
  * local and (later) remote sources; the backend seeds a valid empty archive then packs.
  * The inner-conflict policy is moot (a fresh zip has no entries and two sources
  * in one folder can't share a name), so `overwrite` is a safe constant; an
- * existing target FILE was already resolved in the dialog.
+ * existing target FILE was already resolved in the dialog. A compress that MOVES
+ * its sources asks for `rename` instead: two same-named sources (a search
+ * result's) then both go in, so no original it removes is missing from the archive.
  */
 function dispatchCompress(
   config: TransferDispatchConfig,
@@ -375,12 +363,14 @@ function dispatchCompress(
     config.destVolumeId ?? DEFAULT_VOLUME_ID,
     config.destinationPath ?? '',
     {
-      conflictResolution: 'overwrite',
+      conflictResolution: config.compressMovesSources ? 'rename' : 'overwrite',
       progressIntervalMs,
       maxConflictsToShow,
       previewId: config.previewId,
       compressionLevel,
       osJunkFiles,
+      rememberOriginals: config.compressMovesSources ?? false,
+      acceptHiddenLinks: config.acceptHiddenLinks,
     },
     config.compressPassword
       ? { password: config.compressPassword, ...(config.compressEncryptFilenames ? { encryptFilenames: true } : {}) }

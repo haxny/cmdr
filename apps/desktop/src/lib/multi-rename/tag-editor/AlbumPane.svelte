@@ -2,7 +2,7 @@
     /**
      * The Tags window's left pane: the tags the files share, one row per field (Name | Value), drawn with the file
      * panes' own row classes (`app-file-list.css`), row height (the density setting) and font, so it reads exactly
-     * like a file pane. The cursor moves with the list keys; F2 or Enter (`tags.edit`) edits the cursor row's value
+     * like a file pane. The cursor moves with the list keys; F2 or Enter (`tags.editValue`) edits the cursor row's value
      * in place (`TagValueEditor`), and Tab (`tags.switchPane`) goes to the Tracks pane. A row whose files differ
      * holds «multiple values» followed by every value; it sends nothing while the marker (or the «…and N more» tail)
      * is in the text, and once they are deleted the text left is set on every file (`parseSharedEdit`), or on the
@@ -280,10 +280,10 @@
             onSwitchPane()
             return
         }
-        if (eventMatchesCommand(e, 'tags.edit')) {
+        if (eventMatchesCommand(e, 'tags.editValue')) {
             claimKey(e)
             // Enter is no menu key, so only F2 can have arrived by the menu too.
-            if (e.key === 'Enter' || isEcho?.('tags.edit') !== true) openEditor(at)
+            if (e.key === 'Enter' || isEcho?.('tags.editValue') !== true) openEditor(at)
             return
         }
         if (answerTypedKey(e)) return

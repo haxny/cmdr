@@ -223,6 +223,10 @@
   "@menu.edit.searchFiles": {
     "sourceHash": "149a9d1"
   },
+  "menu.edit.quickFind": "Sök i den här mappen och undermappar…",
+  "@menu.edit.quickFind": {
+    "sourceHash": "bd112f1"
+  },
   "menu.select.all": "Markera allt",
   "@menu.select.all": {
     "sourceHash": "1fc9a38"
@@ -283,9 +287,37 @@
   "@menu.view.showHiddenFiles": {
     "sourceHash": "b5ede7f"
   },
+  "menu.view.columns": "Kolumner",
+  "@menu.view.columns": {
+    "sourceHash": "53aade7"
+  },
+  "menu.view.column.tags": "Visa kolumnen Taggar",
+  "@menu.view.column.tags": {
+    "sourceHash": "3fc162b"
+  },
+  "menu.view.column.size": "Visa kolumnen Storlek",
+  "@menu.view.column.size": {
+    "sourceHash": "af591cc"
+  },
+  "menu.view.column.date": "Visa kolumnen Datum",
+  "@menu.view.column.date": {
+    "sourceHash": "a648f10"
+  },
+  "menu.view.column.attributes": "Visa kolumnen Attribut",
+  "@menu.view.column.attributes": {
+    "sourceHash": "ccf9788"
+  },
+  "menu.view.autoColumnWidths": "Automatisk kolumnbredd",
+  "@menu.view.autoColumnWidths": {
+    "sourceHash": "7529b8e"
+  },
   "menu.view.sortBy": "Sortera efter",
   "@menu.view.sortBy": {
     "sourceHash": "c912902"
+  },
+  "menu.view.filterByTag": "Filtrera efter tagg…",
+  "@menu.view.filterByTag": {
+    "sourceHash": "ce78a9f"
   },
   "menu.view.zoom": "Zoom",
   "@menu.view.zoom": {
@@ -332,6 +364,10 @@
   "@menu.view.suggestedOps": {
     "sourceHash": "1a1f5b9"
   },
+  "menu.view.aiActivity": "AI-aktivitet",
+  "@menu.view.aiActivity": {
+    "sourceHash": "004ebca"
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -360,6 +396,14 @@
   "menu.sort.dateAdded": "Tilläggsdatum",
   "@menu.sort.dateAdded": {
     "sourceHash": "3321b9f"
+  },
+  "menu.sort.tags": "Taggar",
+  "@menu.sort.tags": {
+    "sourceHash": "1331275"
+  },
+  "menu.sort.attributes": "Attribut",
+  "@menu.sort.attributes": {
+    "sourceHash": "4b0ed88"
   },
   "menu.sort.ascending": "Stigande",
   "@menu.sort.ascending": {
@@ -823,6 +867,10 @@
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
   },
+  "menu.file.tags": "Taggar…",
+  "@menu.file.tags": {
+    "sourceHash": "449cf54"
+  },
   "menu.file.changeAttributes": "Ändra attribut…",
   "@menu.file.changeAttributes": {
     "sourceHash": "c7bcb70"
@@ -866,5 +914,77 @@
   "menu.queue.rollback": "Ångra…",
   "@menu.queue.rollback": {
     "sourceHash": "3a943f5"
+  },
+  "menu.tray.noTransfers": "Inga överföringar pågår",
+  "@menu.tray.noTransfers": {
+    "sourceHash": "6221aed"
+  },
+  "menu.tray.transfer.copyTo": "Kopierar till {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "sourceHash": "53bd523"
+  },
+  "menu.tray.transfer.copy": "Kopierar",
+  "@menu.tray.transfer.copy": {
+    "sourceHash": "82bc68a"
+  },
+  "menu.tray.transfer.moveTo": "Flyttar till {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "sourceHash": "9a6528e"
+  },
+  "menu.tray.transfer.move": "Flyttar",
+  "@menu.tray.transfer.move": {
+    "sourceHash": "8dac743"
+  },
+  "menu.tray.transfer.compressTo": "Komprimerar till {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "sourceHash": "8acc48b"
+  },
+  "menu.tray.transfer.compress": "Komprimerar",
+  "@menu.tray.transfer.compress": {
+    "sourceHash": "c4c202f"
+  },
+  "menu.tray.transfer.delete": "Raderar",
+  "@menu.tray.transfer.delete": {
+    "sourceHash": "21ed2f9"
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Flyttar till Papperskorgen} other {Flyttar till papperskorgen}}",
+  "@menu.tray.transfer.trash": {
+    "sourceHash": "2be74c8"
+  },
+  "menu.tray.transfer.archiveEdit": "Uppdaterar ett arkiv",
+  "@menu.tray.transfer.archiveEdit": {
+    "sourceHash": "6dffa94"
+  },
+  "menu.tray.transfer.tag": "Ändrar taggar",
+  "@menu.tray.transfer.tag": {
+    "sourceHash": "246884b"
+  },
+  "menu.tray.transfer.sync": "Synkroniserar mappar",
+  "@menu.tray.transfer.sync": {
+    "sourceHash": "530b68b"
+  },
+  "menu.tray.transfer.attributes": "Ändrar attribut",
+  "@menu.tray.transfer.attributes": {
+    "sourceHash": "8625d67"
+  },
+  "menu.tray.transferProgress": "{label} · {percent} %",
+  "@menu.tray.transferProgress": {
+    "sourceHash": "5e73dc0"
+  },
+  "menu.tray.transferPaused": "{label} · Pausad",
+  "@menu.tray.transferPaused": {
+    "sourceHash": "9416693"
+  },
+  "menu.tray.transferWaiting": "{label} · Väntar",
+  "@menu.tray.transferWaiting": {
+    "sourceHash": "0f64e8b"
+  },
+  "menu.tray.moreTransfers": "{count} till…",
+  "@menu.tray.moreTransfers": {
+    "sourceHash": "8da7c46"
+  },
+  "menu.tray.quit": "{platform, select, windows {Avsluta Cmdr} other {Avsluta Cmdr}}",
+  "@menu.tray.quit": {
+    "sourceHash": "af7cf85"
   }
 }

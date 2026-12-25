@@ -3,11 +3,15 @@
 //!
 //! ```text
 //! CMDR_NAS_PASSWORD=… cargo run --release -p cmdr-smb --example tag_sweep_bench -- \
-//!     <host> <share> <user> <scratch dir in the share> <seed N | sweep [mount path] | clean>
+//!     <host> <share> <user> <scratch dir in the share> <seed N | sweep [mount path] | clean> \
+//!     [--inflight N]
 //! ```
 //!
+//! `CMDR_TAG_POOL_SIZE=N` sets how many extra sessions a sweep spreads over (default 4, the app's; 1 is
+//! the main session alone, what a sweep cost before `tag_pool.rs`). `--inflight N` reads N chunks at once.
+//!
 //! `seed` makes the folder and N files, 5% of them tagged. `sweep` runs the same 500-path
-//! chunks `pane/file-operations/tag-sweep.ts` sends. `clean` removes the folder. It touches nothing else.
+//! chunks the backend sweep reads (`TAG_CHUNK` in `cmdr-listing`'s `fact_sweep.rs`). `clean` removes the folder. It touches nothing else.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::host::VolumeHost;
@@ -20,7 +24,7 @@ const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
 /// macOS's own plist for `["Red\n6"]`.
 const RED: &[u8] =
     b"bplist00\xa1\x01URed\n6\x08\x0a\0\0\0\0\0\0\x01\x01\0\0\0\0\0\0\0\x02\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x10";
-/// `TAG_SWEEP_CHUNK` in `pane/file-operations/tag-sweep.ts`.
+/// `TAG_CHUNK` in `cmdr-listing`'s `fact_sweep.rs`.
 const SWEEP_CHUNK: usize = 500;
 const RUNS: usize = 3;
 const MOUNT_ROOT: &str = "/Volumes/tag-sweep-bench";
@@ -50,7 +54,20 @@ fn report(label: &str, files: usize, took: Duration, slowest: Duration) {
 
 #[tokio::main]
 async fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // `--inflight N`: sweep chunks read at once. The app's `TAG_READS` budget allows four; the default
+    // is one after another, as the 2026-10-31 numbers were taken.
+    let mut inflight = 1;
+    if let Some(at) = args.iter().position(|arg| arg == "--inflight") {
+        inflight = args.get(at + 1).and_then(|n| n.parse().ok()).unwrap_or_else(|| usage());
+        args.drain(at..at + 2);
+    }
+    // `--every K`: every Kth seeded file is tagged (default 20, 5%). `sweep` must be given the same K.
+    let mut every = 20;
+    if let Some(at) = args.iter().position(|arg| arg == "--every") {
+        every = args.get(at + 1).and_then(|n| n.parse().ok()).unwrap_or_else(|| usage());
+        args.drain(at..at + 2);
+    }
     let [host, share, user, scratch, command, rest @ ..] = args.as_slice() else {
         usage();
     };
@@ -75,7 +92,7 @@ async fn main() {
                 .map(|i| async move {
                     let file = child(scratch, &format!("file-{i:05}.txt"));
                     volume.create_file(&file, b"x").await.expect("create");
-                    if i % 20 == 0 {
+                    if i % every == 0 {
                         volume.write_xattr(&file, TAGS, RED).await.expect("tag");
                     }
                 })
@@ -94,14 +111,21 @@ async fn main() {
                     let started = Instant::now();
                     let mut slowest = Duration::ZERO;
                     let mut tagged = 0;
-                    for chunk in paths.chunks(SWEEP_CHUNK) {
-                        let chunk_started = Instant::now();
-                        let answers = volume.read_xattr_many(chunk, TAGS, mode).await;
-                        slowest = slowest.max(chunk_started.elapsed());
+                    let volume = &volume;
+                    let mut results = futures_util::stream::iter(paths.chunks(SWEEP_CHUNK))
+                        .map(|chunk| async move {
+                            let chunk_started = Instant::now();
+                            let answers = volume.read_xattr_many(chunk, TAGS, mode).await;
+                            (answers, chunk_started.elapsed())
+                        })
+                        .buffer_unordered(inflight);
+                    while let Some((answers, took)) = results.next().await {
+                        slowest = slowest.max(took);
                         tagged += answers.iter().filter(|answer| matches!(answer, Ok(Some(_)))).count();
                         assert!(answers.iter().all(Result::is_ok), "a read failed");
                     }
-                    assert_eq!(tagged, paths.len() / 20, "the seed's 5% read back");
+                    drop(results);
+                    assert_eq!(tagged, paths.len().div_ceil(every), "the seed's tagged files read back");
                     report(&format!("run {run}: {label}"), paths.len(), started.elapsed(), slowest);
                 }
                 // The mount half reads xattrs through the OS, which only the Unixes offer this way.

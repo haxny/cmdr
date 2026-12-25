@@ -22,8 +22,8 @@ use cmdr_menu::context::click::{ContextClick, context_click};
 use cmdr_menu::context::file::{FileMenuFacts, PaneFacts, TargetFacts, file_menu};
 use cmdr_menu::context::image_index::ImageIndexMenuState;
 use cmdr_menu::context::popups::{
-    BreadcrumbVolume, DetachWord, PaneSide, QueueRowMenuEntry, breadcrumb_menu, date_sort_menu, function_key_bar_menu,
-    parent_row_menu, queue_row_menu, tab_menu, viewer_text_menu,
+    BreadcrumbVolume, DetachWord, HeaderColumns, PaneSide, QueueRowMenuEntry, breadcrumb_menu, function_key_bar_menu,
+    header_sort_menu, parent_row_menu, queue_row_menu, tab_menu, viewer_text_menu,
 };
 use cmdr_menu::labels::SameKindTarget;
 use cmdr_menu::page::context::page_rows;
@@ -38,7 +38,7 @@ pub const POPUP_COMMANDS: &[&str] = &[
     "show_breadcrumb_context_menu",
     "show_parent_row_context_menu",
     "show_tab_context_menu",
-    "show_date_sort_menu",
+    "show_header_sort_menu",
     "show_function_key_bar_context_menu",
     "show_viewer_context_menu",
     "show_queue_row_context_menu",
@@ -52,6 +52,7 @@ pub(crate) struct ContextModel {
     /// The primary right-clicked path (`MenuContext.path`), or `..`'s parent.
     path: String,
     volume_id: String,
+    volume_root: Option<String>,
     volume_name: String,
     /// The window label the last popup went up over.
     window: String,
@@ -116,6 +117,7 @@ struct BreadcrumbArgs {
     shortcuts: ContextMenuShortcuts,
     eject_volume_id: Option<String>,
     eject_volume_name: Option<String>,
+    eject_volume_root: Option<String>,
     #[serde(default)]
     offer_eject_all: bool,
 }
@@ -137,9 +139,10 @@ struct TabArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct DateSortArgs {
+struct HeaderSortArgs {
     pane: PaneSide,
     requested: Option<SortColumn>,
+    columns: Option<HeaderColumns>,
     anchor: Option<Anchor>,
 }
 
@@ -211,6 +214,7 @@ impl DemoMenu {
                     _ => None,
                 };
                 let rows = breadcrumb_menu(volume);
+                c.volume_root = a.eject_volume_root;
                 (c.volume_id, c.volume_name) = match (a.eject_volume_id, a.eject_volume_name) {
                     (Some(id), Some(name)) => (id, name),
                     _ => (String::new(), String::new()),
@@ -230,9 +234,9 @@ impl DemoMenu {
                     None,
                 )
             }
-            "show_date_sort_menu" => {
-                let a: DateSortArgs = parse(command, args)?;
-                (date_sort_menu(a.pane, a.requested), shortcutless, a.anchor)
+            "show_header_sort_menu" => {
+                let a: HeaderSortArgs = parse(command, args)?;
+                (header_sort_menu(a.pane, a.requested, a.columns), shortcutless, a.anchor)
             }
             "show_function_key_bar_context_menu" => (function_key_bar_menu(), shortcutless, None),
             "show_viewer_context_menu" => {
@@ -267,9 +271,6 @@ impl DemoMenu {
             to: "main".to_string(),
         };
         match click {
-            ContextClick::Command { command_id, .. } => {
-                to_main("execute-command", json!({ "commandId": command_id, "road": "relay" }))
-            }
             ContextClick::RowCommand { command_id, .. } => to_main(
                 "execute-command",
                 json!({ "commandId": command_id, "road": "contextMenu" }),
@@ -296,7 +297,7 @@ impl DemoMenu {
             ContextClick::Volume(_) if c.volume_id.is_empty() => Click::Nothing,
             ContextClick::Volume(action) => to_main(
                 "volume-context-action",
-                json!({ "action": action.wire(), "volumeId": c.volume_id, "volumeName": c.volume_name }),
+                json!({ "action": action.wire(), "volumeId": c.volume_id, "volumeName": c.volume_name, "volumeRoot": c.volume_root }),
             ),
             ContextClick::ViewerText(action) => Click::Emit {
                 event: "viewer-context-menu-action".to_string(),
@@ -310,6 +311,9 @@ impl DemoMenu {
             },
             ContextClick::DateSort { pane, column } => {
                 to_main("date-sort-menu-pick", json!({ "pane": pane, "column": column }))
+            }
+            ContextClick::FullColumns { pane, pick } => {
+                to_main("full-columns-pick", json!({ "pane": pane, "pick": pick }))
             }
         }
     }

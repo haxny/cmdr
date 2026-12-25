@@ -7,8 +7,11 @@ helpers, the allowlist), see `checks/CLAUDE.md`.
 ## Quick start
 
 ```bash
-# Run all checks (excludes slow checks by default)
+# Run what this branch can affect (per milestone and before landing)
 pnpm check
+
+# Run every default lane, whatever the branch touches
+pnpm check --all
 
 # Run a specific check (accepts ID or nickname)
 pnpm check clippy
@@ -20,7 +23,10 @@ pnpm check rustfmt clippy
 pnpm check rust
 pnpm check website
 
-# Run only slow checks
+# The same, plus the slow lanes the branch can affect (E2E, Linux tests, disk images)
+pnpm check --include-slow
+
+# Run only the slow checks, all of them
 pnpm check --only-slow
 
 # Run only the curated fast pre-commit lane (~6 s)
@@ -48,12 +54,12 @@ log").
 - **`--ci`**: Disable auto-fixing (for CI)
 - **`-v`, `--verbose`**: Print a line per check instead of the collapsed summary, and every check's output whole instead
   of an excerpt (details below); `--ci` implies it
-- **`--include-slow`**: Include slow checks (excluded by default)
-- **`--only-slow`**: Run only slow checks
+- **`--include-slow`**: Add the slow checks the branch can affect (§ "Branch scoping"); with `--all`, every slow check
+- **`--only-slow`**: Run only the slow checks, all of them
 - **`--fast`**: Run only the curated fast pre-commit check set. Errors out with `--include-slow` / `--only-slow`; named
   checks bypass both
-- **`pre-land`** (positional): `--fast` plus what CI catches beyond it, scoped to the branch (§ "The pre-land preset").
-  **`--with-fixtures`** adds the Docker fixture lane to it
+- **`--all`**: Run the whole suite, not only what the branch can affect (§ "Branch scoping")
+- **`--with-fixtures`**: Add the Docker fixture lane to a branch-scoped run
 - **`--fresh`**: Bypass the input-fingerprint cache: run everything selected, then refresh it. The way to re-run a named
   `CachedWhenNamed` lane on unchanged inputs
 - **`--exact`**: Run only the selected checks, without the whole-repo doc lanes a scoped run adds (§ "Scoped runs")
@@ -63,6 +69,8 @@ log").
 - **`--graph-format`**: Graph output: `tree` (default, colored terminal), `mermaid`, `dot`
 - **`--docs-graph`**: Render the doc-discoverability tree (rooted at the repo-root `CLAUDE.md`) with per-doc usage, and
   exit
+- **`--module-map`**: Print the app crate's top-level module map (what each module uses, what uses it, the two-way
+  pairs, and the circles) and exit: `checks/DETAILS.md` § "Two-way module pairs"
 - **`--ensure-e2e-binary`**: Build the E2E binary unless the one on disk was built from this tree, print its path as the
   only stdout line (progress on stderr), and exit. The i18n screenshot run starts with it, so it can never launch a
   stale binary. Waits out a warming worktree, skips the main-clone guard (a build writes nothing tracked), and `--fresh`
@@ -187,7 +195,7 @@ pnpm check [flags]
           LoadRunnerSources()        #   parse the checks package: which runner files each check reaches
         per check: FingerprintFor()  #   hash its Inputs ∪ GlobalInputs ∪ its own runner sources
         split selected -> toRun / cached  # cache hit = entry fingerprint matches
-    -> pruneStaleRcguIfNeeded()      # drop superseded debug objects in target/debug/deps (a cargo lane must run)
+    -> pruneTargetIfNeeded()         # drop superseded units and debug objects in target/ (a cargo lane must run)
     -> ensurePnpmDependencies()      # pnpm install once at root (skipped if all node checks cached)
     -> setupStackOrchestratorIfNeeded() # fixture Docker up only if a NON-cached check NeedsContainers
     -> Runner.Run():
@@ -207,9 +215,13 @@ pnpm check [flags]
 
 - **`main.go`**: Entry point: flag parsing, root dir discovery, pnpm gating, runner delegation
 - **`select.go`**: Check selection: named checks, app and tech selectors, and the doc lanes a scoped run adds
-- **`preland.go`**: the `pre-land` preset and its branch scoping (§ "The pre-land preset"); `lane_flags.go` rejects lane
-  flags that don't combine
+- **`branch_scope.go`**: what a plain `pnpm check` adds, drops, and narrows for the branch (§ "Branch scoping");
+  `lane_flags.go` rejects lane flags that don't combine
+- **`landing_notice.go`**: the closing lines naming what warns here and goes red in CI (`CheckResult.BlocksLanding`)
+- **`pass-cache/`**: `package main` CLI (`promote`) the `pre-remove` worktree hook runs to hand cached passes back to
+  the main clone (§ "Handing passes back to the main clone")
 - **`runner.go`**: Parallel executor: CPU-weighted admission gate, dependency graph, fail-fast, live TTY status line
+- **`shared_cpu.go`** + **`cpubudget/`**: the cores all runs on the machine share (§ "The shared CPU budget")
 - **`graph.go`**: `--graph` renderer: dependency forest with CPU weights, size lanes, and median wall-time from the
   stats CSV (tree / mermaid / dot)
 - **`stats.go`**: CSV stats logging: one row per check to `check-log.csv` (`logCheckStats`), plus one row per individual
@@ -236,8 +248,11 @@ pnpm check [flags]
   auto-fixer rewrote (§ "The auto-fix notice")
 - **`torn_target_notice.go`**: Scans failed lanes for an inconsistent `target/` and, when it finds one, says so last so
   the reader doesn't revert a good change (§ "The inconsistent-`target/` notice")
-- **`rcgu_prune.go`**: Deletes superseded `.rcgu.o` generations from `target/debug/deps` before the cargo lanes (§ "The
-  stale-debug-object prune")
+- **`target_prune.go`**: Runs `targetprune/` on `target/` before the cargo lanes (§ "The `target/` prune")
+- **`targetprune/`**: Library: what's superseded in a host `target/`, and its removal. `target-prune/` is the thin
+  `package main` CLI onto it (`<target-dir> [--dry-run]`) that the `pre-create` worktree hook runs on the main clone
+- **`targetseed/`**: Library: the one seed of third-party Rust artifacts new worktrees clone. `target-seed/` is the CLI
+  the `target-seed` worktree hook runs. Mechanism: `scripts/worktree-hooks/DETAILS.md` § "The target seed"
 - **`ensure_e2e_binary.go`**: `--ensure-e2e-binary`, the E2E binary the i18n screenshots run against
 - **`colors.go`**: ANSI color constants
 - **`utils.go`**: `findRootDir()` (walks up until `apps/desktop/src-tauri/Cargo.toml` is found)
@@ -255,8 +270,9 @@ pnpm check [flags]
   runner builds for Windows, which `scripts-go-vet` holds it to (a `GOOS=windows` pass over this module)
 - **`stack-lease/`**: Thin `package main` CLI onto `stacklease` (`acquire`/`release`/`reconcile`/`status`, each taking
   the stack name first) that the bash scripts shell out to
-- **`linux-cache/`**: `package main` CLI (`seed` / `promote`) that `scripts/worktree-hooks/` shells out to, handing the
-  Linux lanes' target volume between the main clone and a worktree with the lanes' own names and labels from `checks`.
+- **`linux-cache/`**: `package main` CLI (`promote`) that the `pre-remove` worktree hook shells out to, handing a merged
+  worktree's Linux target volume back to the main clone through the lanes' own copy, names, and labels from `checks`
+  (`checks/desktop-rust-linux-cache-handoff.go`, which also seeds a worktree's volume on its first Linux lane run).
   Outside `checks/` because no check reaches it, so the cache has nothing to fingerprint it for. Each handoff
   cross-builds `target-sweep/` and runs it in the copy container
 - **`targetsweep/`**: Library: the Linux target volume's mark-and-sweep (stream parsing, the pure `plan`, the filesystem
@@ -305,13 +321,35 @@ counted as failed. Dependencies not in the selected run set are treated as satis
 `pnpm check --graph` (every check currently has ≤1 dependency, so it renders as a clean forest rooted at `oxfmt` /
 `rustfmt` / `gofmt`).
 
-**CPU-weighted admission:** Instead of a count semaphore, `tryStartPending` admits a check only when
-`sum(running CpuWeight) + weight ≤ NumCPU` (`runner.go`). A check first clears its dependencies (`canStart`), then the
-weight gate; if deps are ready but the budget is full it stays `Pending` and retries once a running check frees its
-weight. The `usedWeight == 0` clause lets an over-budget check run alone rather than deadlock. This keeps two CPU-heavy
-checks (e.g. `svelte-tests` w11 + `clippy`-cold w8) from piling up and oversubscribing the machine, while light checks
-(the `eslint-typecheck-{svelte,typescript}` passes w2, the Docker checks) overlap freely. See the Key decision below and
-`docs/notes/check-cpu-contention.md`.
+**CPU-weighted admission:** `CpuWeight` is a check's average busy cores. `tryStartPending` clears a check's dependencies
+(`canStart`), then its `Exclusive` resource, then its cores. A light check (weight 1, or `IsFast`) needs this run's
+running weights to fit in `NumCPU`; the `usedWeight == 0` clause lets an over-budget check run alone rather than
+deadlock. A heavy one takes its cores from the budget all runs on the machine share.
+
+### The shared CPU budget
+
+Every run used to budget all 16 cores for itself, so heavy lanes of different worktrees overlapped 48% of the time (14
+days up to 2026-12-22) and the load passed 120. Now `cpubudget/` holds one budget for the machine, `NumCPU` cores, in
+`~/.local/share/check-runner/cmdr/cpu-budget/` (`shared_cpu.go` wires it in).
+
+- **A core is a file, and holding it is holding its lock** (`filelock`). The kernel drops a dead process's locks, so a
+  killed run frees its cores with no cleanup. Gotcha: tools a `kill -9` orphaned keep running without a share until they
+  finish.
+- **One request collects at a time**, the holder of `queue.lock`; the rest wait behind it. So two half-served requests
+  can't wait for each other, and small requests can't keep passing a big one.
+- **❗ Shared cores come last**: after dependencies, Docker leases, and `Exclusive`. Nothing that holds cores waits for
+  something another lane takes before its cores, so there's no cycle. Cargo's own lock is safe too: whoever holds it is
+  already running.
+- **A waiting lane holds none of its run's cores**, so light lanes keep going. After 5 s, then every 2 min, the run
+  prints what the lane waits for and who has it. The wait isn't in the logged duration.
+- **Tools keep to their weight** (`CapLaneCores`): cargo gets `CARGO_BUILD_JOBS` (8, `CargoLaneCores`; `rustdoc` and
+  `fuzz-compile` 4), the Linux container too, and vitest its `CMDR_TEST_WORKERS`. A changed job count rebuilds nothing.
+  nextest keeps 16 threads, since its tests mostly wait: that's what averages 8 cores.
+- **The run and all it starts are at `nice` 10** (not `--fast`), so the apps in use come first.
+- **CI gets none of it** (`--ci`): no budget, caps, or priority. If the budget's folder can't be used, a run says so and
+  checks anyway. `CMDR_CHECK_CPU_BUDGET=<cores>` resizes it for one run; `0` switches it off.
+
+Measurements, and why each number: `docs/notes/check-cpu-contention.md` § "Runs in several worktrees".
 
 **Mothballing a check:** `CheckDefinition.Disabled` holds the REASON a check stopped gating anyone, and
 `FilterDisabledChecks` (first in `applyLaneFilters`, so every later lane sees a set it has already left) drops it from a
@@ -392,13 +430,13 @@ would weaken.
 stint as a failing pre-release gate. **Why**: the raw byte total isn't worth blocking a release on. Before 0.64.0 the
 breakdown showed 74% of the bundle is locale catalogs, which the app embeds brotli-compressed (about 1% of the binary)
 and loads per window, so the total mostly tracks translation volume, not what a user pays at startup. A gate there only
-ever asked for a baseline refresh (David's call, 2026-12-10). It still runs in a default `pnpm check` and by name, and
-warns past the 10% band.
+ever asked for a baseline refresh (David's call, 2026-12-10). It warns past the 10% band: with `--all`, by name, and on
+a branch that changes the frontend's dependencies or build config (`OffBranchRuns`, § "Branch scoping").
 
-**CI-only checks:** `CIOnly: true` marks checks that run only in `--ci` mode (currently `cargo-udeps`, `jscpd-rust`, and
-the four real-API `<provider>-smoke` lanes). They're silently dropped from local runs (no SKIPPED line) and are not
-pulled in by `--include-slow` or `--only-slow`. Escape hatch: an explicit `pnpm check cargo-udeps` always runs, so you
-can verify locally before pushing.
+**CI-only checks:** `CIOnly: true` marks checks that run only in `--ci` mode (currently `cargo-udeps` and the five
+real-API `<provider>-smoke` lanes). They're silently dropped from local runs (no SKIPPED line) and are not pulled in by
+`--include-slow` or `--only-slow`. Escape hatch: an explicit `pnpm check cargo-udeps` always runs, so you can verify
+locally before pushing.
 
 **Self-contained E2E checks:** `desktop-e2e-playwright` manages the full lifecycle (build the binary, create per-shard
 fixtures, start N Tauri instances, run N Playwright processes in parallel, cleanup). The build is fingerprinted and
@@ -635,13 +673,29 @@ form that would). The doc-scanning lanes take `wholeRepoInputs` and still see ev
 `svelte-tests` is not the next step. `ci-coverage` rule 4 validates an exclusion's static prefix the same as an
 include's, so a stale one still fails.
 
-**What's cached:** only `StatusOK` (not warn) results. Failures, warns, and skips always re-run AND drop any stale cache
-entry. Warns aren't cached because warn-only checks are cheap and their messages are the product, not a verdict.
+### Handing passes back to the main clone
+
+A new worktree starts from the main clone's cache file, and checks don't run in the main clone, so its copy only gets
+newer through the `pre-remove` worktree hook (`pass-cache/`). For each check, the hook copies the worktree's pass when
+its fingerprint equals the one the main clone's tree has at that moment, and it's newer than what's there.
+
+**Decision: the fingerprint decides, not whether the branch landed.** Why: a batch land cherry-picks branches, so git
+ancestry says "not merged" about content that's on `main`; and a pass on exactly the main clone's inputs is true whoever
+recorded it. An unlanded branch hands over only what it shares with `main`. Two kinds of pass need care, and the key
+covers both: a narrowed Rust pass has its scope in the key and is compared with the FULL fingerprint, so it never
+matches; a `KeyedOnBranchBase` pass has the base commit in it, so it matches only at that same base.
+
+### What's cached
+
+Only `StatusOK` (not warn) results. Failures, warns, and skips always re-run AND drop any stale cache entry. Warns
+aren't cached because warn-only checks are cheap and their messages are the product, not a verdict.
 
 **Flags / escape hatches:**
 
-- `pnpm check` is cache-aware by default (all lanes: `--fast`, `--include-slow`, `--only-slow`). `--include-slow` thus
-  means "affected slow checks too".
+- `pnpm check` is cache-aware by default (all lanes: `--fast`, `--all`, `--include-slow`, `--only-slow`). Branch scoping
+  runs first, so a lane is skipped when the branch can't affect it OR its inputs equal the last local pass.
+- A narrowed Rust test scope is part of the fingerprint of the lanes that take it (`TakesRustTestScope`): a scoped pass
+  answers the same scope on the same inputs, never a fuller one. A full pass answers any scope.
 - `--fresh` (or `CMDR_CHECK_NO_CACHE=1`) bypasses the cache: runs everything selected, then refreshes the entries.
 - `--ci` always runs fresh and never writes the cache. **CI is the authoritative backstop against a wrong `Inputs`
   list** — a too-narrow `Inputs` can only mask a regression locally until the next CI run, never ship one.
@@ -676,14 +730,15 @@ The runner is an input to every check it runs, but not all of it is an input to 
 **The core (`GlobalInputs`, in `inputs.go`)** is what no analysis can attribute, so every check carries it:
 `scripts/check/*.go` (package `main`: the executor, the cache plan, the status line, the stats logs, the Docker
 orchestrator), `registry.go`, `inputs.go`, `fingerprint.go`, `cache.go`, `runner-sources.go`, `common.go`,
-`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, plus `go.mod`, `go.sum`, `scripts/check.sh`, and
+`test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, the helper packages package `main` imports
+(`stacklease/`, `filelock/`, `cpubudget/`, `targetprune/`), plus `go.mod`, `go.sum`, `scripts/check.sh`, and
 `.mise.toml`. Package `main` imports `checks` and never the reverse, so nothing a check reaches can reveal that the
 EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks package `main`'s `checks.X` references and
 fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:
-`NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), `NextestVersion`
-(`--print-nextest-version`), `CargoFuzzVersion` (`--print-cargo-fuzz-version`), `ComputeRustTestScope`
-(`--print-rust-test-scope`), `DesktopTestBinary` (`--print-desktop-test-binary`), and `BuildDocGraph` / `DocGraph` (the
-`--docs-graph` renderer), none of which runs during a check.
+`NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), `EnsureCargoNextest`
+(`--install-nextest`), `CargoFuzzVersion` (`--print-cargo-fuzz-version`), `ComputeRustTestScope`
+(`--print-rust-test-scope`), `DesktopTestBinary` (`--print-desktop-test-binary`), `RenderAppModuleMap` (`--module-map`),
+and `BuildDocGraph` / `DocGraph` (the `--docs-graph` renderer), none of which runs during a check.
 
 **The per-check half (`runner-sources.go`)** is derived from the AST at plan time, because the whole runner is ONE Go
 package and package-level analysis buys nothing. Two rules, no type information:
@@ -861,28 +916,60 @@ rules).
 `target/` out from under lanes still building, and a post-run one silently spends a cold rebuild (12 minutes, measured
 2026-09-09) on a run the reader thinks is finishing.
 
-### The stale-debug-object prune
+### The `target/` prune
 
-On macOS the dev profile keeps debuginfo unpacked: a test binary carries only a debug map pointing at the `.rcgu.o`
-files beside it in `target/debug/deps`. Every recompile of a unit writes a full new generation of them under a new
-session suffix, and nothing ever deletes the old one. A worktree reached 457k entries there, and the Rust lanes stalled
-on it: the first NSURL call in each test process (`CFBundleGetMainBundle`) `readdir`s the binary's own directory, and
-~16 processes doing that at once blew 5 s test waits (getcmdr/cmdr#357).
+Cargo has no garbage collection for a target dir (rust-lang/cargo#5026), so `targetprune/` is ours. It runs after the
+cache plan, before any lane starts, when a cache-miss lane holds `ResourceCargoBuildDir` (`target_prune.go`), and on the
+main clone's `target/` from the `pre-create` worktree hook (`target-prune/`): the check runner refuses to run there, yet
+every new worktree without a seed clones that tree. It covers every profile dir (`debug`, `rustdoc/debug`,
+`<triple>/e2e`, …), prints one line when it freed anything, and removes three things:
 
-`pruneStaleRcguIfNeeded` (`rcgu_prune.go`) runs after the cache plan, before any lane starts, and only when a cache-miss
-lane holds `ResourceCargoBuildDir`. It groups the objects by unit (`<crate>-<hash>`) and generation (the session suffix,
-or `<crate>.<hash>-cgu` for non-incremental units), and deletes every generation older than the newest one that has
-settled for 15 minutes. It stats only units holding two or more generations, so a clean dir costs one `readdir` (~8 ms
-on 43k entries), and prints one dim line when it freed anything.
+- **Superseded build units.** Cargo 1.100 keeps each unit in `<profile>/build/<package>/<16 hex>/`, and a dependency,
+  toolchain, or feature change mints a new hash and leaves the old dir forever. On 2026-12-22 the main clone's
+  `debug/build` held 126 GB in 7,538 units, 19 of them generations of `cmdr_lib` at 2.4–9.2 GB each.
+- **Superseded debug objects.** On macOS the dev profile keeps debuginfo unpacked: a test binary carries only a debug
+  map pointing at the `.rcgu.o` files beside it in the unit's `out/`. Every recompile writes a full new generation under
+  a new session suffix. A worktree reached 457k of them, and the Rust lanes stalled: the first NSURL call in each test
+  process (`CFBundleGetMainBundle`) `readdir`s the binary's own directory, and ~16 processes doing that at once blew 5 s
+  test waits (getcmdr/cmdr#357).
+- **Leftovers of cargo's older layout**: `deps/` and the hashed names in `examples/` and `build/`, only where
+  `.fingerprint/` is empty, which makes them unusable to any cargo.
 
-**Decision**: superseded generations, never an age cutoff. **Why**: a CGU that incremental compilation reused is a HARD
-LINK to its work product, so it keeps the mtime of the session that first wrote it; "older than N hours" deletes objects
-the live binary still points at and loses file:line in its backtraces. A generation's freshest member is its real write
-time. Verified 2026-10-14 against a 43k-entry worktree: 5,360 objects (4.9 GB) flagged stale, none among the 20,149 the
-dir's binaries reference (`nm -ap` `OSO` entries).
+A unit goes only when BOTH hold: nothing used it for four days (`UnusedWindow`), and another unit with the same role
+(package, target, profile, features, platform) was used after that. So the last-used unit of a role always stays,
+however old, and a checkout nobody builds in keeps its whole cache. A unit with no fingerprint (an interrupted build)
+goes after four days on its own: cargo can't reuse it. A wrong guess costs that unit's rebuild, never a wrong build: the
+fingerprint goes first, and cargo rebuilds a unit without one.
 
-**Decision**: a 15-minute grace after supersession. **Why**: a binary built from the old generation may still be running
-(a lane started before the rebuild, another run in the same worktree) and reads these objects to symbolize a backtrace.
+**How it knows a unit was used**: cargo reads `fingerprint/<target>` of every unit in a build's graph, fresh or not.
+Each pass sets that file's access time a second before its write time ("arms" it), and the next read moves it. The pass
+records what it saw in `<profile>/.cmdr-unit-use.json`. A unit no pass has recorded counts as used now, so the first
+pass over a tree removes no finished unit. ❌ Don't arm to the write time itself: APFS moves only a strictly older
+access time (macOS 27.2, 2026-12-22). A volume that doesn't record reads fails a probe, and then no unit is judged.
+`TestCargoReadsTheFingerprintOfEveryLiveUnit` and `TestAPrunedTargetIsStillFreshToCargo` pin this against the real
+pinned cargo.
+
+- **Decision: last use, not `targetsweep`'s recorded streams.** Why: on the host anything builds into `target/`
+  (`tauri dev`, an editor, a hand-run cargo), and an unrecorded build's units would read as dead.
+- **Decision: superseded, never idle.** Why: the main clone can go weeks between builds of one lane, and an age cutoff
+  would empty the cache every worktree starts from.
+- **Decision: features are part of the role.** Why: `tauri dev` (no features) and the test lanes (`virtual-mtp`) would
+  otherwise take turns deleting each other. It kept ~2 GB of the main clone's 78 GB of superseded units.
+- **Decision: object generations, never an age cutoff.** Why: a CGU that incremental compilation reused is a HARD LINK
+  to its work product, so it keeps the mtime of the session that first wrote it; "older than N hours" deletes objects
+  the live binary still points at and loses file:line in its backtraces. A generation's freshest member is its real
+  write time. Verified 2026-10-14 against a 43k-entry worktree: 5,360 objects (4.9 GB) flagged stale, none among the
+  20,149 the dir's binaries reference (`nm -ap` `OSO` entries).
+- **Decision: a 15-minute grace for objects.** Why: a binary built from the old generation may still be running (a lane
+  started before the rebuild, another run in the same worktree) and reads them to symbolize a backtrace.
+- **It takes cargo's own locks without waiting** (`.cargo-build-lock`, `.cargo-lock`) and skips a profile dir a cargo
+  holds.
+- **At most one pass an hour per profile dir**, and a pass stats one file for each unit nothing rebuilt: 4.4 s for the
+  first over 20k units, 0.2 s after (load ~25). Reading every unit in full each time took two minutes on a busy disk.
+- ❌ **Don't read through a `target/`** (`grep -r`, a content scan): it marks every unit as used, and the superseded
+  ones then stay another four days. Stat files, or read a clone.
+- `incremental/` isn't touched: its names carry rustc's own hash, and David's daily `cargo-sweep` job drops the dirs
+  untouched for four days. That job's other passes find nothing in the current layout (cargo-sweep 0.8.0).
 
 ## Troubleshooting
 
@@ -894,32 +981,66 @@ A check shows "BLOCKED" when its dependency failed. Fix the dependency first.
 
 Use `CommandExists()` to check if a tool is installed, and auto-install if possible via `EnsureGoTool`.
 
-## The pre-land preset
+## Branch scoping
 
-`pnpm check pre-land` (`preland.go`) is the run before `pnpm land` / a push: the `--fast` set plus `preLandChecks`, each
-a lane that went red in CI after a green `--fast` (one night, up to 2026-12-09): both `eslint-typecheck-*`,
-`svelte-check`, `svelte-tests-related`, clippy on macOS, Linux, and Windows, `clippy-e2e-features`, `module-cycles`,
-`fuzz-compile`, `mutant-records`, both `app-path-*` scanners, `index-isolation`, `demo-wasm`, `go-tests`, and
-`bindings-fresh`.
+A plain `pnpm check` (`branch_scope.go`) answers "will CI go red on this branch?" at the lowest cost that's still
+honest. It's the run per milestone and before landing. **Why it exists**: of 48 non-network red CI runs from 2026-12-09
+to 12-21, 38 had no failing lane that the earlier hand-picked `pre-land` preset ran.
 
-- **A lane selection, never a named run.** Its lanes pass the named-only, slow, and CI-only filters the way named checks
-  do (`laneFilterNames`), but `checkNames` stays empty, so every lane reads the cache: a second pre-land on the same
-  tree is all `OK (cached)`.
-- **Scoped to the branch.** `scopePreLand` drops each preset lane whose full input set (`PatternsFor`, the same set the
-  fingerprint reads) holds none of `BranchChangedPaths` (since `BranchBase`, dirty and untracked included). Such a lane
-  can only repeat `main`'s green, so a docs-only branch builds no Rust; a Go-only one runs `go-tests` and the fast set.
-  The `--fast` set and anything named stay. If git can't say what changed, nothing is dropped. Gotcha: a branch that
-  edits the runner core (`GlobalInputs`, like `scripts/check/*.go`) touches every lane, so its pre-land runs them all
-  (13 min on the branch that added the preset, 2026-12-09); that's the fail-closed side, matching CI.
+- **The lanes**: the default suite, plus the slow and CI-only lanes carrying `JoinsMilestoneRuns` (`clippy-linux`,
+  `clippy-windows`, `module-cycles`, and both apps' `svelte-check-ts6`). `clippy-e2e-features` doesn't join: 0 failures
+  in 123 runs, and CI's E2E build covers it.
+- **`--include-slow` is the same run plus the slow lanes**, E2E suites, `disk-images`, and the Docker fixture lane
+  included, dropped by the same rule. `--all --include-slow` is every lane but the CI-only and pre-release ones.
+- **Dropped**: each lane whose full input set (`PatternsFor`, the set the fingerprint reads) holds none of the paths
+  changed since the merge base with `origin/main`, dirty, untracked, and deleted files included. It can only repeat the
+  green `main` got from CI. The `--fast` lanes always stay, and so does what a kept lane `DependsOn`: a producer that
+  never ran in this worktree left no output for its consumer.
+- **Left to where they run anyway**: the lanes carrying `OffBranchRuns`, whose text says where that is. `osv-scanner`
+  (daily, `advisories.yml`), `website-docker-build` (nightly, `slow-checks.yml`), `desktop-bundle-size` (warn-only, no
+  workflow), and of the slow ones `miri` (nightly) and `shuttle` (each Rust land, `rust-lane.yml`). A branch that
+  changes a lane's `BranchSubject` gets it back: a lockfile for osv, the Dockerfile, nginx configs, or npm install
+  inputs for the Docker build, a frontend dependency or `vite.config.js` for the bundle size. When the branch touches
+  such a lane's inputs but not its subject, the run names the lane, so its green doesn't read as covering it. `fuzz`,
+  `property-mutants`, and `kani` are `CIOnly`: locally they run by name alone.
+- **Narrowed**: the Rust test lanes run under `CMDR_RUST_TEST_SCOPE` for the branch's crates and their dependents
+  (`checks/DETAILS.md` § "The Rust test scope"), and `rustdoc` documents those same crates (§ "Rustdoc in a
+  branch-scoped run" there). A value already in the environment wins.
+- **❗ It fails closed.** On `main`, with nothing changed, with no `origin/main` to diff against (`StrictBranchBase`;
+  `BranchBase`'s fallback to HEAD would make a clean branch look untouched), or when git misbehaves, the whole suite
+  runs and the first line says why.
+- **Never scoped**: `--all`, `--only-slow`, `--pre-release`, `--ci`, and any selector (a check, an app, a tech group).
+  They ask for something specific and get it. `--all` is a superset of every scoped run, so it takes the
+  `JoinsMilestoneRuns` lanes and the fixture lane too; `--ci` with nothing named doesn't add them.
+- **Gotcha: a runner-core edit** (`GlobalInputs`, like `scripts/check/*.go`) touches every lane, and `scripts/check/**`
+  is a Rust test scope valve, so that branch runs everything.
 - **Decision: the fixture lane is opt-in (`--with-fixtures`).** Why: `desktop-rust-integration-tests` starts five Docker
-  stacks (machine-wide leases other agents share) and a full nextest build, and its inputs are the whole Rust tree, so
-  "run it when a backend changed" isn't expressible per lane; it would start every stack on any Rust edit. Instead,
-  without the flag, pre-land prints a nudge when the branch's Rust test scope reaches a backend the stacks serve
-  (`fixtureBackendCrates`); with it, the lane runs under `CMDR_RUST_TEST_SCOPE` for the branch's crates (a narrowed run
-  writes no cache entry, `checks/DETAILS.md` § "The Rust test scope").
+  stacks (machine-wide leases other agents share), and its inputs are the whole Rust tree, so any Rust edit would start
+  them all. When the branch touches its inputs, the run says it left the lane out, and names the backends the branch
+  reaches (`fixtureBackendCrates`). `--all` and a selector still run it.
+- **CI's scheduled runs own the outside world.** `cargo-deny`, `osv-scanner`, and `govulncheck` can change their answer
+  with no code change; a scoped run drops them when the lockfiles and Go sources didn't move. `advisories.yml` runs the
+  first two daily, and `slow-checks.yml` all three nightly.
+- **Decision: a subject is a list of paths, apart from `Inputs`.** Why: the Docker build's inputs are the whole site and
+  half the Rust tree (the demo it can copy in), and any runner-core edit touches every lane's inputs, so "touched" ran
+  it on branches that couldn't break it. The fingerprint keeps the wide set, so a cached pass stays honest.
+- **Decision: what only CI fails on is said last.** `i18n-catalogs` warns locally on missing translations and fails
+  under `--ci`, and the agent who wrote the English mustn't translate it. So the result carries `BlocksLanding`, and the
+  run closes with it, below the green summary. To ask only that question, exit code and all (21 means gaps):
+  `node apps/desktop/scripts/i18n-check-catalogs.ts --ci --only coverage`, a few seconds, no `pnpm install`.
 - **Decision: `pnpm land` doesn't run it.** Why: land rebases onto a moved `main` first, which changes every Rust lane's
   fingerprint, so it would rebuild clippy three times on most lands, on the shared Mac, right before CI runs the full
   suite anyway. The run belongs to whoever pushes, before `pnpm land -no-wait` (`docs/guides/multi-agent-refactors.md`).
+
+**What it costs**, one-line edits in a fresh worktree on the M1 Max, other sessions building alongside (2026-12-22;
+1-min load average at the start and end of each run):
+
+- **Docs only**: 86 lanes run, 62 dropped, 40 s (load 23 → 37), no Rust built.
+- **One Rust crate** (`cmdr-sort`): 102 lanes, 46 dropped, 19 min 33 s cold (load 26 → 30, peaking past 120). Most of it
+  is `module-cycles` (7 min 14 s), `clippy` (5 min 5 s), `rustdoc` (4 min 8 s), and `bindings-fresh` (2 min 58 s). The
+  tests ran for 9 of 42 crates in 1 min 4 s. The same tree again: 99 lanes from cache, 10 s.
+- **One frontend file**: 99 lanes, 49 dropped, 5 min 27 s (load 32 → 75): `svelte-tests` 4 min 35 s and both
+  `eslint-typecheck-*` lanes about 4 min, in parallel.
 
 ## Key decisions
 
@@ -1111,12 +1232,13 @@ adopt-or-reconcile policy, the dead-PID sweep, and the down-at-zero teardown are
 `fixtureIntegrationFilter` (`checks/fixture-lane-coverage.go`) builds the nextest expression from one fixture table, and
 `desktop-fixture-lane-coverage` guards the same table. Each `laneFixture` names three things: the infrastructure
 identifiers an `#[ignore]` reason uses (a start script's path, a compose project's service prefix), the test-name prefix
-the lane selects that fixture's APP-crate cells by, and the backend crate whose whole ignored surface is Docker cells.
+the lane selects that fixture's cells by in the app's crate and the write engine's, and the backend crate whose whole
+ignored surface is Docker cells.
 
-- **The two halves exist because the suites sit on two sides of a crate boundary.** In the app crate the name prefix is
-  the only signal, and it has to stay one (`smb_soak_copy_loop` and the concurrency bench are `#[ignore]`d there too and
-  belong in no gating lane). In a backend crate there is no other reason to ignore a test, so the whole package
-  qualifies.
+- **The two halves exist because the suites sit on two sides of a crate boundary.** In the write engine's crate
+  (`crates/cmdr-operations/tests/backend_suites/`) and the app's, the name prefix is the only signal, and it has to stay
+  one (`smb_soak_copy_loop` and the concurrency bench are `#[ignore]`d too and belong in no gating lane). In a backend
+  crate there is no other reason to ignore a test, so the whole package qualifies.
 - ❗ **A `package(x)` clause for a crate that doesn't exist takes the lane down**, because `cargo nextest` fails to
   _parse_ the filterset rather than matching nothing (verified against `cargo-nextest` 0.9.136, 2026-08-22:
   `error: operator didn't match any packages`). So a backend crate's clause joins the filter only once

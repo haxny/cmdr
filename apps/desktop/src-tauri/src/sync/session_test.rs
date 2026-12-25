@@ -366,8 +366,8 @@ async fn a_mirror_from_an_empty_folder_is_refused_and_won_t_start() {
             SyncSettings::default(),
             crate::operations_host::app_engine(),
             events,
-            cmdr_operation_log::types::Initiator::User,
             500,
+            false,
         )
         .await;
     assert!(matches!(started, Err(SyncError::GuardRefused { .. })));
@@ -441,6 +441,7 @@ async fn the_walk_reports_each_side() {
         resolve_side(&right.at("/R"), SyncSide::Right).await.expect("right"),
         SyncMode::CompareOnly,
         options(),
+        None,
         heard.emit(),
     );
     sessions.wait_ready(&id, SyncSettings::default()).await.expect("ready");
@@ -586,8 +587,8 @@ async fn a_start_after_the_delete_route_changed_answers_the_new_review_instead()
             keep,
             crate::operations_host::app_engine(),
             Arc::clone(&events),
-            cmdr_operation_log::types::Initiator::User,
             100,
+            false,
         )
     };
     match start().await {

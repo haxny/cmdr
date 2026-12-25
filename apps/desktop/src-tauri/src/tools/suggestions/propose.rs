@@ -25,6 +25,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
+use super::audience::Audience;
 use super::input::{
     ExplicitNaming, GroupProblem, GroupRefusal, MAX_GROUPS, MAX_PATHS, PlanRefusal, PlannedGroup, PlannedOps,
     PlannedSources, PlannedSweep, check_own_names, plan_sweep,
@@ -41,10 +42,10 @@ use crate::agent::suggested_ops::{
 };
 use crate::agent::types::{ProposalStatus, ProposalVerb};
 use crate::location::miss::LocationMissResult;
-use crate::location::resolve::VolumeFacts;
 use crate::location::same_share::Via;
 use crate::tools::policy::ToolCtx;
 use crate::tools::{ToolError, ToolResult};
+use cmdr_operation_log::types::Initiator;
 
 // ── The tool boundary ─────────────────────────────────────────────────────────
 
@@ -139,7 +140,7 @@ pub fn propose_suggestions_schema() -> Value {
 /// The registry path (an external MCP client), which has no chat thread to attribute the
 /// sweep to.
 pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    propose_in_thread(app, ctx.conversation_id, params).await
+    propose_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params).await
 }
 
 /// Stage a sweep, attributing it to the chat thread that asked for it. The link is nullable
@@ -148,17 +149,18 @@ pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &T
 pub(crate) async fn propose_in_thread<R: Runtime>(
     app: &AppHandle<R>,
     conversation_id: Option<i64>,
+    proposer: Initiator,
     params: &Value,
 ) -> ToolResult {
     let now = now_secs();
     // One snapshot per call, in memory only: every place in every group resolves against it,
     // before the snapshot below stats a single source.
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     let mut planned = match plan_sweep(params, now, &facts) {
         Ok(planned) => planned,
         Err(refusal) => return Ok(plan_refusal_content(&refusal)),
     };
-    let registered = |volume_id: &str| crate::file_system::volume::manager::get_volume_manager().get(volume_id);
+    let registered = |volume_id: &str| crate::volume_registry::get_volume_manager().get(volume_id);
     if let Err(refusal) = check_own_names(&planned, registered) {
         return Ok(plan_refusal_content(&refusal));
     }
@@ -172,7 +174,7 @@ pub(crate) async fn propose_in_thread<R: Runtime>(
 
     let outcome = tokio::task::spawn_blocking(move || {
         let conn = crate::agent::store::open_write_connection(&db_path).map_err(ApplyRefusal::Store)?;
-        apply_planned_sweep(&conn, &DriveIndex, planned, conversation_id, now)
+        apply_planned_sweep(&conn, &DriveIndex, planned, conversation_id, proposer, now)
     })
     .await
     .map_err(|e| ToolError::internal(e.to_string()))?;
@@ -560,17 +562,19 @@ pub(super) fn apply_planned_sweep(
     index: &dyn SelectorIndex,
     planned: PlannedSweep,
     conversation_id: Option<i64>,
+    proposer: Initiator,
     now: i64,
 ) -> Result<ProposeReport, ApplyRefusal> {
+    let audience = Audience::of(proposer);
     let sweep_id = planned.sweep_id;
     let mut resolved = Vec::with_capacity(planned.groups.len());
     for (index_of, group) in planned.groups.into_iter().enumerate() {
         if let Some(group_id) = group.group_id {
-            check_amendable(conn, index_of, group_id, sweep_id)?;
+            check_amendable(conn, audience, index_of, group_id, sweep_id)?;
         }
-        resolved.push(resolve_group(index, index_of, group)?);
+        resolved.push(resolve_group(index, index_of, proposer, group)?);
     }
-    let sweep_id = sweep_for(conn, sweep_id, conversation_id, planned.rationale, now)?;
+    let sweep_id = sweep_for(conn, audience, sweep_id, conversation_id, planned.rationale, now)?;
 
     let mut groups = Vec::with_capacity(resolved.len());
     for entry in resolved {
@@ -587,6 +591,7 @@ pub(super) fn apply_planned_sweep(
 /// step before the first write, so an unknown sweep refuses with nothing written.
 pub(super) fn sweep_for(
     conn: &Connection,
+    audience: Audience,
     sweep_id: Option<i64>,
     conversation_id: Option<i64>,
     rationale: Option<String>,
@@ -594,8 +599,14 @@ pub(super) fn sweep_for(
 ) -> Result<i64, ApplyRefusal> {
     match sweep_id {
         Some(sweep_id) => match get_sweep(conn, sweep_id).map_err(ApplyRefusal::Store)? {
-            Some(_) => Ok(sweep_id),
-            None => Err(ApplyRefusal::UnknownSweep { sweep_id }),
+            Some(_)
+                if audience
+                    .may_know_of_sweep(conn, sweep_id)
+                    .map_err(ApplyRefusal::Store)? =>
+            {
+                Ok(sweep_id)
+            }
+            _ => Err(ApplyRefusal::UnknownSweep { sweep_id }),
         },
         None => create_sweep(
             conn,
@@ -610,16 +621,22 @@ pub(super) fn sweep_for(
     }
 }
 
-/// Whether a group may be rewritten: it exists, it belongs to the named sweep, and it is
+/// Whether a group may be rewritten: it exists for this caller, it belongs to the named sweep, and it is
 /// still `pending`. `approved`, `interrupted`, `completed`, and `rejected` are the user's.
 pub(super) fn check_amendable(
     conn: &Connection,
+    audience: Audience,
     group_index: usize,
     group_id: i64,
     sweep_id: Option<i64>,
 ) -> Result<(), ApplyRefusal> {
+    // Withheld first, so neither its sweep nor its status answers for a group this caller can't know.
+    let known = audience
+        .may_know_of_group(conn, group_id)
+        .map_err(ApplyRefusal::Store)?;
     let group = get_group(conn, group_id)
         .map_err(ApplyRefusal::Store)?
+        .filter(|_| known)
         .ok_or(ApplyRefusal::UnknownGroup {
             group: group_index,
             group_id,
@@ -648,6 +665,7 @@ pub(super) fn check_amendable(
 fn resolve_group(
     index: &dyn SelectorIndex,
     group_index: usize,
+    proposer: Initiator,
     planned: PlannedGroup,
 ) -> Result<ResolvedGroup, ApplyRefusal> {
     let mut offline = None;
@@ -656,17 +674,26 @@ fn resolve_group(
             parent,
             renames,
             naming,
-        } => new_group(GroupIntent::Rename { parent, renames }, naming, planned.rationale),
-        PlannedOps::Named { shape, ops, naming } => new_group(shape.into_intent(ops), naming, planned.rationale),
+        } => new_group(
+            GroupIntent::Rename { parent, renames },
+            naming,
+            planned.rationale,
+            proposer,
+        ),
+        PlannedOps::Named { shape, ops, naming } => {
+            new_group(shape.into_intent(ops), naming, planned.rationale, proposer)
+        }
         PlannedOps::Sources { shape, sources } => match sources {
-            PlannedSources::Paths { ops, naming } => new_group(shape.into_intent(ops), naming, planned.rationale),
+            PlannedSources::Paths { ops, naming } => {
+                new_group(shape.into_intent(ops), naming, planned.rationale, proposer)
+            }
             PlannedSources::Selector { selector, sleeping } => {
                 let resolved = resolve_selector(index, group_index, &selector, &sleeping)?;
                 offline = resolved.offline.map(OfflineIndex::from);
                 // `selector_group` is the one place that decides how a pattern names its
                 // group and which volume it binds, so a selector group is built there
                 // rather than assembled twice.
-                selector_group(&selector, shape.into_intent(resolved.ops), planned.rationale)
+                selector_group(&selector, shape.into_intent(resolved.ops), planned.rationale, proposer)
                     .map_err(|e| ApplyRefusal::Internal(e.to_string()))?
             }
         },
@@ -702,8 +729,9 @@ fn resolve_selector(
 
 /// The store's group shape for a group the model listed by hand: it carries no selector,
 /// because there was no pattern behind it.
-fn new_group(intent: GroupIntent, naming: ExplicitNaming, rationale: Option<String>) -> NewGroup {
+fn new_group(intent: GroupIntent, naming: ExplicitNaming, rationale: Option<String>, proposer: Initiator) -> NewGroup {
     NewGroup {
+        proposer,
         intent,
         source_volume_id: naming.source_volume_id,
         display_name: naming.display_name,

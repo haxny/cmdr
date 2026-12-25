@@ -6,16 +6,7 @@
 import type { EnumOption, SettingDefinitionSource } from '../types'
 import { platformDefault } from '../platform-default'
 import { formatRoundSize } from '#lib/units/byte-size.js'
-import { formatUnitList } from '#lib/intl/list-format.js'
-import { enterFormatExtensions, type ArchiveFormatKey } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
-
-/**
- * An archive Enter row's `{extensions}`: its format's extensions from the Enter policy's own
- * list (`.zip, .7z, .rar, …`), joined the UI language's way. Read at render time.
- */
-function extensionsParam(key: ArchiveFormatKey): { extensions: string } {
-  return { extensions: formatUnitList(enterFormatExtensions(key).map((extension) => `.${extension}`)) }
-}
+import { enterFormatExtensions } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
 
 /**
  * A preset size option built in base 1024, labelled with its IEC symbol in the UI
@@ -246,6 +237,23 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
+    // FE-owned: off, every delete confirmation opens as a permanent delete with a
+    // line saying the trash is off (`file-explorer/pane/dialogs/trash-preference.ts`),
+    // so a permanent delete still always asks, "Skip confirmation" or not.
+    id: 'fileOperations.useTrash',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.useTrash.label',
+    descriptionKey: 'settings.fileOperations.useTrash.description',
+    keywordsKey: 'settings.fileOperations.useTrash.keywords',
+    terms: ['F8'],
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+    // An MCP client that could turn this off would make its next delete one nothing undoes.
+    mcpSettable: false,
+  },
+  {
     // FE-owned: `TransferDialog` opens its "files already exist" radios on this
     // and saves a confirmed choice here when "Remember this choice" is ticked
     // (`file-operations/transfer/remembered-conflict-policy.ts`). The options
@@ -446,14 +454,24 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   // restart or backend round-trip.
   // ========================================================================
   {
+    id: 'behavior.enterOpensSelection',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
+    labelKey: 'settings.behavior.enterOpensSelection.label',
+    descriptionKey: 'settings.behavior.enterOpensSelection.description',
+    keywordsKey: 'settings.behavior.enterOpensSelection.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
     id: 'behavior.archiveEnter.zip',
     section: ['Behavior', 'Opening files'],
     cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.zip.label',
     descriptionKey: 'settings.archives.zip.enterDescription',
-    descriptionParams: () => extensionsParam('zip'),
     keywordsKey: 'settings.behavior.archiveEnter.zip.keywords',
-    terms: [...enterFormatExtensions('zip')],
+    liveTerms: () => enterFormatExtensions('zip'),
     type: 'enum',
     default: 'ask',
     component: 'toggle-group',
@@ -471,9 +489,9 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.ooxml.label',
     descriptionKey: 'settings.archives.ooxml.enterDescription',
-    descriptionParams: () => extensionsParam('ooxml'),
     keywordsKey: 'settings.behavior.archiveEnter.ooxml.keywords',
-    terms: [...enterFormatExtensions('ooxml'), 'office', 'word', 'excel', 'powerpoint'],
+    terms: ['office', 'word', 'excel', 'powerpoint'],
+    liveTerms: () => enterFormatExtensions('ooxml'),
     type: 'enum',
     default: 'open',
     component: 'toggle-group',
@@ -491,9 +509,8 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.bundle.label',
     descriptionKey: 'settings.archives.bundle.enterDescription',
-    descriptionParams: () => extensionsParam('bundle'),
     keywordsKey: 'settings.behavior.archiveEnter.bundle.keywords',
-    terms: [...enterFormatExtensions('bundle')],
+    liveTerms: () => enterFormatExtensions('bundle'),
     needsCapability: 'appBundles',
     type: 'enum',
     default: 'ask',
@@ -505,6 +522,47 @@ export const behaviorSettings: SettingDefinitionSource[] = [
         { value: 'ask', labelKey: 'settings.archives.opt.ask' },
       ],
     },
+  },
+
+  // Each Enter row's extension list, as edits to its built-ins (`+ktmod`, `-cbr`): the list itself
+  // and the parse, fix, and check rules live in
+  // `file-explorer/pane/opening/archive-extension-lists.ts`. Rendered by `OpeningFilesSection`
+  // under its Enter row through `ArchiveExtensionsField`, which saves only a valid list. Applied
+  // in every window (`settings/archive-extensions-sync.ts`) and pushed to the backend by
+  // `settings-applier.ts`; the bundle row is frontend-only.
+  {
+    id: 'behavior.archiveExtensions.zip',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
+    labelKey: 'settings.archiveExtensions.zip.label',
+    descriptionKey: 'settings.archiveExtensions.zip.description',
+    keywordsKey: 'settings.behavior.archiveExtensions.zip.keywords',
+    liveTerms: () => enterFormatExtensions('zip'),
+    type: 'string-array',
+    default: [],
+  },
+  {
+    id: 'behavior.archiveExtensions.ooxml',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
+    labelKey: 'settings.archiveExtensions.ooxml.label',
+    descriptionKey: 'settings.archiveExtensions.ooxml.description',
+    keywordsKey: 'settings.behavior.archiveExtensions.ooxml.keywords',
+    liveTerms: () => enterFormatExtensions('ooxml'),
+    type: 'string-array',
+    default: [],
+  },
+  {
+    id: 'behavior.archiveExtensions.bundle',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
+    labelKey: 'settings.archiveExtensions.bundle.label',
+    descriptionKey: 'settings.archiveExtensions.bundle.description',
+    keywordsKey: 'settings.behavior.archiveExtensions.bundle.keywords',
+    liveTerms: () => enterFormatExtensions('bundle'),
+    needsCapability: 'appBundles',
+    type: 'string-array',
+    default: [],
   },
 
   // ========================================================================
@@ -631,7 +689,8 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     type: 'string',
     // Each OS's own spelling of the same physical chord (Control, Option or Alt, Command or the
     // Windows / Super key, J). Windows and Linux keep the macOS chord until they get their own
-    // key; the Rust startup read mirrors these (`downloads::runtime::DEFAULT_BINDINGS`).
+    // key; the Rust startup read mirrors these
+    // (`settings::go_to_latest_shortcut::DEFAULT_BINDINGS`).
     default: platformDefault({ macos: '⌃⌥⌘J', windows: 'Ctrl+Alt+Super+J', linux: 'Ctrl+Alt+Super+J' }),
     component: 'text-input',
     hidden: true,
@@ -698,6 +757,23 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     terms: ['regex'],
     type: 'boolean',
     default: true,
+    component: 'switch',
+  },
+
+  // ========================================================================
+  // Behavior › Background
+  // ========================================================================
+  {
+    // Closing the main window keeps Cmdr running with a menu bar item. The backend reads it
+    // fresh from `settings.json` (`src-tauri/src/background/`), so no applier push. "Open Cmdr
+    // at login" beside it is an OS-backed row with no key (`sections/BackgroundSection.svelte`).
+    id: 'behavior.keepRunningInBackground',
+    section: ['Behavior', 'Background'],
+    labelKey: 'settings.behavior.keepRunningInBackground.label',
+    descriptionKey: 'settings.behavior.keepRunningInBackground.description',
+    keywordsKey: 'settings.behavior.keepRunningInBackground.keywords',
+    type: 'boolean',
+    default: false,
     component: 'switch',
   },
 ]

@@ -48,6 +48,9 @@ type CoverageAllowlist struct {
 // AllowlistEntry represents a single allowlisted file entry.
 type AllowlistEntry struct {
 	Reason string `json:"reason"`
+	// CoveredOnlyLocally marks a file a local run covers and CI measures below the
+	// threshold, so a covered local run is no reason to drop the entry.
+	CoveredOnlyLocally bool `json:"coveredOnlyLocally,omitempty"`
 }
 
 // coverageStaleness holds the allowlist entries that look unneeded: dead
@@ -70,7 +73,7 @@ func findStaleCoverageEntries(desktopDir string, allowlist CoverageAllowlist, co
 			stale.dead = append(stale.dead, relPath)
 			continue
 		}
-		if cov, ok := coverage[srcPrefix+relPath]; ok && cov.Lines.Pct >= CoverageThreshold+coverageSatisfiedMarginPct {
+		if cov, ok := coverage[srcPrefix+relPath]; ok && !allowlist.Files[relPath].CoveredOnlyLocally && cov.Lines.Pct >= CoverageThreshold+coverageSatisfiedMarginPct {
 			stale.satisfied = append(stale.satisfied, fmt.Sprintf("%s (%.1f%%)", relPath, cov.Lines.Pct))
 		}
 	}
@@ -164,6 +167,22 @@ func (s vitestSplit) blobFile() string {
 	return filepath.Join(s.blobDir, "blob-"+strings.ReplaceAll(s.shard, "/", "-")+".json")
 }
 
+// svelteTestsCores and svelteTestsRelatedCores are the two vitest lanes' worker
+// counts, and their CpuWeight.
+const (
+	svelteTestsCores        = 11
+	svelteTestsRelatedCores = 8
+)
+
+// withVitestWorkers keeps vitest to its lane's cores (`maxWorkers` in
+// `vitest.config.ts`). A value the caller set wins.
+func withVitestWorkers(env []string, workers int) []string {
+	if !laneCoresCapped || os.Getenv("CMDR_TEST_WORKERS") != "" {
+		return env
+	}
+	return append(env, "CMDR_TEST_WORKERS="+strconv.Itoa(workers))
+}
+
 // newCoverageRun creates a fresh per-invocation coverage output dir under the
 // OS temp dir and configures the vitest command to write there. The caller
 // removes reportsDir when done.
@@ -187,7 +206,7 @@ func newCoverageRun(desktopDir string, split vitestSplit) (*coverageRun, error) 
 	}
 	cmd := exec.Command("pnpm", args...)
 	cmd.Dir = desktopDir
-	cmd.Env = env
+	cmd.Env = withVitestWorkers(env, svelteTestsCores)
 	return &coverageRun{
 		cmd:        cmd,
 		reportsDir: reportsDir,
@@ -203,6 +222,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 	// A red run saves its transcript to /tmp for the failure message to point at;
 	// this is what collects the old ones.
 	sweepStaleCheckArtifacts(time.Now())
+	tempBefore := listTempFolder(ctx)
 
 	split, err := vitestSplitFromEnv(os.Getenv)
 	if err != nil {
@@ -241,7 +261,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 	if split.shard != "" {
 		result := buildSvelteTestResult(ctx, testCount, nil, false, coverageStaleness{})
 		result.Message += fmt.Sprintf(" (shard %s; coverage is judged once the shards merge)", split.shard)
-		return result, nil
+		return tempBefore.warnAboutLeftovers(result), nil
 	}
 
 	// Parse coverage summary
@@ -278,7 +298,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 		return CheckResult{}, err
 	}
 
-	return buildSvelteTestResult(ctx, testCount, staleNotes, madeChanges, stale), nil
+	return tempBefore.warnAboutLeftovers(buildSvelteTestResult(ctx, testCount, staleNotes, madeChanges, stale)), nil
 }
 
 // buildSvelteTestResult assembles the pass/warn CheckResult from the parsed

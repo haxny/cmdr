@@ -4,12 +4,14 @@
 //! All tools are designed to match user capabilities exactly.
 
 mod ack;
+mod tool_error;
 // The category handler modules are `pub(crate)` (not private to `executor`) so the generated
 // dispatch in the sibling `tools/registry.rs` can name their `pub` handler fns; a sibling
 // can't otherwise reach `executor`'s descendants (E0603). `ack` stays private (executor-internal).
 pub(crate) mod app;
 pub(crate) mod async_tools;
 pub(crate) mod attributes;
+pub(crate) mod await_condition;
 pub(crate) mod compare;
 pub(crate) mod conflicts;
 pub(crate) mod cpu;
@@ -25,11 +27,11 @@ mod image_look;
 pub(crate) mod indexing;
 pub(crate) mod memory;
 pub(crate) mod multi_rename;
+mod named_results;
 pub(crate) mod nav;
-pub(crate) mod operation_log;
 pub(crate) mod photos;
-pub(crate) mod queue;
 pub(crate) mod quit;
+mod same_file;
 pub(crate) mod search;
 pub(crate) mod sync;
 pub(crate) mod tags;
@@ -39,87 +41,28 @@ pub(crate) mod view;
 pub(crate) use ack::{
     AckSignal, DEFAULT_ACK_TIMEOUT, NAV_ACK_TIMEOUT, snapshot_generation, snapshot_window_count, wait_for_ack,
 };
+use named_results::{ambiguous_name, pane_target_paths, shows_search_results};
+pub use tool_error::{ToolError, ToolResult};
 
 #[cfg(test)]
 mod action_row_tests;
+#[cfg(test)]
+mod round_trip_tests;
+#[cfg(test)]
+mod row_number_tests;
 #[cfg(test)]
 mod tests;
 
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Listener, Manager, Runtime};
 
-use crate::agent::chat::budget::{MAX_TOOL_RESULT_TOKENS, estimate_serialized_tokens};
+use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
 
+#[cfg(test)]
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
+use super::refusal_tokens::{self, RefusalToken};
 use crate::pluralize::pluralize;
-use crate::ui_state::pane_state::{PaneState, PaneStateStore};
-
-/// Result of tool execution.
-pub type ToolResult = Result<Value, ToolError>;
-
-/// Error from tool execution.
-#[derive(Debug)]
-pub struct ToolError {
-    pub code: i32,
-    pub message: String,
-    /// Structured detail, carried through to the JSON-RPC error's `data` member.
-    ///
-    /// For anything an agent has to ACT on, this is the contract and the message is
-    /// only the human-readable half: the repo's `no-error-string-match` rule applies
-    /// to a sentence an agent parses exactly as it does to one our own code would.
-    pub data: Option<Value>,
-}
-
-impl ToolError {
-    pub fn invalid_params(msg: impl Into<String>) -> Self {
-        Self {
-            code: INVALID_PARAMS,
-            message: msg.into(),
-            data: None,
-        }
-    }
-
-    pub fn internal(msg: impl Into<String>) -> Self {
-        Self {
-            code: INTERNAL_ERROR,
-            message: msg.into(),
-            data: None,
-        }
-    }
-
-    /// The action was sent and nothing said what became of it, so it may still go
-    /// ahead. Not a failure: a frontend under load answers late, and a caller that
-    /// reads this as "it didn't happen" retries a copy that's already running. The
-    /// typed `data.outcome` is `unknown`; the message says how to check.
-    pub fn outcome_unknown(msg: impl Into<String>) -> Self {
-        Self::internal(msg).with_data(json!({ "outcome": OUTCOME_UNKNOWN }))
-    }
-
-    /// Whether this is an [`outcome_unknown`](Self::outcome_unknown) rather than a
-    /// known refusal or failure.
-    pub fn outcome_is_unknown(&self) -> bool {
-        self.data
-            .as_ref()
-            .and_then(|data| data.get("outcome"))
-            .and_then(Value::as_str)
-            == Some(OUTCOME_UNKNOWN)
-    }
-
-    /// Attaches structured detail to an error the caller is expected to act on.
-    pub fn with_data(mut self, data: Value) -> Self {
-        self.data = Some(data);
-        self
-    }
-}
-
-/// The `data.outcome` token of [`ToolError::outcome_unknown`].
-const OUTCOME_UNKNOWN: &str = "unknown";
-
-impl From<tauri::Error> for ToolError {
-    fn from(e: tauri::Error) -> Self {
-        Self::internal(e.to_string())
-    }
-}
+use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 
 /// Every conflict policy a transfer can be started or confirmed with, matching
 /// the radio buttons a person picks between.
@@ -186,10 +129,13 @@ pub(super) fn refuse_while_dialog_blocks<R: Runtime>(app: &AppHandle<R>, verb: &
 /// ❌ Don't spell the recovery out in the sentence too (which tool, which id). Two
 /// copies of one fact drift, and the typed field is the copy callers branch on.
 pub(super) fn dialog_block_error(verb: &str, blocking: &str) -> ToolError {
-    ToolError::invalid_params(format!(
-        "Can't {verb}: the {blocking} dialog is open, so nothing new can start. Close it first, then try again."
-    ))
-    .with_data(json!({ "blockingDialog": blocking }))
+    ToolError::refused(
+        refusal_tokens::DIALOG_OPEN,
+        format!(
+            "Can't {verb}: the {blocking} dialog is open, so nothing new can start. Close it first, then try again."
+        ),
+    )
+    .fact("blockingDialog", blocking)
 }
 
 /// Resolve the target pane from an optional `pane` param, defaulting to the
@@ -234,15 +180,33 @@ pub(super) fn required_pane_param(params: &Value) -> Result<&str, ToolError> {
     }
 }
 
+/// The `rowRevision` a row number must come with (#2284): the number says which row, and only the
+/// revision `cmdr://state` showed beside it says of which list. The window compares it with the rows
+/// it shows (`rowsChanged` for an old one); a missing one never gets that far. `with` names the
+/// parameter that needs it.
+pub(super) fn row_revision_param(params: &Value, with: &str) -> Result<u64, ToolError> {
+    params.get("rowRevision").and_then(Value::as_u64).ok_or_else(|| {
+        ToolError::refused(
+            refusal_tokens::INVALID_PARAMS,
+            format!(
+                "'{with}' needs 'rowRevision', the integer cmdr://state shows for that pane: rows move, and without it the \
+                 number could be another file. Nothing happened. Read cmdr://state and pass both, or name the file, which \
+                 needs none."
+            ),
+        )
+        .fact("missingProperties", ["rowRevision"])
+    })
+}
+
 /// Refuses a tool that acts on a pane's selection when that pane has none. Falling back to the
 /// cursor would aim at whatever the row happens to be: `select` left, `nav_to_path` right, and
 /// `tag clear` wipes the right pane's cursor item, a file nobody asked about.
 pub(super) fn refuse_without_selection(state: &PaneState, pane: &str, verb: &str) -> Result<(), ToolError> {
     if state.selection.is_empty() {
-        return Err(ToolError::invalid_params(format!(
-            "Nothing to {verb}: nothing is selected in the {pane} pane. Use select first."
-        ))
-        .with_data(json!({ "refusal": "noSelection" })));
+        return Err(ToolError::refused(
+            refusal_tokens::NO_SELECTION,
+            format!("Nothing to {verb}: nothing is selected in the {pane} pane. Use select first."),
+        ));
     }
     Ok(())
 }
@@ -263,6 +227,24 @@ pub(super) async fn flush_pane_state<R: Runtime>(app: &AppHandle<R>, pane: &str)
         .map(|_| ())
 }
 
+/// The one LOADED row called `name`, or `None`. Never `..` or a kind's trailing action row: neither is
+/// an item to act on. Several rows sharing a name are refused with their paths. ❗ Search results
+/// can hold another one past the loaded rows, so a tool that takes names goes through
+/// [`pane_target_paths`].
+pub(super) fn row_named<'a>(state: &'a PaneState, name: &str) -> Result<Option<&'a PaneFileEntry>, ToolError> {
+    let mut rows = state
+        .files
+        .iter()
+        .filter(|f| f.name == name && !f.is_action() && f.name != "..");
+    let Some(first) = rows.next() else { return Ok(None) };
+    let mut paths = vec![first.path.as_str()];
+    paths.extend(rows.map(|f| f.path.as_str()).filter(|path| *path != first.path));
+    if paths.len() > 1 {
+        return Err(ambiguous_name(name, paths.len(), &paths));
+    }
+    Ok(Some(first))
+}
+
 /// Resolve the absolute paths a pane tool should act on: explicit `names` win,
 /// else the current selection, else the item under the cursor.
 ///
@@ -277,7 +259,7 @@ pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[Strin
         let mut paths = Vec::with_capacity(names.len());
         let mut missing = Vec::new();
         for name in names {
-            match state.files.iter().find(|f| &f.name == name && !f.is_action()) {
+            match row_named(state, name)? {
                 Some(entry) => paths.push(entry.path.clone()),
                 None => missing.push(name.clone()),
             }
@@ -327,48 +309,18 @@ pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[Strin
 /// `~/Downloads` and the frontend only understands absolute paths. Virtual paths
 /// (`mtp://…`, direct-SMB) never start with `~`, so they pass through untouched.
 fn expand_user_path(path: &str) -> String {
-    crate::commands::file_system::expand_tilde(path)
+    cmdr_fs::tilde::expand_tilde(path)
 }
 
 // ── Fitting a result to the caller's context ──────────────────────────────────
 
-/// A page of items cut to fit the tool-result ceiling, with the honest counts beside it.
-/// Shape every capped result with `returned` / `total` / `truncated` (the way
-/// `list_pane_files` does), so the model can say what it saw and ask for the rest.
-pub(crate) struct FittedItems<T> {
-    pub items: Vec<T>,
-    /// How many there were before the cut.
-    pub total: usize,
-    pub truncated: bool,
-}
+pub(crate) use cmdr_agent_tools::FittedItems;
 
-/// Take as many leading `items` as fit [`MAX_TOOL_RESULT_TOKENS`], measured with the agent's
-/// one size estimator. Always keeps at least one item, so a caller always learns something
-/// concrete about the first row even when that row is enormous.
-///
-/// Why a ceiling at all: a tool result the model can't be shown is worse than a short one.
-/// An `image_facts` call over 200 paths could serialize to ~100k tokens against a prompt
-/// budget a fraction of that, which used to push the whole thing (and everything else in the
-/// turn) out of context. A visible cut lets the model ask for the next batch instead.
+/// Take as many leading `items` as fit [`MAX_TOOL_RESULT_TOKENS`]: the crate's one fitter
+/// (`cmdr_agent_tools::fit_to_result_budget`, which says why there's a ceiling at all) at the
+/// app's ceiling. Always keeps at least one item.
 pub(crate) fn fit_to_result_budget<T: serde::Serialize>(items: Vec<T>) -> FittedItems<T> {
-    let total = items.len();
-    let mut spent = 0usize;
-    // Capacity for a plausible page, not for the whole input: the caller may hand us a
-    // 20k-row listing we'll cut to a few dozen.
-    let mut kept: Vec<T> = Vec::with_capacity(total.min(64));
-    for item in items {
-        let cost = estimate_serialized_tokens(&item);
-        if !kept.is_empty() && spent + cost > MAX_TOOL_RESULT_TOKENS {
-            break;
-        }
-        spent += cost;
-        kept.push(item);
-    }
-    FittedItems {
-        truncated: kept.len() < total,
-        items: kept,
-        total,
-    }
+    cmdr_agent_tools::fit_to_result_budget(items, MAX_TOOL_RESULT_TOKENS)
 }
 
 /// Extracts a required path parameter, expanding a leading `~` via `expand_user_path`.
@@ -409,8 +361,8 @@ pub(crate) fn is_virtual_path(path: &str) -> bool {
 async fn validate_path_exists(path: &str) -> Result<(), ToolError> {
     // Read as a volume's path (a POSIX `/x` on Windows is a share's or a phone's), then the
     // route gate over the app path.
-    let routed = crate::commands::wire_path::read_on_volume(path)
-        .is_ok_and(|place| crate::file_system::volume::manager::app_path_routes_over_its_parent(&place));
+    let routed = crate::wire_path::read_on_volume(path)
+        .is_ok_and(|place| crate::volume_registry::app_path_routes_over_its_parent(&place));
     if is_virtual_path(path) || routed {
         return Ok(());
     }
@@ -463,7 +415,7 @@ pub(crate) async fn mcp_round_trip_ack<R: Runtime>(
     event: &str,
     payload: Value,
 ) -> Result<(), ToolError> {
-    mcp_round_trip_parsed(app, event, payload, ROUND_TRIP_TIMEOUT_SECS, parse_mcp_response).await
+    mcp_round_trip_parsed(app, event, payload, ROUND_TRIP_TIMEOUT_SECS, parse_mcp_ack).await
 }
 
 /// Parse an `mcp-response` event payload against the request ID we're waiting for.
@@ -490,6 +442,33 @@ fn parse_mcp_response(payload: &str, expected_id: &str) -> Option<Result<(), Str
             .to_string();
         Err(err)
     })
+}
+
+/// A round trip's plain refusal: the frontend's sentence, and the typed token it sent beside it
+/// (`refusal`, as `set_setting`'s direct-mode checks do), so the client gets the token and not
+/// only the sentence.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct AckRefusal {
+    message: String,
+    token: Option<RefusalToken>,
+}
+
+impl From<AckRefusal> for ToolError {
+    fn from(refusal: AckRefusal) -> Self {
+        match refusal.token {
+            Some(token) => ToolError::refused(token, refusal.message).with_internal_code(),
+            None => ToolError::internal(refusal.message),
+        }
+    }
+}
+
+/// [`parse_mcp_response`] that keeps the frontend's `refusal` token (through `from_wire`).
+fn parse_mcp_ack(payload: &str, expected_id: &str) -> Option<Result<(), AckRefusal>> {
+    let resp = serde_json::from_str::<Value>(payload).ok()?;
+    Some(parse_mcp_response(payload, expected_id)?.map_err(|message| AckRefusal {
+        message,
+        token: resp.get("refusal").and_then(Value::as_str).map(RefusalToken::from_wire),
+    }))
 }
 
 /// What the frontend says an operation's start did, answering a `dialog_confirm`.
@@ -597,7 +576,7 @@ fn parse_nav_response(payload: &str, expected_id: &str) -> Option<Result<NavAck,
 /// before it knows whether it may trash at all), so the deadline moves to that long from
 /// now plus the usual budget, capped at [`MAX_ROUND_TRIP_HOLD`]. A silent frontend still
 /// times out on the short budget, and a held one still answers the moment it can.
-pub(in crate::tools) async fn mcp_round_trip_parsed<R: Runtime, T, F>(
+pub(in crate::tools) async fn mcp_round_trip_parsed<R: Runtime, T, E, F>(
     app: &AppHandle<R>,
     event: &str,
     mut payload: Value,
@@ -606,12 +585,17 @@ pub(in crate::tools) async fn mcp_round_trip_parsed<R: Runtime, T, F>(
 ) -> Result<T, ToolError>
 where
     T: Send + 'static,
-    F: Fn(&str, &str) -> Option<Result<T, String>> + Send + 'static,
+    E: Into<ToolError> + Send + 'static,
+    F: Fn(&str, &str) -> Option<Result<T, E>> + Send + 'static,
 {
+    // With no window there's no frontend to answer, and an emit would go nowhere.
+    if crate::main_window_visibility::is_windowless() {
+        return Err(crate::tools::ask::no_window());
+    }
     let request_id = uuid::Uuid::new_v4().to_string();
     payload["requestId"] = json!(request_id);
 
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<RoundTripReply<T>>();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<RoundTripReply<T, E>>();
     let expected_id = request_id.clone();
 
     let listener_id = app.listen("mcp-response", move |event| {
@@ -646,17 +630,17 @@ where
 
     match result {
         Ok(Ok(value)) => Ok(value),
-        Ok(Err(err)) => Err(ToolError::internal(err)),
+        Ok(Err(err)) => Err(err.into()),
         Err(err) => Err(err),
     }
 }
 
 /// What one `mcp-response` meant for a round-trip in flight.
-enum RoundTripReply<T> {
+enum RoundTripReply<T, E> {
     /// Wait this much longer: the answer is coming, and slowly on purpose.
     Hold(std::time::Duration),
     /// The answer, as the caller's parser read it.
-    Answer(Result<T, String>),
+    Answer(Result<T, E>),
 }
 
 /// A HOLD for `expected_id`: `{ requestId, holdMs }`, capped at [`MAX_ROUND_TRIP_HOLD`].
@@ -755,7 +739,7 @@ pub(super) async fn mcp_open_dialog<R: Runtime>(
         DialogOpenAck::Opened => Ok(()),
         DialogOpenAck::Blocked { blocking_dialog } => Err(dialog_block_error(verb, &blocking_dialog)),
         DialogOpenAck::Refused { refusal, message } => {
-            Err(ToolError::invalid_params(message).with_data(json!({ "refusal": refusal })))
+            Err(ToolError::refused(RefusalToken::from_wire(&refusal), message))
         }
     }
 }
@@ -791,6 +775,6 @@ async fn mcp_round_trip_with_timeout<R: Runtime>(
     success_msg: String,
     timeout_secs: u64,
 ) -> ToolResult {
-    mcp_round_trip_parsed(app, event, payload, timeout_secs, parse_mcp_response).await?;
+    mcp_round_trip_parsed(app, event, payload, timeout_secs, parse_mcp_ack).await?;
     Ok(json!(success_msg))
 }

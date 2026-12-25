@@ -20,12 +20,24 @@ const AGENT: Caller = Caller::Agent {
 };
 
 fn ctx() -> ToolCtx {
-    ToolCtx {
-        caller: DIRECT,
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-    }
+    ToolCtx::for_test(DIRECT, tokio_util::sync::CancellationToken::new())
+}
+
+/// The MCP road skips the main window's dialog gate, so an MCP open of the About card or the
+/// wizard says no itself while another soft dialog is up, naming the topmost one.
+#[test]
+fn a_main_window_card_never_opens_behind_another_dialog() {
+    let open = |ids: &[&str]| ids.iter().map(|id| (*id).to_string()).collect::<Vec<_>>();
+    assert_eq!(dialog_in_the_way(&open(&[]), "about"), None);
+    assert_eq!(dialog_in_the_way(&open(&["about"]), "about"), None);
+    assert_eq!(
+        dialog_in_the_way(&open(&["transfer-progress", "delete-confirmation"]), "about"),
+        Some("delete-confirmation")
+    );
+    assert_eq!(
+        dialog_in_the_way(&open(&["search", "onboarding"]), "onboarding"),
+        Some("search")
+    );
 }
 
 #[test]
@@ -41,10 +53,7 @@ fn onboarding_refuses_a_guarded_caller_and_opens_for_direct_mode() {
 async fn a_guarded_dialog_open_onboarding_never_reaches_the_frontend() {
     let app = app_with_stores();
     let handle = app.handle().clone();
-    let guarded = ToolCtx {
-        caller: OFF_DIRECT,
-        ..ctx()
-    };
+    let guarded = ToolCtx::for_test(OFF_DIRECT, tokio_util::sync::CancellationToken::new());
     let error = execute_dialog_command(&handle, &guarded, &json!({ "action": "open", "type": "onboarding" }))
         .await
         .expect_err("refused before any wait");

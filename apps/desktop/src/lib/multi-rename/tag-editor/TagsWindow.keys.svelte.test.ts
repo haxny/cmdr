@@ -15,7 +15,7 @@ import type { TagEditorView } from '#lib/tauri-commands/index.js'
 
 const ipc = vi.hoisted(() => ({
   openTagEditor: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
   setTagViewScope: vi.fn(),
   undoTagEdit: vi.fn(),
   redoTagEdit: vi.fn(),
@@ -125,7 +125,7 @@ beforeEach(() => {
   ipc.lastTagApply.mockImplementation(replayLastApply(ipc))
   document.body.innerHTML = ''
   ipc.openTagEditor.mockResolvedValue({ ok: true, value: VIEW })
-  ipc.editTags.mockResolvedValue({ ok: true, value: { ...VIEW, dirty: true } })
+  ipc.editAudioTags.mockResolvedValue({ ok: true, value: { ...VIEW, dirty: true } })
   ipc.runTagTool.mockResolvedValue({ ok: true, value: VIEW })
   ipc.runTagTextTool.mockResolvedValue({ ok: true, value: VIEW })
   ipc.getCoverImage.mockResolvedValue({ ok: true, value: null })
@@ -268,7 +268,7 @@ describe('the Tags window’s function keys', () => {
     expect(dialog()?.textContent).toContain('Title')
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
       { kind: 'setOne', path: '/b/03.mp3', field: 'title', values: [] },
     ])
@@ -282,7 +282,9 @@ describe('the Tags window’s function keys', () => {
     await key('F8')
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setOne', path: '/b/02.mp3', field: 'track', values: [] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
+      { kind: 'setOne', path: '/b/02.mp3', field: 'track', values: [] },
+    ])
   })
 
   it('while a write at once runs, a command that opens a dialog does nothing', async () => {
@@ -324,13 +326,15 @@ describe('the Tags window’s function keys', () => {
     await settle()
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [
+      { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
+    ])
     await key('F8')
     menuSelect.none?.()
     await settle()
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
-    expect(ipc.editTags).toHaveBeenLastCalledWith('S', [
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: [] },
     ])
   })
@@ -344,7 +348,7 @@ describe('the Tags window’s function keys', () => {
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
     // Every track marked: Clear goes to each one, not to "every file" as with no selection.
-    expect(ipc.editTags).toHaveBeenLastCalledWith(
+    expect(ipc.editAudioTags).toHaveBeenLastCalledWith(
       'S',
       ['01', '02', '03'].map((n) => ({ kind: 'setOne', path: `/b/${n}.mp3`, field: 'title', values: [] })),
     )
@@ -355,7 +359,7 @@ describe('the Tags window’s function keys', () => {
     await key('F8')
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: [] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: [] }])
   })
 
   it('Remove extras removes only what is ticked', async () => {
@@ -417,9 +421,9 @@ describe('the Tags window’s function keys', () => {
     const box = await editCursorRow(paneList(root, 'Album tags'))
     await typeInto(box, 'Dracula')
     await key('s', { metaKey: true, code: 'KeyS' })
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
     expect(ipc.applyTags).toHaveBeenCalledTimes(1)
-    expect(ipc.editTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.applyTags.mock.invocationCallOrder[0])
+    expect(ipc.editAudioTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.applyTags.mock.invocationCallOrder[0])
     expect(dialog()).toBeNull()
   })
 
@@ -438,12 +442,12 @@ describe('the Tags window’s function keys', () => {
 
   it('⌘Z after a pane Delete takes the edit back at once, without a dialog; ⇧⌘Z puts it back', async () => {
     const edited = { ...VIEW, dirty: true, canUndoEdit: true }
-    ipc.editTags.mockResolvedValue({ ok: true, value: edited })
+    ipc.editAudioTags.mockResolvedValue({ ok: true, value: edited })
     ipc.undoTagEdit.mockResolvedValue({ ok: true, value: { ...VIEW, canRedoEdit: true } })
     ipc.redoTagEdit.mockResolvedValue({ ok: true, value: edited })
     const root = await mountWindow()
     await key('Delete')
-    expect(ipc.editTags).toHaveBeenCalledTimes(1)
+    expect(ipc.editAudioTags).toHaveBeenCalledTimes(1)
     await key('z', { metaKey: true, code: 'KeyZ' })
     expect(ipc.undoTagEdit).toHaveBeenCalledWith('S')
     expect(confirmDialog).not.toHaveBeenCalled()
@@ -462,7 +466,7 @@ describe('the Tags window’s function keys', () => {
     await settle()
     await key('Escape')
     let landed: (res: unknown) => void = () => {}
-    ipc.editTags.mockReturnValueOnce(new Promise((resolve) => (landed = resolve)))
+    ipc.editAudioTags.mockReturnValueOnce(new Promise((resolve) => (landed = resolve)))
     ipc.undoTagEdit.mockResolvedValue({ ok: true, value: VIEW })
     await key('Delete')
     await key('z', { metaKey: true, code: 'KeyZ' })
@@ -528,7 +532,7 @@ describe('the Tags window’s function keys', () => {
     // Seen by the page first, then the menu: once too.
     await new Promise((resolve) => setTimeout(resolve, 350))
     await key('F2')
-    menuKey.callback?.({ commandId: 'tags.edit', menuCommandId: 'file.rename' })
+    menuKey.callback?.({ commandId: 'tags.editValue', menuCommandId: 'file.rename' })
     await settle()
     expect(document.querySelectorAll('.tag-value-editor')).toHaveLength(1)
   })
@@ -570,7 +574,7 @@ describe('the Tags window’s function keys', () => {
     menuSelect.all?.()
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(ipc.undoTagEdit).not.toHaveBeenCalled()
-    expect(ipc.editTags).not.toHaveBeenCalled()
+    expect(ipc.editAudioTags).not.toHaveBeenCalled()
     expect(ipc.getTagChanges).not.toHaveBeenCalled()
     expect(ipc.setTagViewScope).not.toHaveBeenCalled()
     menuKey.callback?.({ commandId: 'tags.replace', menuCommandId: 'file.edit' })
@@ -669,7 +673,7 @@ describe('the Tags window’s function keys', () => {
     )
     replace?.click()
     await settle()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
     expect(dialogTitle()).toBe('Find and replace')
   })
 
@@ -805,9 +809,9 @@ describe('⌘⏎ and ⌘S write at once', () => {
     const box = await editCursorRow(paneList(root, 'Album tags'))
     await typeInto(box, 'Dracula')
     await key('Enter', { metaKey: true, code: 'Enter' })
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
     expect(ipc.applyTags).toHaveBeenCalledTimes(1)
-    expect(ipc.editTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.getTagChanges.mock.invocationCallOrder[0])
+    expect(ipc.editAudioTags.mock.invocationCallOrder[0]).toBeLessThan(ipc.getTagChanges.mock.invocationCallOrder[0])
     expect(dialog()).toBeNull()
   })
 
@@ -894,7 +898,7 @@ describe('⌘⏎ and ⌘S write at once', () => {
     const box = await editCursorRow(paneList(root, 'Album tags'))
     await typeInto(box, 'Dracula')
     await review()
-    expect(ipc.editTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('S', [{ kind: 'setAll', field: 'album', values: ['Dracula'] }])
     expect(dialogTitle()).toBe('Write tags')
     expect(ipc.applyTags).not.toHaveBeenCalled()
   })

@@ -8,7 +8,8 @@
       "reason": "Dev tooling, not critical path"
     },
     "debug/debug-window.ts": {
-      "reason": "Depends on Tauri WebviewWindow API; dev-only. Local runs can show it above the threshold, but CI measures 0% (seen 2026-11-23), so keep it"
+      "reason": "Depends on Tauri WebviewWindow API; dev-only. Local runs can show it above the threshold, but CI measures 0% (seen 2026-11-23), so keep it",
+      "coveredOnlyLocally": true
     },
     "file-explorer/drag/DragOverlay.svelte": {
       "reason": "UI overlay component, state tested in drag-overlay tests"
@@ -60,9 +61,6 @@
     },
     "mtp/MtpConnectedToastContent.svelte": {
       "reason": "UI toast content, depends on Tauri IPC (setSetting, dismissToast)"
-    },
-    "query-ui/PathPills.svelte": {
-      "reason": "Pure split semantics are covered by PathPills.svelte.test.ts; the overflow-collapse layout depends on `@chenglou/pretext` canvas measurement + ResizeObserver, neither of which runs in jsdom. The visible layout is exercised via the MCP-driven manual verification in the search-fixup pass."
     },
     "settings/components/SettingsContent.svelte": {
       "reason": "UI layout component"

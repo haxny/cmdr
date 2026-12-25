@@ -101,7 +101,8 @@
   },
   "menu.app.settings": "{platform, select, windows {Settings} linuxGnome {Preferences} linuxKde {Configure Cmdr…} other {Settings…}}",
   "@menu.app.settings": {
-    "description": "NOUN (plural). Opens Cmdr's Settings window: in the macOS app menu (⌘,), and under Edit on Linux. Use the word each OS uses for an app's settings: the macOS branch matches the same app-menu item in your language's macOS (recent macOS says \"Settings\", older versions said \"Preferences\"), and the Windows branch Windows' own word for Settings; matching the system is what makes it findable. The trailing … in the macOS and Linux branch is U+2026 and must stay; the Windows branch has none. The `linuxGnome` branch is GNOME’s word for an app’s settings row, “Preferences” (no ellipsis), and the `linuxKde` branch KDE’s standard “Configure Cmdr…” (with U+2026): use the wording GNOME and KDE use in your language. “Cmdr” stays as is. The `windows` branch names Cmdr’s settings window: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses."
+    "description": "NOUN (plural). Opens Cmdr's Settings window: in the macOS app menu (⌘,), and under Edit on Linux. Use the word each OS uses for an app's settings: the macOS branch matches the same app-menu item in your language's macOS (recent macOS says \"Settings\", older versions said \"Preferences\"), and the Windows branch Windows' own word for Settings; matching the system is what makes it findable. The trailing … in the macOS and Linux branch is U+2026 and must stay; the Windows branch has none. The `linuxGnome` branch is GNOME’s word for an app’s settings row, “Preferences” (no ellipsis), and the `linuxKde` branch KDE’s standard “Configure Cmdr…” (with U+2026): use the wording GNOME and KDE use in your language. “Cmdr” stays as is. The `windows` branch names Cmdr’s settings window: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "screenshotLinux": "linux/main-menu-menu-file.png"
   },
   "menu.app.services": "Services",
   "@menu.app.services": {
@@ -181,7 +182,8 @@
   },
   "menu.file.showInFileManager": "{platform, select, macos {Show in Finder} windows {Show in File Explorer} linuxGnome {Show in Files} linuxKde {Show in Dolphin} other {Show in file manager}}",
   "@menu.file.showInFileManager": {
-    "description": "VERB phrase (imperative). Opens the OS's file manager with the selected file highlighted. ❗ In the macOS branch, \"Finder\" is Apple's app name and Apple keeps it English in every language, so it must stay verbatim as \"Finder\"; macOS itself calls this \"Show in Finder\" or \"Reveal in Finder\" depending on the app, so use whichever your Finder's own menus use. The Windows branch names File Explorer, in the name Microsoft gives it in your language; the Linux branch says file manager, generically. The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”)."
+    "description": "VERB phrase (imperative). Opens the OS's file manager with the selected file highlighted. ❗ In the macOS branch, \"Finder\" is Apple's app name and Apple keeps it English in every language, so it must stay verbatim as \"Finder\"; macOS itself calls this \"Show in Finder\" or \"Reveal in Finder\" depending on the app, so use whichever your Finder's own menus use. The Windows branch names File Explorer, in the name Microsoft gives it in your language; the Linux branch says file manager, generically. The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”).",
+    "screenshotLinux": "linux/main-menu-menu-file.png"
   },
   "menu.file.openTerminalHere": "Open terminal here",
   "@menu.file.openTerminalHere": {
@@ -269,6 +271,10 @@
   "@menu.edit.searchFiles": {
     "description": "VERB phrase (imperative). Opens the search dialog to find files by name and content under the current folder (⌘F). \"Search\" is the verb and \"files\" is its object. The trailing … is U+2026 and must stay: the dialog decides what gets searched."
   },
+  "menu.edit.quickFind": "Find in this folder and subfolders…",
+  "@menu.edit.quickFind": {
+    "description": "VERB phrase (imperative). Item in the menu bar's Edit menu, right below menu.edit.searchFiles (⌘⇧F). Searches the folder shown in the active pane and everything under it for what the user typed into the pane, and shows the matches in that pane; with nothing typed, it opens the search dialog first. \"Find\" is the verb. Word it the same way as commands.searchQuickFind.label, which names the same command in the command palette, plus the trailing … (U+2026, keep it). This is a native menu, so no screenshot can show it."
+  },
   "menu.select.all": "Select all",
   "@menu.select.all": {
     "description": "VERB phrase (imperative). Selects every file and folder in the active pane (⌘A on macOS, Ctrl+A elsewhere). ❗ In a focused text field, and in a text field's right-click menu, it selects all the text instead, so the wording must work for both. Use your language's standard phrasing for \"Select all\", the one the OS's own Edit menus show."
@@ -332,9 +338,37 @@
   "@menu.view.showHiddenFiles": {
     "description": "VERB phrase (imperative) on a checkable item: ticked, the panes also list dot-files and system-hidden files (⇧⌘.). Because it toggles, some languages read better as a state than a command; either works as long as it's clear the tick means the files ARE shown."
   },
+  "menu.view.columns": "Columns",
+  "@menu.view.columns": {
+    "description": "NOUN, title of the View submenu holding the checkable rows Tags, Size, Date, and Attributes, which show or hide those columns in Full view (the file list layout with one file per row). Applies to the current tab. Tight submenu title; keep it short."
+  },
+  "menu.view.column.tags": "Show Tags column",
+  "@menu.view.column.tags": {
+    "description": "Checkable item in View > Columns and in the menu that opens on a right-click on Full view's column headers. A COMMAND phrase: the tick says the column is shown. Ticked, Full view shows a column listing each item's Finder tags (user-chosen labels with color dots). The column name inside it is the same word as its header fileExplorer.columns.tags; keep it capitalized in sentence case, as the header is."
+  },
+  "menu.view.column.size": "Show Size column",
+  "@menu.view.column.size": {
+    "description": "Checkable item in View > Columns and in the menu that opens on a right-click on Full view's column headers. A COMMAND phrase: the tick says the column is shown. Ticked, Full view shows the Size column. The column name inside it is the same word as its header fileExplorer.columns.size; keep it capitalized in sentence case, as the header is."
+  },
+  "menu.view.column.date": "Show Date column",
+  "@menu.view.column.date": {
+    "description": "Checkable item in View > Columns and in the menu that opens on a right-click on Full view's column headers. A COMMAND phrase: the tick says the column is shown. Ticked, Full view shows its date column. The column's own header reads Modified, Created, or Added (fileExplorer.columns.modified and so on) depending on the sort, so this item names it by the general word \"Date\", capitalized as a column name."
+  },
+  "menu.view.column.attributes": "Show Attributes column",
+  "@menu.view.column.attributes": {
+    "description": "Checkable item in View > Columns and in the menu that opens on a right-click on Full view's column headers. A COMMAND phrase: the tick says the column is shown. Ticked, Full view shows a column with each item's permissions (like rw-r--r--) and flags (like locked or hidden). The column name inside it is the same word as its header fileExplorer.columns.attributes; keep it capitalized in sentence case, as the header is."
+  },
+  "menu.view.autoColumnWidths": "Automatic column widths",
+  "@menu.view.autoColumnWidths": {
+    "description": "Checkable item in the View menu and in the menu that opens on a right-click on Full view's column headers. Ticked, Full view sizes its columns by itself to fit what's on screen; unticked, the columns keep the widths the user dragged them to. Applies to the current tab. A STATE name (noun phrase), not a command: the tick says the widths ARE automatic. Sentence case."
+  },
   "menu.view.sortBy": "Sort by",
   "@menu.view.sortBy": {
     "description": "VERB phrase, title of the submenu holding the sort columns (Name, Extension, Date modified, Size, Date created) and the direction. It reads as the opening of a sentence its children finish: \"Sort by\" → \"Name\". Use your language's standard phrasing for a \"Sort by\" submenu, the one the OS's own file managers show, so the same grammatical trick works in this language."
+  },
+  "menu.view.filterByTag": "Filter by tag…",
+  "@menu.view.filterByTag": {
+    "description": "VERB phrase (imperative), macOS only: a row in the View menu, right after Sort by. Opens a small popover in the active pane where the user checks Finder tags (Finder's own labels, like Red or To do), and the pane then shows only the files that have one of them. Use the word Finder uses for “tag” in your language, and the same words as commands.paneFilterByTag.label. Keep the ellipsis (U+2026): it opens more UI."
   },
   "menu.view.zoom": "Zoom",
   "@menu.view.zoom": {
@@ -380,6 +414,10 @@
   "@menu.view.suggestedOps": {
     "description": "NOUN phrase. Opens the dialog where Cmdr's assistant parks the file actions it suggests (move, trash, rename, and so on), waiting for the user to approve or reject them. Matches the dialog's own title (suggestedOps.title)."
   },
+  "menu.view.aiActivity": "AI activity",
+  "@menu.view.aiActivity": {
+    "description": "NOUN phrase. Opens the AI activity window, which lists what Cmdr’s assistant and outside AI apps read, suggested, and changed, newest first. Matches the window’s own title (activity.windowTitle)."
+  },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
     "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (F10, or ⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
@@ -394,7 +432,7 @@
   },
   "menu.sort.dateModified": "Date modified",
   "@menu.sort.dateModified": {
-    "description": "NOUN phrase. Item in View > Sort by: sorts by when each file was last changed (⌘5). Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date modified\" column, since the same words head a column in Cmdr's full view. Keep it short; the column is narrow. Also an item in the Sort by menu that opens from the file list's column header (right-click, or the arrow beside the date header)."
+    "description": "NOUN phrase. Item in View > Sort by: sorts by when each file was last changed (⌘5). Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date modified\" column, since the same words head a column in Cmdr's full view. Keep it short; the column is narrow. Also an item in the Sort by menu that opens from the file list's date header (right-click, or the ellipsis beside the date header)."
   },
   "menu.sort.size": "Size",
   "@menu.sort.size": {
@@ -402,11 +440,19 @@
   },
   "menu.sort.dateCreated": "Date created",
   "@menu.sort.dateCreated": {
-    "description": "NOUN phrase. Item in View > Sort by: sorts by when each file was first made. Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date created\" column, and keep it parallel with menu.sort.dateModified, which sits right above it. Also an item in the Sort by menu that opens from the file list's column header."
+    "description": "NOUN phrase. Item in View > Sort by: sorts by when each file was first made. Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date created\" column, and keep it parallel with menu.sort.dateModified, which sits right above it. Also an item in the Sort by menu that opens from the file list's date header."
   },
   "menu.sort.dateAdded": "Date added",
   "@menu.sort.dateAdded": {
-    "description": "NOUN phrase. Item in View > Sort by, right below menu.sort.dateCreated: sorts by when each item was put in its folder (downloaded, copied, or moved there). Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date added\" column (Finder's \"Date Added\"), and keep it parallel with menu.sort.dateCreated. Also an item in the Sort by menu that opens from the file list's column header."
+    "description": "NOUN phrase. Item in View > Sort by, right below menu.sort.dateCreated: sorts by when each item was put in its folder (downloaded, copied, or moved there). Completes the \"Sort by\" sentence. Use your language's standard wording for a file manager's \"Date added\" column (Finder's \"Date Added\"), and keep it parallel with menu.sort.dateCreated. Also an item in the Sort by menu that opens from the file list's date header."
+  },
+  "menu.sort.tags": "Tags",
+  "@menu.sort.tags": {
+    "description": "NOUN. Item in View > Sort by, right below menu.sort.dateAdded: sorts by each item's Finder tags (the colored labels with names), untagged items last. Completes the \"Sort by\" sentence. Use your language's standard word for Finder's \"Tags\"."
+  },
+  "menu.sort.attributes": "Attributes",
+  "@menu.sort.attributes": {
+    "description": "NOUN. Item in View > Sort by, right below menu.sort.tags: sorts by each item's attributes (the permissions and flags such as locked, hidden, or read-only that the Attributes column shows). Completes the \"Sort by\" sentence. Use your language's standard word for file attributes."
   },
   "menu.sort.ascending": "Ascending",
   "@menu.sort.ascending": {
@@ -922,6 +968,10 @@
   "@menu.file.editTags": {
     "description": "File menu item (Cmd+Shift+E): opens the selected audio files' tags (artist, album, title, track numbers, cover) in a window of their own. Does nothing unless the opt-in tag editor setting is on. The ellipsis says it opens a window."
   },
+  "menu.file.tags": "Tags…",
+  "@menu.file.tags": {
+    "description": "File menu item, and a row under the color circles in a file’s right-click menu, that opens the tag editor: a popover for adding, removing, creating, and renaming Finder tags (named labels, some with a color dot) on the selected files. Keep the ellipsis (U+2026): it opens more UI."
+  },
   "menu.file.changeAttributes": "Change attributes…",
   "@menu.file.changeAttributes": {
     "description": "File menu and right-click menu item (Control+A on a Mac): opens a dialog to change the selected items’ permissions (read, write, execute), macOS Locked and Hidden, or Windows attributes, like Total Commander’s “Change attributes”. The ellipsis says it opens a dialog."
@@ -965,5 +1015,115 @@
   "menu.queue.rollback": "Rollback…",
   "@menu.queue.rollback": {
     "description": "VERB phrase (imperative). An item in an operation's right-click menu in the operation queue window (the list of running, paused, and waiting file operations: copies, moves, deletes). Stops the operation and undoes what it did so far (deletes the copies it made, or moves files back). It asks for confirmation first, which is what the trailing ellipsis says: keep one, in your locale’s ellipsis glyph. Same word as the row's Rollback button (fileOperations.transferProgress.conflictRollback). No capture can photograph a native menu, so this description is the whole translator aid."
+  },
+  "menu.tray.noTransfers": "No transfers running",
+  "@menu.tray.noTransfers": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A greyed-out line saying no copy, move, or delete is running right now. It sits where the list of running transfers goes. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.copyTo": "Copying to {destination}",
+  "@menu.tray.transfer.copyTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running copy, naming the folder the files go to, for example \"Copying to Backups\". {destination} is a folder name from the user's disk, inserted as is. Clicking it opens Cmdr on its list of running operations. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The destination folder's own name, for example Backups."
+      }
+    }
+  },
+  "menu.tray.transfer.copy": "Copying",
+  "@menu.tray.transfer.copy": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running copy whose destination Cmdr can't name. Same row as menu.tray.transfer.copyTo, without the folder. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.moveTo": "Moving to {destination}",
+  "@menu.tray.transfer.moveTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move, naming the folder the files go to, for example \"Moving to Archive\". {destination} is a folder name from the user's disk, inserted as is. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The destination folder's own name, for example Archive."
+      }
+    }
+  },
+  "menu.tray.transfer.move": "Moving",
+  "@menu.tray.transfer.move": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move whose destination Cmdr can't name. Same row as menu.tray.transfer.moveTo, without the folder. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.compressTo": "Compressing to {destination}",
+  "@menu.tray.transfer.compressTo": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running compress (making a zip file), naming the folder the archive goes to. {destination} is a folder name from the user's disk, inserted as is. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "destination": {
+        "description": "The folder the archive is written to, for example Documents."
+      }
+    }
+  },
+  "menu.tray.transfer.compress": "Compressing",
+  "@menu.tray.transfer.compress": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running compress (making a zip file) whose destination Cmdr can't name. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.delete": "Deleting",
+  "@menu.tray.transfer.delete": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running permanent delete of files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.trash": "{platform, select, windows {Moving to the Recycle Bin} other {Moving to the trash}}",
+  "@menu.tray.transfer.trash": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running move of files to the system trash. The Windows branch names the Recycle Bin, as File Explorer does. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.archiveEdit": "Updating an archive",
+  "@menu.tray.transfer.archiveEdit": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change to the files inside a zip archive (adding, removing, or renaming files in it). This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.tag": "Tagging",
+  "@menu.tray.transfer.tag": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change of the color tags on files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.sync": "Synchronizing folders",
+  "@menu.tray.transfer.sync": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running Synchronize folders run, which makes two folders hold the same files. This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transfer.attributes": "Changing attributes",
+  "@menu.tray.transfer.attributes": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. One running change of file attributes (dates, permissions, hidden flag). This is a native menu, so no screenshot can show it."
+  },
+  "menu.tray.transferProgress": "{label} · {percent}%",
+  "@menu.tray.transferProgress": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A running transfer's row with how much of it is done, for example \"Copying to Backups · 42%\". {label} is one of the menu.tray.transfer.* texts; {percent} is a whole number from 0 to 99. Reorder or change the percent sign's spacing to your language's habit; keep both tokens. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Copying to Backups."
+      },
+      "percent": {
+        "description": "How much is done, a whole number, for example 42."
+      }
+    }
+  },
+  "menu.tray.transferPaused": "{label} · Paused",
+  "@menu.tray.transferPaused": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A transfer's row while someone paused it, for example \"Copying to Backups · Paused\". {label} is one of the menu.tray.transfer.* texts. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Copying to Backups."
+      }
+    }
+  },
+  "menu.tray.transferWaiting": "{label} · Waiting",
+  "@menu.tray.transferWaiting": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. A transfer's row while it waits in line behind other operations, for example \"Moving to Archive · Waiting\". {label} is one of the menu.tray.transfer.* texts. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "label": {
+        "description": "What the transfer does, for example Moving to Archive."
+      }
+    }
+  },
+  "menu.tray.moreTransfers": "{count} more…",
+  "@menu.tray.moreTransfers": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. Below the first three running transfers: how many more are running, for example \"2 more…\". {count} is a number of 1 or more, and there is no plural engine here, so pick a wording that reads right for every count (\"+{count}…\" works where a noun would need a plural). Clicking it opens Cmdr on its list of running operations; the trailing … says that, keep it. This is a native menu, so no screenshot can show it.",
+    "placeholders": {
+      "count": {
+        "description": "How many more transfers are running, 1 or more."
+      }
+    }
+  },
+  "menu.tray.quit": "{platform, select, windows {Exit Cmdr} other {Quit Cmdr}}",
+  "@menu.tray.quit": {
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single and any {token} is replaced literally, with no plural forms. In the menu of Cmdr's menu bar item (macOS) or tray icon (Windows, Linux), which shows while Cmdr keeps running in the background with its window closed. The last item: stops Cmdr entirely (it asks first when files are still being copied). Windows says Exit for quitting an app, as File Explorer's own menus do. This is a native menu, so no screenshot can show it."
   }
 }

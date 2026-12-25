@@ -23,45 +23,9 @@ use crate::search::format_size;
 use cmdr_fs::deadline::{BlockingBudget, Deadline, timeout_detached_within};
 use std::time::Duration;
 
-/// A volume's transport kind, the coarse routing hint an agent reads first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VolumeKind {
-    /// A local disk or cloud-drive mount (a real filesystem path).
-    Local,
-    /// An SMB share (direct smb2 or an OS mount).
-    Smb,
-    /// An SFTP server.
-    Sftp,
-    /// A WebDAV server.
-    Webdav,
-    /// One place on an S3 account (a bucket, or the account root).
-    S3,
-    /// An MTP device storage (Android / camera over USB).
-    Mtp,
-    /// An Android device over ADB.
-    Adb,
-    /// A network filesystem the OS mounted and Cmdr has no dedicated backend for
-    /// (NFS, AFP, FTP): browsable like a disk, but it can hang like any share.
-    Network,
-    /// A synthetic entry with no backing device (the `Servers` row).
-    Virtual,
-}
-
-impl VolumeKind {
-    pub(crate) fn token(self) -> &'static str {
-        match self {
-            VolumeKind::Local => "local",
-            VolumeKind::Smb => "smb",
-            VolumeKind::Sftp => "sftp",
-            VolumeKind::Webdav => "webdav",
-            VolumeKind::S3 => "s3",
-            VolumeKind::Mtp => "mtp",
-            VolumeKind::Adb => "adb",
-            VolumeKind::Network => "network",
-            VolumeKind::Virtual => "virtual",
-        }
-    }
-}
+/// A volume's transport kind, and its session state's wire word: one mapping each, in
+/// `cmdr-agent-tools` (`src/place/kind.rs`), so every surface speaks the same words.
+pub(crate) use cmdr_agent_tools::place::{VolumeKind, connection_state_token};
 
 /// One volume, snapshotted into plain data so the text builder stays pure.
 #[derive(Debug, Clone)]
@@ -113,20 +77,6 @@ pub(crate) struct VolumeSummary {
 /// unwatched reports no space at all rather than a stale or guessed number.
 pub(crate) fn space_summary(volume_id: &str) -> Option<SpaceInfo> {
     crate::space_poller::cached_space(volume_id)
-}
-
-/// The agent-facing token for a session state. One mapping, so `cmdr://state`,
-/// the agent's `list_volumes`, and the chat envelope can't drift apart.
-pub(crate) fn connection_state_token(state: cmdr_fs::volume::ConnectionState) -> &'static str {
-    use cmdr_fs::volume::ConnectionState as S;
-    match state {
-        S::Direct => "direct",
-        S::OsMount => "os_mount",
-        S::Disconnected => "disconnected",
-        S::NeedsSignIn => "needs_sign_in",
-        S::NeedsHostKeyApproval => "needs_host_key_approval",
-        S::Saved => "saved",
-    }
 }
 
 /// The agent-facing token for a device's readiness. One mapping, beside
@@ -377,7 +327,7 @@ pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::Lo
         let is_mount_point = on_a_real_path(&loc.path);
         out.push(VolumeSummary {
             name: loc.name.clone(),
-            id: loc.id.clone(),
+            id: loc.id.to_string(),
             kind,
             device_readiness,
             filesystem: loc.fs_type.clone(),
@@ -389,14 +339,14 @@ pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::Lo
             // `search` scope can take, and handing one over as `mountPath`
             // would read as one.
             mount_path: is_mount_point.then(|| loc.path.clone()),
-            space: space_summary(&loc.id),
+            space: space_summary(loc.id.as_str()),
         });
     }
     // The `Servers` row is a synthetic navigation target, not a device: no
     // filesystem, ejectability, or index.
     out.push(VolumeSummary {
         name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
-        id: "network".to_string(),
+        id: cmdr_fs::volume::network_volume_id().into_unswept(),
         kind: VolumeKind::Virtual,
         filesystem: None,
         read_only: None,

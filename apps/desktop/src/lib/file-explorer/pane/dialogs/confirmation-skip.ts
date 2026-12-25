@@ -13,7 +13,10 @@
  * destination it prefills (the other pane, volume-relative like its path box),
  * the volume it opened on, "Ask for each" on conflicts (the progress dialog asks),
  * and no scan preview (the backend walks the sources itself, as it does for
- * paste and Duplicate).
+ * paste and Duplicate). An F2 typed while the press waited (`queuedKey`) starts it
+ * in the background, as in the dialog. Nobody saw the dialog's line about what a move
+ * loses at the destination either, so the backend keeps those originals
+ * (`warnedOfLostStreams`).
  *
  * The dialog still shows whenever it carries something the user has to see or
  * decide, which is what every `null` below means:
@@ -29,6 +32,9 @@
  *   either fail later or do nothing, silently.
  * - S3 on either side: the dialog's cost line is the only place the price
  *   shows.
+ * - A change to a signed app or code package (`.jar`, `.apk`, …): a copy or
+ *   move into one, or a move out of one. The dialog says it leaves the package
+ *   unsigned.
  * - Anything a person didn't start: only a `user` initiator skips, so a new
  *   initiator, or a payload that names none, gets the dialog.
  */
@@ -37,6 +43,7 @@ import { getPathValidationError } from '#lib/file-operations/transfer/transfer-d
 import { toVolumeRelativePath } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
 import { validateDirectoryPath } from '#lib/utils/filename-validation.js'
 import { capabilitiesFor, capabilitiesForInfo } from '../volume/volume-capabilities'
+import { isInsideSignedPackage } from '../volume/archive-paths'
 import type { Initiator } from '#lib/tauri-commands/index.js'
 import type { DeleteDialogPropsData, TransferConfirmPayload } from './dialog-props'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
@@ -55,6 +62,15 @@ function isFromAgent(props: { initiator: Initiator }): boolean {
 function isS3(volumeId: string, volumes: readonly VolumeInfo[]): boolean {
   const info = volumes.find((v) => v.id === volumeId)
   return (info ? capabilitiesForInfo(info) : capabilitiesFor(volumeId)).kind === 's3'
+}
+
+/**
+ * Whether the transfer changes a signed package (a copy or move into one, or a move out of one):
+ * the dialog says that leaves it unsigned, which a skipped dialog can't.
+ */
+function changesSignedPackage(props: TransferDialogPropsData): boolean {
+  if (isInsideSignedPackage(props.destinationPath)) return true
+  return props.operationType === 'move' && isInsideSignedPackage(props.sourceFolderPath)
 }
 
 /** The confirm a skipped transfer dialog gives, or `null` when the dialog must show. */
@@ -77,6 +93,7 @@ export function skippedTransferConfirmation(
     destinationVolumePath: volumePath,
   }
   if (getPathValidationError(sourcePaths, destination, operationType, roots) !== null) return null
+  if (changesSignedPackage(props)) return null
 
   return {
     destination,
@@ -85,6 +102,7 @@ export function skippedTransferConfirmation(
     conflictResolution: 'stop',
     operationType,
     preKnownConflicts: [],
+    ...(props.queuedKey === 'F2' ? { startInBackground: true } : {}),
   }
 }
 

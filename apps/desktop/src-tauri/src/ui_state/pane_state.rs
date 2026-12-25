@@ -4,6 +4,7 @@
 
 use crate::ignore_poison::RwLockIgnorePoison;
 pub use cmdr_listing::PaneSelection;
+use cmdr_menu::columns::FullColumnSet;
 use serde::{Deserialize, Serialize};
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,6 +18,76 @@ pub struct TabInfo {
     pub path: String,
     pub pinned: bool,
     pub active: bool,
+    /// The tab's Full-view columns keep the widths the user dragged ("Automatic column widths" is
+    /// off). Absent from an older frontend's push, which reads as auto.
+    #[serde(default)]
+    pub manual_column_widths: bool,
+    /// The tab's toggled-on Full-view columns. Absent from an older frontend's push, which reads as
+    /// Size and Date (`FullColumnSet::DEFAULT`).
+    #[serde(default = "default_visible_columns")]
+    #[specta(type = Vec<cmdr_menu::columns::FullColumn>)]
+    pub visible_columns: FullColumnSet,
+    /// The tab's order for the Full-view tracks after Name, hidden ones included. Empty (an older
+    /// frontend's push) reads as [`ColumnTrack::DEFAULT_ORDER`].
+    #[serde(default)]
+    pub column_order: Vec<ColumnTrack>,
+    /// Where Back and Forward would take this tab: what lets an agent working under a grant be refused before
+    /// the pane moves. `None` from a frontend that didn't say, which no check may read as "nowhere". Never in
+    /// `cmdr://state`.
+    #[serde(default)]
+    pub history: Option<TabHistory>,
+}
+
+/// The two places a tab's history leads to from here.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TabHistory {
+    /// Where Back goes, `None` at the oldest entry.
+    pub back: Option<String>,
+    /// Where Forward goes, `None` at the newest.
+    pub forward: Option<String>,
+}
+
+fn default_visible_columns() -> FullColumnSet {
+    FullColumnSet::DEFAULT
+}
+
+/// A Full-view track after Name, as the frontend's `OptionalColumn`
+/// (`apps/desktop/src/lib/file-explorer/views/full-list-column-model.ts`, which owns the order).
+/// Here only to report a tab's order in `cmdr://state`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ColumnTrack {
+    Git,
+    Ext,
+    Tags,
+    Size,
+    Date,
+    Attributes,
+}
+
+impl ColumnTrack {
+    /// The order of a tab nobody reordered: the frontend's `DEFAULT_COLUMN_ORDER`.
+    pub const DEFAULT_ORDER: [Self; 6] = [
+        Self::Git,
+        Self::Ext,
+        Self::Tags,
+        Self::Size,
+        Self::Date,
+        Self::Attributes,
+    ];
+
+    /// The track's word in `cmdr://state`, the same as its wire word.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Git => "git",
+            Self::Ext => "ext",
+            Self::Tags => "tags",
+            Self::Size => "size",
+            Self::Date => "date",
+            Self::Attributes => "attributes",
+        }
+    }
 }
 
 /// Represents a file entry in a pane (simplified subset of the main FileEntry).
@@ -171,6 +242,12 @@ pub struct PaneState {
     /// as `totalFiles: 0` with no rows.
     #[serde(default)]
     pub listing: PaneListing,
+    /// Which rows `files` and every row number here belong to, or `None` when nobody can vouch
+    /// that they belong together (a folder that never held still). It changes when the rows do,
+    /// ❌ never for the cursor or the selection, and an agent passes it back with a row number
+    /// (`pane-row-state.ts` counts it).
+    #[serde(default)]
+    pub row_revision: Option<u64>,
 }
 
 impl PaneState {
@@ -215,6 +292,9 @@ pub enum PaneListing {
     /// The listing's volume stopped answering mid-read. The pane says so and keeps
     /// retrying in the background; it lands on its own when the volume answers.
     Stalled,
+    /// A re-sort by tags is waiting for every row's tags to be read: the pane keeps
+    /// its old rows, in their old order, under a "Reading tags…" cover until then.
+    ReadingTags,
     /// The pane shows an error screen for this folder (`recentErrors` says why).
     Error,
 }
@@ -465,6 +545,7 @@ mod tests {
             quick_filter: None,
             mount_error: None,
             listing: Default::default(),
+            row_revision: None,
         };
 
         store.set_left(state.clone());

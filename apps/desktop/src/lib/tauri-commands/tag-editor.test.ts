@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('#lib/ipc/bindings.js', () => ({
   commands: {
     openTagEditor: vi.fn(),
-    editTags: vi.fn(),
+    editAudioTags: vi.fn(),
     runTagTool: vi.fn(),
     runTagTextTool: vi.fn(),
     getTagChanges: vi.fn(),
@@ -38,7 +38,7 @@ import { commands, type ApplyRequest, type TagEditorError } from '#lib/ipc/bindi
 import {
   applyTags,
   closeTagEditor,
-  editTags,
+  editAudioTags,
   getCoverImage,
   getCoverThumbnail,
   getTagChanges,
@@ -89,18 +89,18 @@ describe('openTagEditor', () => {
   })
 })
 
-describe('editTags', () => {
+describe('editAudioTags', () => {
   const edits = [{ kind: 'setAll', field: 'album', values: ['Book'] }] as never
 
   it('passes the edits and the view through', async () => {
-    vi.mocked(commands.editTags).mockResolvedValue({ status: 'ok', data: { dirty: true } } as never)
-    expect(await editTags('s1', edits)).toEqual({ ok: true, value: { dirty: true } })
-    expect(commands.editTags).toHaveBeenCalledWith('s1', edits)
+    vi.mocked(commands.editAudioTags).mockResolvedValue({ status: 'ok', data: { dirty: true } } as never)
+    expect(await editAudioTags('s1', edits)).toEqual({ ok: true, value: { dirty: true } })
+    expect(commands.editAudioTags).toHaveBeenCalledWith('s1', edits)
   })
 
   it('returns an unknown track as the typed error', async () => {
-    vi.mocked(commands.editTags).mockResolvedValue({ status: 'error', error: { kind: 'unknownTrack' } } as never)
-    expect(await editTags('s1', edits)).toEqual({ ok: false, error: { kind: 'unknownTrack' } })
+    vi.mocked(commands.editAudioTags).mockResolvedValue({ status: 'error', error: { kind: 'unknownTrack' } } as never)
+    expect(await editAudioTags('s1', edits)).toEqual({ ok: false, error: { kind: 'unknownTrack' } })
   })
 })
 

@@ -2,6 +2,8 @@ import type { NavigationHistory } from '../navigation/navigation-history'
 import type { SortColumn, SortOrder } from '../types'
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { Location } from '#lib/tauri-commands/index.js'
+import type { ColumnWidthsState } from '../views/full-list-column-widths'
+import type { ColumnOrder, OptionalColumn, ToggleableColumn, VisibleColumns } from '../views/full-list-column-model'
 
 export type TabId = string // crypto.randomUUID()
 
@@ -20,6 +22,22 @@ export interface TabState extends Location {
   sortBy: SortColumn
   sortOrder: SortOrder
   viewMode: ViewMode
+  /**
+   * Full view's column widths, auto or the user's manual tracks (stored at text scale 1).
+   * A new tab inherits the active tab's (`copyColumnWidthsState`). `views/full-list-column-widths.ts`.
+   */
+  columnWidths: ColumnWidthsState
+  /**
+   * Full view's toggled-on columns (Tags, Size, Date, Attributes). Replaced whole on every
+   * change, never mutated, and copied for a new tab (`copyVisibleColumns`), so two tabs never
+   * share one. `views/full-list-column-model.ts`.
+   */
+  visibleColumns: VisibleColumns
+  /**
+   * Full view's order for the tracks after Name (hidden ones included). Replaced whole on every
+   * move and copied for a new tab (`copyColumnOrder`). `views/full-list-column-model.ts`.
+   */
+  columnOrder: ColumnOrder
   pinned: boolean
   /** Saved on switch-away, restored on switch-to */
   cursorFilename: string | null
@@ -31,6 +49,13 @@ export interface TabState extends Location {
    * server's top folder came from. Never persisted. `pane/navigate/restored-landing.svelte.ts`.
    */
   landOn?: { path: string; selectPath: string }
+  /**
+   * The tab stands on its volume's root because the volume was PICKED, naming no folder,
+   * and nothing has opened there since. An SFTP server that connects under it opens at its
+   * landing rather than at a root nobody asked for (`pane/navigate/opening-path.ts`). Never
+   * persisted: a restored tab at the root was left there.
+   */
+  picked?: boolean
 }
 
 /**
@@ -42,6 +67,15 @@ export interface PersistedTab extends Location {
   sortBy: SortColumn
   sortOrder: SortOrder
   viewMode: ViewMode
+  /** Absent in tabs saved before #804, read back as auto (`parseColumnWidthsState`). */
+  columnWidths?: ColumnWidthsState
+  /** Absent in tabs saved before toggleable columns, read back as Size and Date (`parseVisibleColumns`). */
+  visibleColumns?: ToggleableColumn[]
+  /**
+   * Absent in tabs saved before reordering, read back as the default order (`parseColumnOrder`).
+   * Older builds ignore the key, so a downgrade loads the tab in the default order.
+   */
+  columnOrder?: OptionalColumn[]
   pinned: boolean
 }
 

@@ -35,16 +35,14 @@
 //! floor ("at least this big"), and an unknown model falls back to
 //! [`DEFAULT_PROMPT_TOKEN_BUDGET`] rather than guessing high.
 
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::agent::llm::types::ProviderTag;
 
-/// Rough characters-per-token divisor for every size estimate in the agent: what drives
-/// elision, the elision stub's hint, and each tool's self-cap. A heuristic, not a real
-/// tokenizer, and deliberately the ONE divisor, so the estimates can't disagree with each
-/// other.
-pub const CHARS_PER_TOKEN_ESTIMATE: usize = 4;
+/// The ONE characters-per-token divisor and the size estimates built on it, shared with the
+/// tools' result fitter. They live in `cmdr-agent-tools` so a core-only host fits results the
+/// same way; this is where the agent names them.
+pub use cmdr_agent_tools::{CHARS_PER_TOKEN_ESTIMATE, estimate_serialized_tokens, estimate_tokens_str};
 
 /// The budget for a model we don't recognize, and the floor the tool-result ceiling is
 /// derived from. Conservative on purpose: it must fit a model with a small window, since
@@ -92,14 +90,14 @@ const _: () = assert!(MAX_TOOL_RESULT_TOKENS < DEFAULT_PROMPT_TOKEN_BUDGET);
 /// What every call pays before the user has said a word: the system prompt plus the tool
 /// declarations. Measured against the shipped assets, and pinned there —
 /// `context/cost_tests.rs` fails if the real prefix drifts away from this figure. The system
-/// prompt is 4,621 of it, with one line for each deferred tool, and the 22 declarations (the core
+/// prompt is 5,128 of it, with one line for each deferred tool, and the 22 declarations (the core
 /// and the tool-search pair) the rest.
 ///
 /// A deferred tool costs its one line here, and a core tool its whole schema on every call,
 /// whether or not it's used: `propose_suggestions`, the most expensive single declaration, costs
 /// 759 even trimmed, and that's about two files off a 16,000-token rename batch. Keep a new schema
 /// terse, and a new tool deferred.
-pub const FIXED_PROMPT_OVERHEAD_TOKENS: usize = 9_534;
+pub const FIXED_PROMPT_OVERHEAD_TOKENS: usize = 10_461;
 
 /// What one `image_facts` row costs at the corpus' average OCR length.
 pub const IMAGE_FACTS_TOKENS_PER_FILE: usize = 269;
@@ -199,8 +197,8 @@ pub fn wake_digest_budget(prompt_tokens: usize) -> usize {
 /// byte of memory is a permanent tax on every thread, paid again in each turn whose memory
 /// changed (`context::memory_notes_for_turn`). Run the numbers a
 /// flat 8 KB would give at the smallest window the app supports: [`MIN_LOCAL_CONTEXT_TOKENS`]
-/// resolves to a 17,652-token budget, the fixed overhead takes 9,534 of it, and 8 KB of memory
-/// at [`CHARS_PER_TOKEN_ESTIMATE`] takes 2,048 more, so memory alone would claim about a fifth
+/// resolves to a 17,652-token budget, the fixed overhead takes 10,461 of it, and 8 KB of memory
+/// at [`CHARS_PER_TOKEN_ESTIMATE`] takes 2,048 more, so memory alone would claim over a quarter
 /// of what is left for the digest, the envelope, the history, and every tool result, and it would
 /// claim the same 2,048 on a window a tenth the size. **And the agent writes this file itself**,
 /// so a flat cap lets it permanently degrade its own chat with no way back.
@@ -210,8 +208,8 @@ const MEMORY_BUDGET_PERCENT: usize = 10;
 /// than tokens because the reader is slicing a file (`agent::memory`), and it says in the
 /// prompt when it had to cut.
 ///
-/// No cap of its own on a large window: from a budget of about 170,000 up, the slice exceeds
-/// `memory::MEMORY_DIR_MAX_BYTES` (64 KB, about 16,000 tokens), so the disk cap is what binds
+/// No cap of its own on a large window: from a budget of about 185,000 up, the slice exceeds
+/// `memory::MEMORY_DIR_MAX_BYTES` (68 KB, about 17,000 tokens), so the disk cap is what binds
 /// and the whole folder rides along: a small share of such a window, cached after the turn
 /// that carries it.
 ///
@@ -659,23 +657,9 @@ pub fn chat_memory_figure(inputs: BudgetInputs<'_>) -> Result<usize, BudgetRefus
     .map(|resolved| resolved.prompt_tokens)
 }
 
-/// Estimate a string's token size (chars / [`CHARS_PER_TOKEN_ESTIMATE`]).
-pub fn estimate_tokens_str(text: &str) -> usize {
-    text.len().div_ceil(CHARS_PER_TOKEN_ESTIMATE)
-}
-
 /// Estimate a JSON value's token size as the model would read it (serialized form).
 pub fn estimate_tokens_of_value(value: &Value) -> usize {
     estimate_tokens_str(&value.to_string())
-}
-
-/// Estimate what one serializable row costs the model, so a tool can page itself against
-/// [`MAX_TOOL_RESULT_TOKENS`]. A row that fails to serialize (it won't: these are plain
-/// DTOs) counts as free rather than aborting the shaping.
-pub fn estimate_serialized_tokens<T: Serialize>(value: &T) -> usize {
-    serde_json::to_string(value)
-        .map(|json| estimate_tokens_str(&json))
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

@@ -403,9 +403,12 @@ fn a_wrong_request_id_is_not_this_requests_answer() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_registered_volume_outside_the_listing_is_asked_about_by_name() {
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::get_volume_manager;
+    use crate::volume_registry::get_volume_manager;
     let id = "vol-test-ask-name-0001";
-    get_volume_manager().register(id, std::sync::Arc::new(InMemoryVolume::new("Test drive 1")));
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(id),
+        std::sync::Arc::new(InMemoryVolume::new("Test drive 1")),
+    );
 
     let name = volume_name(id).await;
     get_volume_manager().unregister(id);
@@ -429,4 +432,46 @@ fn a_failed_description_is_an_error_never_no_setting() {
         parse_setting_description(r#"{"requestId":"mine","ok":false}"#, "mine"),
         Some(Err(_))
     ));
+}
+
+#[test]
+fn a_tag_rename_over_the_whole_disk_is_a_question_naming_both_tags() {
+    let plan = tag_plan(&json!({
+        "action": "rename", "from": "Project Alpha", "to": "Project Beta", "scope": "spotlight", "pane": "left"
+    }));
+    assert_eq!(
+        asks(&plan),
+        &AskFacts::TagRename {
+            from: "Project Alpha".to_string(),
+            to: "Project Beta".to_string(),
+        }
+    );
+}
+
+#[test]
+fn every_other_tag_call_needs_nobody() {
+    for params in [
+        json!({"action": "rename", "from": "a", "to": "b", "scope": "this_folder", "pane": "left"}),
+        json!({"action": "rename", "from": "a", "to": "b", "scope": "folder_and_inside", "pane": "left"}),
+        // No scope means the folder-and-inside default.
+        json!({"action": "rename", "from": "a", "to": "b", "pane": "left"}),
+        json!({"action": "add", "tags": ["a"], "pane": "left"}),
+        json!({"action": "remove", "tags": ["a"], "pane": "left"}),
+        json!({"action": "set", "colors": ["red"], "pane": "left"}),
+        // A missing name is the handler's to refuse.
+        json!({"action": "rename", "to": "b", "scope": "spotlight", "pane": "left"}),
+    ] {
+        assert!(matches!(tag_plan(&params), AskPlan::NoAsk), "{params}");
+    }
+}
+
+#[test]
+fn a_tag_name_in_the_question_is_plain_text() {
+    let plan = tag_plan(&json!({
+        "action": "rename", "from": "a\u{202E}b", "to": "c", "scope": "spotlight", "pane": "left"
+    }));
+    let AskFacts::TagRename { from, .. } = asks(&plan) else {
+        panic!("expected a tag rename question");
+    };
+    assert!(!from.contains('\u{202E}'));
 }

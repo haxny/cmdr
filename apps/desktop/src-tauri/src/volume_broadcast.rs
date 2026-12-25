@@ -187,7 +187,8 @@ pub struct VolumeUnmounted {
     /// The volume's id, set only when the volume itself is gone: every pane on it
     /// moves. `None` says only `volume_path` went, so only a pane under it moves:
     /// a promoted volume keeps serving from another mount, and a Windows share
-    /// whose mapped letter went keeps its UNC root (#1492).
+    /// whose mapped letter went keeps its UNC root (#1492). The one exception: another
+    /// share is at that letter by now, so the id of the one that left says whose panes move.
     ///
     /// ❗ The id is what the consumer acts on when set, because a "Forget server"
     /// takes the row out of the store and a path lookup would then find nothing.
@@ -272,7 +273,7 @@ pub struct MovedPlace {
     /// (an SFTP, WebDAV, or S3 move drops the session, so the pane dials it there).
     /// An SMB share's move completes at its first MOUNT at the new address, so its new
     /// id is already live and a pane following it must not dial it again.
-    pub connection_state: Option<crate::file_system::volume::ConnectionState>,
+    pub connection_state: Option<cmdr_fs::volume::ConnectionState>,
 }
 
 /// The `ServerPlaceMoved` events emitted so far. Test-only, like
@@ -302,6 +303,35 @@ pub fn emit_server_place_moved(moved: ServerPlaceMoved) {
     };
     if let Err(e) = moved.emit(app) {
         error!("Failed to emit server-place-moved: {e}");
+    }
+}
+
+/// Typed `server-forgotten` Tauri event: a saved SMB server was forgotten, so the
+/// places it had are gone from the panes' memory too.
+///
+/// Without it, the folder a pane last used on one of its shares outlived Forget: the
+/// server added again opened its share deep inside that folder, and Servers reopened
+/// its share list. What the panes do with it:
+/// `apps/desktop/src/lib/file-explorer/pane/navigate/server-forget-follow.ts`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerForgotten {
+    /// The server's own id and every saved share's place id.
+    pub volume_ids: Vec<String>,
+    /// The server's share-list paths on the `network` volume (`smb://testnas`), one per
+    /// name it lists under.
+    pub share_list_paths: Vec<String>,
+}
+
+/// Tells the panes a saved server was forgotten, so their remembered paths on its
+/// places go too. Not debounced.
+pub fn emit_server_forgotten(forgotten: ServerForgotten) {
+    let Some(app) = APP_HANDLE.get() else {
+        // No app in a unit test.
+        return;
+    };
+    if let Err(e) = forgotten.emit(app) {
+        error!("Failed to emit server-forgotten: {e}");
     }
 }
 
@@ -360,6 +390,8 @@ pub struct VolumeContextAction {
     pub volume_id: String,
     /// The target volume's display name (for confirmation copy).
     pub volume_name: String,
+    /// The volume's root as the menu showed it (`eject_volume`'s `shown_root`).
+    pub volume_root: Option<String>,
 }
 
 /// Tells the panes that `volume_id` is gone, so a pane standing on it goes home.

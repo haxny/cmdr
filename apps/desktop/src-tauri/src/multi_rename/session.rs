@@ -26,7 +26,7 @@ mod tags_test;
 /// [`MultiRename::open`] on the app's engine.
 #[cfg(test)]
 pub(crate) fn open(
-    listing_id: &str,
+    listing_id: &cmdr_listing::ListingId,
     include_hidden: bool,
     selected: Option<&[usize]>,
     expected_sequence: u64,

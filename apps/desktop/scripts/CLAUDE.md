@@ -8,7 +8,8 @@ launch boundary and the llama-server fetch.
 - **`tauri-wrapper.ts`**: what `pnpm dev` / `pnpm build` call. Resolves `CMDR_INSTANCE_ID`, reserves ephemeral ports
   (Vite + tauri-MCP bridge), writes the generated `tauri.instance.json` to `$TMPDIR`, exports env, spawns Tauri.
   Dev-only: `CMDR_VIRTUAL_MTP` appends `--features virtual-mtp` (`docs/tooling/virtual-mtp.md`)
-- **`instance-id.ts`**: the wrapper's pure helpers
+- **`instance-id.ts`**: the wrapper's pure helpers. **`local-release-signing.ts`**: how a local macOS release build
+  signs (Developer ID plus the release entitlements and profile when that identity is here, else "Cmdr Dev"; DETAILS)
 - **`download-llama-server.go`**: build-time llama-server downloader, invoked from `src-tauri/build.rs`
 - **`check-type-drift.ts`**: fast-lane check for hand-written types drifting from `bindings.ts`
 - **`gen-shipped-locales.ts`** (+ `-lib.ts`): the Rust locale resolver's tables: shipped catalogs with their CLDR
@@ -16,6 +17,8 @@ launch boundary and the llama-server fetch.
 - **`gen-native-strings.ts`** (+ `-lib.ts`): the catalog subset Rust draws itself (`menu.`, window title,
   already-running alert), plus the Finder menu item's titles. `pnpm intl:native-strings`, guarded by
   `native-strings-fresh`
+- **`gen-explorer-labels.ts`** (+ `-lib.ts`): the same item's text for Explorer's handler DLL.
+  `pnpm intl:explorer-labels`, guarded by `apps/desktop/src-tauri/src/intl/explorer_labels_test.rs`
 - **`gen-boot-guard-lib.ts`**: the old-WebKit block screen's strings, spliced in by `vite.config.js` (nothing
   committed). `src/lib/utils/DETAILS.md` § Old-WebKit boot guard
 - **`vite-webkit-floor.ts`**: fails a build Safari 15.4 can't run (regex, API, CSS: `vite-webkit-*-floor.ts`)
@@ -28,12 +31,16 @@ launch boundary and the llama-server fetch.
   per-OS blocks (`src/lib/intl/DETAILS.md`)
 - **`gen-analytics-defaults.ts`** (+ `-lib.ts`): per-version settings-defaults manifest (`pnpm analytics:defaults`,
   `settings-defaults`); DETAILS § "The defaults manifest"
+- **`gen-setting-links.ts`** (+ `-lib.ts`): setting names for the website's `/go/settings/` page (`pnpm settings:links`,
+  `setting-links-fresh`); DETAILS § "Setting link names"
 - **`marketing-shots.ts`** / **`marketing-clips.ts`**: brand stills and website clips via `marketing-launch.ts`;
   `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
 - **`capture-runtime.ts`**: capture launch primitives + `createTrackedArtifactGuard` (DETAILS § "The capture guard").
   `capture-countdown.ts`: pre-capture countdown (DETAILS § "The pre-capture countdown"). `screenshot-store.ts`,
-  `-ocr.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check
-- **`e2e-linux.sh`** + `e2e-linux-fixtures.sh`: Linux Docker E2E; **`e2e-windows.sh`**: the Windows smoke
+  `-ocr.ts`, `-privacy.ts`, `-text-match.ts`, `-placement.ts`: translator PNG store + OCR check. `capture-platforms.ts`,
+  `capture-host.ts`, `supplement-coupling.ts`: Linux's own pictures (`src/lib/intl/messages/DETAILS.md`)
+- **`e2e-linux.sh`** + `e2e-linux-fixtures.sh`, `e2e-linux-i18n-shots.sh`: Linux Docker E2E; **`check-e2e-slices.ts`**:
+  its CI slices miss no test (`test/e2e-linux/DETAILS.md`); **`e2e-windows.sh`**: the Windows smoke
   (`test/e2e-playwright/DETAILS.md` § "The Windows arm")
 - **`style-dump-compare.ts`** / **`style-dump-codemod.ts`** (+ `-lib.ts`): diff two style dumps, report 16px text,
   delete proven-redundant type declarations (`test/e2e-playwright/DETAILS.md` § "The style dump")

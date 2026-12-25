@@ -144,6 +144,26 @@
   "@ui.loadingIcon.loaded": {
     "sourceHash": "69d2b22"
   },
+  "ui.loadingIcon.readingTags": "Đang đọc thẻ…",
+  "@ui.loadingIcon.readingTags": {
+    "sourceHash": "c4a8191"
+  },
+  "ui.loadingIcon.readingTagsAmount": "{doneText} trên {totalText}",
+  "@ui.loadingIcon.readingTagsAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingTagsWhy": "Lý do là bạn đang sắp xếp tệp theo thẻ.",
+  "@ui.loadingIcon.readingTagsWhy": {
+    "sourceHash": "10241fe"
+  },
+  "ui.loadingIcon.readingTagsWhyFilter": "Lý do là bạn đang lọc theo thẻ.",
+  "@ui.loadingIcon.readingTagsWhyFilter": {
+    "sourceHash": "fade135"
+  },
+  "ui.loadingIcon.readingTagsAria": "Đang đọc thẻ",
+  "@ui.loadingIcon.readingTagsAria": {
+    "sourceHash": "42e0dd1"
+  },
   "ui.loadingIcon.loadingBackupIndex": "Đang tải chỉ mục bản sao lưu: {amountText}",
   "@ui.loadingIcon.loadingBackupIndex": {
     "sourceHash": "965d284"
@@ -167,6 +187,18 @@
   "ui.loadingIcon.unpackingArchiveAria": "Đang giải nén tệp nén",
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
+  },
+  "ui.loadingIcon.readingArchive": "Đang đọc tệp nén: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} trên {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Đang đọc tệp nén",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
   },
   "ui.loadingIcon.openingFolder": "Đang mở thư mục…",
   "@ui.loadingIcon.openingFolder": {
@@ -192,9 +224,9 @@
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
   },
-  "ui.startedElsewhere.agent": "Ask Cmdr đã bắt đầu việc này.",
+  "ui.startedElsewhere.agent": "Một tác nhân đã bắt đầu việc này.",
   "@ui.startedElsewhere.agent": {
-    "sourceHash": "ca967be"
+    "sourceHash": "539708e"
   },
   "ui.startedElsewhere.aiClient": "Một máy khách AI đã bắt đầu việc này.",
   "@ui.startedElsewhere.aiClient": {
@@ -312,8 +344,208 @@
   "@ui.toolAsk.indexing.forget.body": {
     "sourceHash": "f9c5160"
   },
+  "ui.toolAsk.pathWrite.copy.title": "{count, plural, other {Sao chép mục này?}}",
+  "@ui.toolAsk.pathWrite.copy.title": {
+    "sourceHash": "06b1edb"
+  },
+  "ui.toolAsk.pathWrite.copy.body": "Thao tác này sẽ sao chép {countText} {count, plural, other {mục}} vào {destination}.",
+  "@ui.toolAsk.pathWrite.copy.body": {
+    "sourceHash": "9cc1a45"
+  },
+  "ui.toolAsk.pathWrite.move.title": "{count, plural, other {Di chuyển mục này?}}",
+  "@ui.toolAsk.pathWrite.move.title": {
+    "sourceHash": "7906778"
+  },
+  "ui.toolAsk.pathWrite.move.body": "Thao tác này sẽ di chuyển {countText} {count, plural, other {mục}} vào {destination}.",
+  "@ui.toolAsk.pathWrite.move.body": {
+    "sourceHash": "5cf0d81"
+  },
+  "ui.toolAsk.pathWrite.trash.title": "{platform, select, windows {Chuyển vào Thùng rác?} other {Chuyển vào thùng rác?}}",
+  "@ui.toolAsk.pathWrite.trash.title": {
+    "sourceHash": "b4b9649"
+  },
+  "ui.toolAsk.pathWrite.trash.body": "{platform, select, windows {Thao tác này sẽ chuyển {countText} {count, plural, other {mục}} vào Thùng rác.} other {Thao tác này sẽ chuyển {countText} {count, plural, other {mục}} vào thùng rác.}}",
+  "@ui.toolAsk.pathWrite.trash.body": {
+    "sourceHash": "0acbb25"
+  },
+  "ui.toolAsk.pathWrite.compress.title": "{count, plural, other {Nén mục này?}}",
+  "@ui.toolAsk.pathWrite.compress.title": {
+    "sourceHash": "1bbbc24"
+  },
+  "ui.toolAsk.pathWrite.compress.body": "Thao tác này sẽ nén {countText} {count, plural, other {mục}} thành {destination}.",
+  "@ui.toolAsk.pathWrite.compress.body": {
+    "sourceHash": "388dc28"
+  },
+  "ui.toolAsk.pathWrite.rename.title": "{count, plural, other {Đổi tên mục này?}}",
+  "@ui.toolAsk.pathWrite.rename.title": {
+    "sourceHash": "af1db83"
+  },
+  "ui.toolAsk.pathWrite.rename.body": "Thao tác này sẽ đổi tên {countText} {count, plural, other {mục}}.",
+  "@ui.toolAsk.pathWrite.rename.body": {
+    "sourceHash": "846de43"
+  },
+  "ui.toolAsk.pathWrite.onVolume": "Đích nằm trên {volume}.",
+  "@ui.toolAsk.pathWrite.onVolume": {
+    "sourceHash": "9db78c7"
+  },
+  "ui.toolAsk.pathWrite.clashSkip": "Nếu một thư mục gặp thư mục trùng tên, hai thư mục sẽ được hòa trộn. Tệp nào có tên đã được dùng sẽ nằm nguyên chỗ cũ.",
+  "@ui.toolAsk.pathWrite.clashSkip": {
+    "sourceHash": "c937abb"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBoth": "Nếu một thư mục gặp thư mục trùng tên, hai thư mục sẽ được hòa trộn. Tệp nào có tên đã được dùng sẽ được đặt bên cạnh, với “(1)” thêm sau tên.",
+  "@ui.toolAsk.pathWrite.clashKeepBoth": {
+    "sourceHash": "e46f11b"
+  },
+  "ui.toolAsk.pathWrite.undoYes": "Bạn có thể hoàn tác toàn bộ việc này sau đó.",
+  "@ui.toolAsk.pathWrite.undoYes": {
+    "sourceHash": "384949f"
+  },
+  "ui.toolAsk.pathWrite.undoYesButSent": "Bạn có thể hoàn tác việc này sau đó, nhưng không thể hoàn tác những gì một thư mục đồng bộ hay thư mục chia sẻ đã gửi đi nơi khác.",
+  "@ui.toolAsk.pathWrite.undoYesButSent": {
+    "sourceHash": "b856ce7"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": "{path} chứa dữ liệu riêng tư: {inside}{more, plural, =0 {} other { và {moreText} mục khác}}. Di chuyển mục này sẽ mang theo cả những thứ đó.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateDataInside": {
+    "sourceHash": "3d5dade"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostartInside": "{path} chứa một nơi các chương trình tự khởi động: {inside}{more, plural, =0 {} other { và {moreText} mục khác}}. Di chuyển mục này sẽ mang theo cả nơi đó.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostartInside": {
+    "sourceHash": "25becc8"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": "Di chuyển mục này sẽ đặt một thứ vào {inside}{more, plural, =0 {} other { và {moreText} mục khác}}, giữa dữ liệu riêng tư như thông tin đăng nhập đã lưu của trình duyệt, email hoặc khóa.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateDataInside": {
+    "sourceHash": "9dde7d6"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostartInside": "Di chuyển mục này sẽ đặt một thứ vào {inside}{more, plural, =0 {} other { và {moreText} mục khác}}, nơi các chương trình tự khởi động, nên thứ đó có thể chạy sau này.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
+    "sourceHash": "ca92375"
+  },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} sẽ nằm nguyên chỗ cũ.} other {{first} và {moreText} mục khác sẽ nằm nguyên chỗ cũ.}} Cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và một số mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "914195e"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} sẽ nằm nguyên chỗ cũ, và có thể còn mục khác nữa.} other {{first} và {moreText} mục khác sẽ nằm nguyên chỗ cũ, và có thể còn nhiều hơn.}} Cmdr không thể kiểm tra hết mọi thứ từ trước. Cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và một số mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "e1b9227"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Một số mục có thể nằm nguyên chỗ cũ. Cmdr không thể kiểm tra hết mọi thứ từ trước, và cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và một số mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "927afc0"
+  },
+  "ui.toolAsk.pathWrite.clashSkipNoMerge": "Thư mục hoặc tệp nào có tên đã được dùng ở đó sẽ nằm nguyên chỗ cũ.",
+  "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
+    "sourceHash": "11506ec"
+  },
+  "ui.toolAsk.pathWrite.clashKeepBothNoMerge": "Thư mục nào có tên đã được dùng ở đó sẽ nằm nguyên chỗ cũ. Tệp nào có tên đã được dùng sẽ được đặt bên cạnh, với “(1)” thêm sau tên.",
+  "@ui.toolAsk.pathWrite.clashKeepBothNoMerge": {
+    "sourceHash": "525314b"
+  },
+  "ui.toolAsk.pathWrite.undoYesButSentOrRan": "Bạn có thể hoàn tác việc này sau đó, nhưng không thể hoàn tác những gì một thư mục đồng bộ hay thư mục chia sẻ đã gửi đi nơi khác, hoặc bất cứ thứ gì đã chạy.",
+  "@ui.toolAsk.pathWrite.undoYesButSentOrRan": {
+    "sourceHash": "f12a2f1"
+  },
+  "ui.toolAsk.pathWrite.undoNo": "Một phần của việc này không thể hoàn tác.",
+  "@ui.toolAsk.pathWrite.undoNo": {
+    "sourceHash": "0dc6850"
+  },
+  "ui.toolAsk.pathWrite.undoUnknown": "Cmdr chưa biết được việc này có hoàn tác được hay không.",
+  "@ui.toolAsk.pathWrite.undoUnknown": {
+    "sourceHash": "dcf00f7"
+  },
+  "ui.toolAsk.lightWrite.createFolder.title": "Tạo thư mục này?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Thao tác này tạo thư mục mới {name} trong {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Tạo tệp này?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Thao tác này tạo tệp trống mới {name} trong {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, =1 {Thay đổi thẻ của mục này?} other {Thay đổi thẻ của các mục này?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Thao tác này thay đổi thẻ trên {countText} {count, plural, other {mục}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "0a0dd19"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr sẽ kiểm tra việc này khi bạn cho phép.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
+  "ui.toolAsk.rollback.title": "Hoàn tác một thao tác?",
+  "@ui.toolAsk.rollback.title": {
+    "sourceHash": "40593b0"
+  },
+  "ui.toolAsk.rollback.body": "Một tác nhân muốn hoàn tác thao tác này: {summary}",
+  "@ui.toolAsk.rollback.body": {
+    "sourceHash": "142b7c9"
+  },
+  "ui.toolAsk.rollback.startedBy": "Bắt đầu bởi: {who}",
+  "@ui.toolAsk.rollback.startedBy": {
+    "sourceHash": "2445d8d"
+  },
+  "ui.toolAsk.rollback.rest": "Một phần đã được hoàn tác, nên lần này sẽ xử lý phần còn lại.",
+  "@ui.toolAsk.rollback.rest": {
+    "sourceHash": "efdc78f"
+  },
+  "ui.toolAsk.tagRename.title": "Đổi tên thẻ này ở mọi nơi?",
+  "@ui.toolAsk.tagRename.title": {
+    "sourceHash": "3006409"
+  },
+  "ui.toolAsk.tagRename.body": "Thao tác này đổi tên thẻ “{from}” thành “{to}” trên mọi tệp có thẻ đó.",
+  "@ui.toolAsk.tagRename.body": {
+    "sourceHash": "b79de40"
+  },
+  "ui.toolAsk.tagRename.reach": "Cmdr tìm kiếm thẻ trên toàn bộ ổ đĩa này, nên thao tác có thể chạm tới các tệp nằm ngoài những thư mục bạn đang mở.",
+  "@ui.toolAsk.tagRename.reach": {
+    "sourceHash": "7123ac0"
+  },
+  "ui.toolAsk.rollback.safety": "Mọi thứ đã thay đổi từ đó, hoặc có chỗ cũ đã bị chiếm, sẽ nằm nguyên chỗ cũ. Không có gì bị ghi đè.",
+  "@ui.toolAsk.rollback.safety": {
+    "sourceHash": "a103b39"
+  },
   "ui.dialogBoundary.closedToast": "Hộp thoại đó gặp sự cố nên chúng tôi đã đóng lại. Hãy thử lại.",
   "@ui.dialogBoundary.closedToast": {
     "sourceHash": "b735ae2"
+  },
+  "ui.toolAsk.pathWrite.item": "{name} trong {folder}",
+  "@ui.toolAsk.pathWrite.item": {
+    "sourceHash": "c8ba3a5"
+  },
+  "ui.toolAsk.pathWrite.itemRenamed": "{name} trong {folder}, sẽ đổi tên thành {newName}",
+  "@ui.toolAsk.pathWrite.itemRenamed": {
+    "sourceHash": "7cc2ba9"
+  },
+  "ui.toolAsk.pathWrite.moreItems": "và {restText} mục khác",
+  "@ui.toolAsk.pathWrite.moreItems": {
+    "sourceHash": "3189599"
+  },
+  "ui.toolAsk.pathWrite.resolvesTo": "Thư mục đó thực ra là {path}.",
+  "@ui.toolAsk.pathWrite.resolvesTo": {
+    "sourceHash": "addc919"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsPrivateData": "{path} chứa dữ liệu riêng tư, như thông tin đăng nhập đã lưu của trình duyệt, email hoặc khóa. Di chuyển mục này sẽ mang theo toàn bộ những thứ đó.",
+  "@ui.toolAsk.pathWrite.cautionHoldsPrivateData": {
+    "sourceHash": "0e0e000"
+  },
+  "ui.toolAsk.pathWrite.cautionHoldsAutostart": "{path} chứa một nơi các chương trình tự khởi động. Di chuyển mục này sẽ mang theo cả nơi đó.",
+  "@ui.toolAsk.pathWrite.cautionHoldsAutostart": {
+    "sourceHash": "178272d"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInPrivateData": "Sẽ có một thứ được đặt vào {path}, giữa dữ liệu riêng tư như thông tin đăng nhập đã lưu của trình duyệt, email hoặc khóa.",
+  "@ui.toolAsk.pathWrite.cautionLandsInPrivateData": {
+    "sourceHash": "89a9f3f"
+  },
+  "ui.toolAsk.pathWrite.cautionLandsInAutostart": "Sẽ có một thứ được đặt vào {path}, nơi các chương trình tự khởi động, nên thứ đó có thể chạy sau này.",
+  "@ui.toolAsk.pathWrite.cautionLandsInAutostart": {
+    "sourceHash": "a6c74bc"
   }
 }

@@ -162,6 +162,7 @@ async function mountDialog(): Promise<{ target: HTMLElement; close: () => void }
     left: { volumeId: 'root', path: '/Users/test_user_1/Documents' },
     right: { volumeId: 'smb-testnas.local', path: '/backup/Documents' },
     mode: 'mirrorRight',
+    proposal: null,
     initiator: 'user',
     guard: false,
   })
@@ -283,7 +284,7 @@ describe('SyncDialog', () => {
     const review = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Synchronize…'))
     review?.click()
     await settle()
-    expect(document.querySelector('.refusals')?.textContent).toContain('more than the 50 % limit')
+    expect(document.querySelector('.refusals')?.textContent).toContain('more than the 50% limit')
     expect(document.body.textContent).toContain('Older files replace newer ones')
     expect(document.body.textContent).toContain('That folder has no Trash')
     const start = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start')

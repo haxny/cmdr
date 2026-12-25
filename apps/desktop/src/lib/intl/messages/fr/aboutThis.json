@@ -343,9 +343,9 @@
   "@aboutThis.cmdrOperation.noRecord": {
     "sourceHash": "53a886d"
   },
-  "aboutThis.cmdrOperation.done": "{who, select, you {Vous avez} askCmdr {Ask Cmdr a} other {Un client IA a}} {kind, select, copy {copié ceci ici} move {déplacé ceci ici} rename {renommé ceci} create {créé ceci} extract {extrait ceci ici} compress {créé cette archive} other {déplacé ceci ici lors de sa suppression}} avec Cmdr le <date></date>.",
+  "aboutThis.cmdrOperation.done": "{who, select, you {Vous avez} askCmdr {L’agent intégré a} other {Un client IA a}} {kind, select, copy {copié ceci ici} move {déplacé ceci ici} rename {renommé ceci} create {créé ceci} extract {extrait ceci ici} compress {créé cette archive} other {déplacé ceci ici lors de sa suppression}} avec Cmdr le <date></date>.",
   "@aboutThis.cmdrOperation.done": {
-    "sourceHash": "10a4037"
+    "sourceHash": "c46f18c"
   },
   "aboutThis.cmdrOperation.datesChanged": "C’est bien le même élément, même si ses dates ont changé depuis.",
   "@aboutThis.cmdrOperation.datesChanged": {
@@ -1298,6 +1298,10 @@
   "@aboutThis.verdict.given.firstPage": {
     "sourceHash": "15b0aab"
   },
+  "aboutThis.verdict.given.sheetRows": "À partir des faits de la fiche, des noms des feuilles et des premières lignes.",
+  "@aboutThis.verdict.given.sheetRows": {
+    "sourceHash": "111431f"
+  },
   "aboutThis.verdict.given.entryNames": "À partir des faits de la fiche et des noms des premiers fichiers à l’intérieur.",
   "@aboutThis.verdict.given.entryNames": {
     "sourceHash": "b32f391"
@@ -1378,13 +1382,9 @@
   "@aboutThis.action.continueInAskCmdr": {
     "sourceHash": "e9f482a"
   },
-  "aboutThis.action.continueInAskCmdrTooltip": "Ouvre une nouvelle conversation Ask Cmdr sur cet élément. Rien n’est envoyé tant que vous ne l’envoyez pas.",
+  "aboutThis.action.continueInAskCmdrTooltip": "Ouvre une nouvelle conversation Ask Cmdr qui part de cette fiche. Rien n’est envoyé tant que vous ne posez pas de question.",
   "@aboutThis.action.continueInAskCmdrTooltip": {
-    "sourceHash": "223ad10"
-  },
-  "aboutThis.continueInAskCmdr.draft": "Dites-m’en plus à ce sujet.",
-  "@aboutThis.continueInAskCmdr.draft": {
-    "sourceHash": "93b9cd7"
+    "sourceHash": "6acd468"
   },
   "aboutThis.label.name": "Nom",
   "@aboutThis.label.name": {

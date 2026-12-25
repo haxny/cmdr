@@ -21,6 +21,7 @@ import {
   onViewModeChanged,
   onMenuSort,
   onDateSortMenuPick,
+  onFullColumnsPick,
   onShowSearchResultInFolder,
   onMediaIndexFolderExclusion,
   onMediaIndexFolderChoice,
@@ -28,6 +29,7 @@ import {
   onTagsSkipped,
   onExecuteCommand,
   onOpenSettings,
+  onOpenSettingsLink,
   onFocusAbout,
   onFocusFileViewer,
   onFocusConfirmation,
@@ -45,18 +47,20 @@ import {
 } from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { CommandDispatchers } from './command-dispatch-context'
-import type { CommandRoad } from '#lib/ipc/bindings.js'
+import type { CommandRoad, ListingError } from '#lib/ipc/bindings.js'
 import { navCommandForDirection } from './mouse-nav'
 import { menuSortToCommand } from './menu-sort-command'
 import { setFolderExcluded } from '#lib/media-index/excluded-folders.js'
 import { setFolderChosen } from '#lib/media-index/always-index-folders.js'
 import { handleFunctionKeyBarHideRequested } from '#lib/file-explorer/pane/chrome/function-key-bar-hide.js'
 import { handleTagsSkipped } from '#lib/file-explorer/pane/file-operations/tags-skipped-toast.js'
+import { loadSystemTagColorNames } from '#lib/file-explorer/selection/system-color-tags.svelte.js'
 import { isCommandId, type CommandId } from '#lib/commands/index.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import { adoptedOperationFor } from '#lib/file-operations/foreground-request.js'
 import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
 import { resolveSettingsSection } from '#lib/settings/settings-section-lookup.js'
+import { receiveSettingsLink } from '#lib/settings/settings-link.js'
 import { openSettingsWindow } from '#lib/settings/settings-window.js'
 import { refreshCliCommandName } from '#lib/cli-command/toggle-cli-command.js'
 import { seedSettingForE2E, setSetting } from '#lib/settings/index.js'
@@ -77,7 +81,7 @@ import { openTransferProgressPreview } from '#lib/dialog-gallery/transfer-progre
 import { isE2eRun } from '#lib/app-mode.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import type { ExplorerAPI } from './explorer-api'
-import type { FriendlyError, TransferOperationType } from '#lib/file-explorer/types.js'
+import type { TransferOperationType } from '#lib/file-explorer/types.js'
 
 const log = getAppLogger('mainListeners')
 
@@ -91,11 +95,11 @@ export interface ListenerSetupContext {
   /** Live read of the explorer handle (`undefined` until `DualPaneExplorer` mounts; HMR can swap it). */
   getExplorer: () => ExplorerAPI | undefined
   /**
-   * The dispatchers for the roads these listeners carry: the native menu's events (a right-click row
-   * with its own id takes `contextMenu`) and the mouse's side buttons. Each is bound to its road in
+   * The dispatchers for the roads these listeners carry: every road an `execute-command` names
+   * (`dispatcherForRoad`) and the mouse's side buttons. Each is bound to its road in
    * `+page.svelte`, so the dispatch core knows where a command came from.
    */
-  dispatchers: Pick<CommandDispatchers, 'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu' | 'mouse'>
+  dispatchers: ExecuteCommandDispatchers & Pick<CommandDispatchers, 'mouse'>
   /** The page's mount scope; every registered unlisten goes here. */
   scope: MountScope
   /** Write-only dialog setters (the component owns the `$state`). */
@@ -109,24 +113,42 @@ export interface ListenerSetupContext {
   maybeRunWhatsNew: (force: boolean) => Promise<void>
 }
 
+/** The roads an `execute-command` can name, each with the dispatcher it takes. */
+export type ExecuteCommandDispatchers = Pick<
+  CommandDispatchers,
+  'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu' | 'dock' | 'otherWindow' | 'mcp'
+>
+
 /**
  * The dispatcher an `execute-command` takes by the road it says it came in on: a right-click
- * row's own (`contextMenu`), a page bar's click (`barClick`, which the text-field gate lets through),
+ * row's (`contextMenu`), a page bar's click (`barClick`, which the text-field gate lets through),
  * a page bar's key from a menu opened over a text field (`barKeyInTextField`, which it never lets
- * move files), or the menu's for everything else (a native bar's click or accelerator, the Dock,
- * other windows).
+ * move files), the Dock's or the jump list's (`dock`), another window's (`otherWindow`), an MCP
+ * tool's (`mcp`), or the menu's (`menuBar`: a native bar's click or accelerator, a page bar's key).
  */
 export function dispatcherForRoad(
   road: CommandRoad | undefined,
-  dispatchers: Pick<CommandDispatchers, 'menu' | 'barClick' | 'barKeyInTextField' | 'contextMenu'>,
+  dispatchers: ExecuteCommandDispatchers,
 ): CommandDispatchers['menu'] {
-  // An emit that names no road (another window's, an E2E harness's) is the menu's, as before roads.
-  // Regression anchor: an exhaustive switch returned nothing for it, so File > Tell me about this
-  // from the harness threw "not a function" (Linux E2E lane, 2026-11-19).
-  if (road === 'contextMenu') return dispatchers.contextMenu
-  if (road === 'barClick') return dispatchers.barClick
-  if (road === 'barKeyInTextField') return dispatchers.barKeyInTextField
-  return dispatchers.menu
+  // An emit that names no road (an E2E harness's) is the menu's, as before roads. Regression
+  // anchor: an exhaustive switch returned nothing for it, so File > Tell me about this from the
+  // harness threw "not a function" (Linux E2E lane, 2026-11-19).
+  switch (road) {
+    case 'contextMenu':
+      return dispatchers.contextMenu
+    case 'barClick':
+      return dispatchers.barClick
+    case 'barKeyInTextField':
+      return dispatchers.barKeyInTextField
+    case 'dock':
+      return dispatchers.dock
+    case 'otherWindow':
+      return dispatchers.otherWindow
+    case 'mcp':
+      return dispatchers.mcp
+    default:
+      return dispatchers.menu
+  }
 }
 
 /** Safe wrapper for Tauri event listeners - handles non-Tauri environment. */
@@ -281,10 +303,9 @@ const viewSetModeCommand: CommandId = 'view.setMode'
 export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<void> {
   const { dispatchers, getExplorer, scope } = ctx
 
-  // Single unified listener for all menu commands routed through "execute-command": the
-  // native menu bar, the Dock menu, and other windows' emits take the menu's road; a
-  // right-click menu's own row (`road: contextMenu`) and a page bar's click (`road: barClick`)
-  // take their own.
+  // Single unified listener for every command routed through "execute-command": each emit names
+  // the road it came in by (the menu bar, a right-click row, a page bar's click, the Dock, another
+  // window, an MCP tool), and takes that road's dispatcher (`dispatcherForRoad`).
   try {
     scope.add(
       await onExecuteCommand((payload) => {
@@ -294,7 +315,14 @@ export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<voi
         // at the edge so a stale Rust id is dropped here rather than no-oping in the switch
         // `default`. The Rust↔registry drift test pins the two id sets together.
         if (isCommandId(commandId)) {
-          void dispatcherForRoad(road, dispatchers)(commandId)
+          // MCP's dispatcher hands a handler's rejection on (its adapter reports it); here
+          // nobody waits for it, so it ends in the log rather than as an unhandled rejection.
+          dispatcherForRoad(
+            road,
+            dispatchers,
+          )(commandId).catch((e: unknown) => {
+            log.debug('{commandId} from the {road} road rejected: {reason}', { commandId, road, reason: e })
+          })
         }
       }),
     )
@@ -351,6 +379,14 @@ export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<voi
       void getExplorer()?.pickSortColumn(pick.pane, pick.column)
     }),
   )
+  // The same popup's column rows (a column's check, or "Automatic column widths"), for the pane it opened over.
+  scope.add(
+    await onFullColumnsPick(({ pane, pick }) => {
+      const explorer = getExplorer()
+      if (pick.kind === 'autoWidths') explorer?.toggleAutoColumnWidths(pane)
+      else explorer?.toggleColumn(pick.column, pane)
+    }),
+  )
 
   // Snapshot menus carry the primary right-clicked row through Rust. Do not
   // reread cursor/selection here: either may differ from the row the menu named.
@@ -389,6 +425,8 @@ export async function setupMenuListeners(ctx: ListenerSetupContext): Promise<voi
   // A tag toggle (keyboard or context-menu circle) left files alone because their
   // existing tags couldn't be read: say so, or the person sees a color that didn't land.
   scope.add(await onTagsSkipped(handleTagsSkipped))
+  // The names macOS gives the system color tags, so a tag Finder wrote in another language draws as its dot.
+  void loadSystemTagColorNames()
 }
 
 /** Set up MCP dialog event listeners (close/focus). */
@@ -407,6 +445,14 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
       // opens a blank page. Unknown, the window opens where it was last.
       const section = payload.section ? resolveSettingsSection(payload.section) : undefined
       void openSettingsWindow('ipc', section)
+    }),
+  )
+
+  // A `cmdr://settings/…` link from outside Cmdr. The one that launched Cmdr waits in the backend
+  // for `drainPendingSettingsLink` (`window-services.ts`).
+  await pushTauri(scope, () =>
+    onOpenSettingsLink(({ settingId }) => {
+      receiveSettingsLink(settingId)
     }),
   )
 
@@ -555,8 +601,8 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   // production bundle.
   if (import.meta.env.DEV || __CMDR_E2E_BUILD__) {
     await listenTauri('debug-inject-error', (event) => {
-      const { pane, friendly } = event.payload as { pane: 'left' | 'right'; friendly: FriendlyError }
-      getExplorer()?.injectError(pane, friendly)
+      const { pane, error } = event.payload as { pane: 'left' | 'right'; error: ListingError }
+      getExplorer()?.injectError(pane, error)
     })
     await listenTauri('debug-reset-error', (event) => {
       const { pane } = event.payload as { pane: 'left' | 'right' | 'both' }

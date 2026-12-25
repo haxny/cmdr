@@ -189,8 +189,9 @@ fn a_move_that_never_opened_the_folder_says_so() {
 #[test]
 fn a_folder_that_stopped_answering_reads_as_not_answering() {
     let stalled = GoToFailure::NotOpened(
-        crate::tools::ToolError::internal("stalled")
-            .with_data(serde_json::json!({ "reason": "folderStalled", "path": "/Volumes/nas" })),
+        crate::tools::ToolError::refused(crate::tools::refusal_tokens::FOLDER_STALLED, "stalled")
+            .with_internal_code()
+            .fact("path", "/Volumes/nas"),
     );
     assert_eq!(
         not_shown_for_plan(&plan("/Volumes/nas", &["a.txt"]), &stalled).reason,
@@ -394,8 +395,8 @@ fn info_plist_claims_every_item_so_a_sandboxed_app_can_reveal() {
 /// volume can't be asked drops that path with a typed reason, ❌ never a lexical guess.
 #[tokio::test]
 async fn a_dot_dot_in_a_revealed_path_is_answered_by_the_disk() {
-    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-        "root",
+    crate::volume_registry::get_volume_manager().register_if_absent(
+        &cmdr_fs::testing::test_volume_id("root"),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             "/",

@@ -9,7 +9,6 @@ use std::sync::Arc;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt;
-use cmdr_listing::ListingId;
 
 use super::{MultiRename, MultiRenameOpened, Session};
 use crate::error::MultiRenameError;
@@ -94,7 +93,7 @@ impl MultiRename {
         let folders: std::collections::HashSet<String> = self
             .inner
             .listings
-            .entries(&ListingId::new(&listing_id))
+            .entries(&listing_id)
             .map(|entries| {
                 entries
                     .into_iter()
@@ -103,7 +102,7 @@ impl MultiRename {
                     .collect()
             })
             .map_err(|_| MultiRenameError::Gone {
-                listing_id: listing_id.clone(),
+                listing_id: listing_id.to_string(),
             })?;
         let names: Arc<[String]> = names.iter().filter(|name| !folders.contains(*name)).cloned().collect();
         Ok(self.insert_new(listing_id, volume_id, dir, names, &[]))

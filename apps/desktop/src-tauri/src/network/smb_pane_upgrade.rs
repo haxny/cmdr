@@ -96,7 +96,7 @@ fn plan(
         _ => return None,
     };
     let info = mount_at(root)?;
-    if crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share) != volume_id {
+    if crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).as_str() != volume_id {
         return None;
     }
     if !switched_on(&info) {
@@ -128,7 +128,7 @@ pub(crate) fn upgrade_on_pane_open(volume_id: &str) {
     {
         return;
     }
-    let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id);
+    let volume = crate::volume_registry::get_volume_manager().get(volume_id);
     // The OS path the registry read the volume's root from, as the mount table spells it.
     let root_std = volume.as_ref().and_then(|v| v.root().to_native_row().ok());
     let upgrade = plan(

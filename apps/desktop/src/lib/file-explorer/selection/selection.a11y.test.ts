@@ -1,6 +1,6 @@
 /**
  * Tier 3 a11y tests for the selection-area components: the file icon, the status
- * bar below each pane, the sortable column header, and the tag dots.
+ * bar below each pane, the sortable column header, the tag dots, and the Tags cell.
  *
  * One file per component would cost about four times as much: `svelte-tests`
  * charges per test FILE, not per test (`docs/testing.md` § "What a test actually
@@ -14,11 +14,15 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount, tick } from 'svelte'
+import { createRawSnippet, mount, tick } from 'svelte'
 import FileIcon from './FileIcon.svelte'
+import PictureTile from './PictureTile.svelte'
 import SelectionInfo from './SelectionInfo.svelte'
 import SortableHeader from './SortableHeader.svelte'
+import TagDotCluster from './TagDotCluster.svelte'
 import TagDots from './TagDots.svelte'
+import { dotClusterModel } from './tag-dots-utils'
+import TagsCell from './TagsCell.svelte'
 import type { TagRef } from '#lib/ipc/bindings.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
@@ -383,5 +387,78 @@ describe('TagDots a11y', () => {
     expect(chip?.getAttribute('aria-hidden')).toBe('true')
     expect(chip?.textContent).toBe('+3')
     await expectNoA11yViolations(target)
+  })
+})
+
+/**
+ * Tier 3 a11y tests for `TagsCell.svelte`, the Full view's Tags column cell.
+ *
+ * The names are visible text, so the row's spoken name reads them as they show; the dots are
+ * decorative and stay `aria-hidden`. Pure, no stubs needed.
+ */
+describe('TagsCell a11y', () => {
+  const tag = (name: string, color: number): TagRef => ({ name, color })
+
+  function render(tags: TagRef[] | undefined): HTMLElement {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(TagsCell, { target, props: { tags } })
+    return target
+  }
+
+  it('shows each named tag as a pill with its name and hides the dots (and the words they stand for) from assistive tech', async () => {
+    const target = render([tag('Red', 6), tag('Urgent', 6), tag('Filed', 0)])
+    await tick()
+    // "Red" is only a dot; the pills say "Urgent" and "Filed".
+    const pills = [...target.querySelectorAll('.tag-pill')].map((pill) => pill.textContent.trim())
+    expect(pills).toEqual(['Urgent', 'Filed'])
+    const dots = target.querySelectorAll('.tag-dot')
+    expect(dots).toHaveLength(1)
+    expect(dots[0].getAttribute('aria-hidden')).toBe('true')
+    await expectNoA11yViolations(target)
+  })
+
+  it('renders nothing for an untagged row', async () => {
+    const target = render([])
+    await tick()
+    expect(target.querySelector('.tags-cell')).toBeNull()
+    await expectNoA11yViolations(target)
+  })
+})
+
+/** The shared circles behind both the Name cell's dots and the Tags column: purely visual. */
+describe('TagDotCluster a11y', () => {
+  it('hides the circles and the +N chip from assistive tech, with no violations', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(TagDotCluster, { target, props: { model: dotClusterModel([6, 4, 2, 1, 3]) } })
+    await tick()
+    expect(target.querySelector('.dot-cluster')?.getAttribute('aria-hidden')).toBe('true')
+    expect(target.querySelector('.tag-chip')).not.toBeNull()
+    await expectNoA11yViolations(target)
+  })
+})
+
+/** A search result's or a rename review row's picture, or why there's none. */
+describe('PictureTile a11y', () => {
+  it.each([
+    ['a picture', { type: 'picture', token: 'tok1' }],
+    ['a photo that is only in the cloud', { type: 'onlineOnly' }],
+    ['a file with no picture', { type: 'noPicture' }],
+  ] as const)('%s has no a11y violations', async (_name, thumbnail) => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(PictureTile, {
+      target,
+      props: {
+        path: '/photos/IMG_0001.HEIC',
+        thumbnail,
+        iconSize: 32,
+        fallback: createRawSnippet(() => ({ render: () => '<span aria-hidden="true"></span>' })),
+      },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+    target.remove()
   })
 })

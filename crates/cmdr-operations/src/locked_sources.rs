@@ -37,6 +37,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard};
+use cmdr_fs::file_identity::{NodeStat, device_of};
 use cmdr_fs::metadata::{LandedMetadata, RemovalLock, Unblock, apply_landed, clear_blockers};
 use cmdr_fs::volume::{Volume, anchor_at_root, root_anchored};
 use tokio::sync::oneshot;
@@ -46,8 +48,8 @@ use super::event_sinks::OperationEventSink;
 use super::source_entry::SourceEntry;
 use super::state::WriteOperationState;
 use super::types::{
-    CancelRollback, LockedKept, LockedSourcesAnswer, LockedSourcesAnswerOutcome, TransferLeaves, WriteCancelledEvent,
-    WriteLockedSourcesEvent, WriteOperationType,
+    CancelRollback, LockedKept, LockedSourcesAnswer, LockedSourcesAnswerOutcome, SkipCause, TransferLeaves,
+    WriteCancelledEvent, WriteLockedSourcesEvent, WriteOperationType,
 };
 use super::validation::is_real_directory;
 use cmdr_operation_log::types::OperationId;
@@ -113,16 +115,22 @@ impl LockedScan {
         let mut scan = Self::default();
         for root in roots {
             scan.note(root);
-            let mut pending = vec![root.clone()];
-            while let Some(dir) = pending.pop() {
+            let mut guard = LoopGuard::default();
+            let mut pending = vec![(root.clone(), None)];
+            while let Some((dir, above)) = pending.pop() {
                 if stop() {
                     return scan;
                 }
-                // `symlink_metadata`, so a link to a folder is a leaf here as it
-                // is to the move.
-                if !is_real_directory(&dir) {
+                // An `lstat`, so a link to a folder is a leaf here as it is to the
+                // move, and so is one a mounted share calls a folder (#2224).
+                let Ok(stat) = NodeStat::lstat(&dir) else { continue };
+                if !stat.metadata().is_dir() {
                     continue;
                 }
+                let device = device_of(stat.metadata());
+                let Entering::Into(place) = guard.enter(above.as_ref(), &dir, device, &FolderFacts::from(&stat)) else {
+                    continue;
+                };
                 let Ok(entries) = cmdr_fs::dir_read::read_dir(&dir) else {
                     continue;
                 };
@@ -130,7 +138,7 @@ impl LockedScan {
                     let path = entry.path();
                     scan.note(&path);
                     if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                        pending.push(path);
+                        pending.push((path, place.clone()));
                     }
                 }
             }
@@ -404,6 +412,7 @@ pub(crate) fn plan_locked_local(
 ) -> Option<LockedPlan> {
     match ask(events, operation_id, operation_type, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
+        Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.blocking_recv().ok();
             settle_answer(events, operation_id, operation_type, state, scan, answer)
@@ -421,6 +430,7 @@ pub(crate) async fn plan_locked_async(
 ) -> Option<LockedPlan> {
     match ask(events, operation_id, operation_type, state, &scan) {
         Asked::Nothing => Some(settle(scan, None)),
+        Asked::Answered(answer) => Some(settle(scan, Some(answer))),
         Asked::Waiting(answer) => {
             let answer = answer.await.ok();
             settle_answer(events, operation_id, operation_type, state, scan, answer)
@@ -469,6 +479,9 @@ pub(crate) async fn plan_locked_on_volume(
 enum Asked {
     /// Nothing Locked to ask about (system-locked items never are).
     Nothing,
+    /// The operation started with its answers (`types::StartAnswers`): nobody
+    /// is there to ask, and the one answer that clears no lock is Skip.
+    Answered(LockedSourcesAnswer),
     Waiting(oneshot::Receiver<LockedSourcesAnswer>),
 }
 
@@ -485,6 +498,22 @@ fn ask(
             "op={operation_id}: {} system-locked item(s) stay where they are",
             scan.system_locked.len()
         );
+    }
+    if state.answers.is_some() {
+        // Every item that stays, system-locked ones too, named in the skip list.
+        for path in scan.locked.iter().chain(&scan.system_locked) {
+            state
+                .skips
+                .record(crate::wire_paths::engine_text(path), SkipCause::Locked);
+        }
+        if !scan.locked.is_empty() {
+            log::info!(
+                target: "locked_sources",
+                "op={operation_id}: {} Locked item(s) stay where they are, nobody is there to ask",
+                scan.locked.len()
+            );
+            return Asked::Answered(LockedSourcesAnswer::Skip);
+        }
     }
     if scan.locked.is_empty() {
         return Asked::Nothing;
@@ -505,8 +534,10 @@ fn ask(
     // A cancel that landed before the arm abandoned an empty slot, so look again
     // now that the question is in place; one landing after it drops the sender
     // itself.
+    // Nobody is asked then: the dropped sender makes the wait below read as the cancel.
     if state.intent().is_cancelled() {
         state.locked_sources.abandon();
+        return Asked::Waiting(answer);
     }
     // Parked on a person from here, announced while the slot is armed: a surface
     // may answer from inside the emit.

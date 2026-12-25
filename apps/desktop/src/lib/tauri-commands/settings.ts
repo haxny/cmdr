@@ -72,6 +72,13 @@ export const updateServiceResolveTimeout = forwardIpc(() => commands.updateServi
 export const setDirectSmbConnection = forwardIpc(() => commands.setDirectSmbConnection)
 
 /**
+ * Keeps SMB shares Cmdr connects to inside Cmdr only (no system mount made).
+ * Pushed live from the settings UI whenever `network.smbInAppOnly` changes.
+ * @param enabled - True to connect SMB shares in-app-only
+ */
+export const setSmbInAppOnly = forwardIpc(() => commands.setSmbInAppOnly)
+
+/**
  * Shows or hides other apps' macOS safe-save scratch (`*.sb-*`) on every drive.
  * Pushed live from the settings UI whenever `advanced.showSafeSaveFiles` changes.
  * @param show - True to show safe-save files
@@ -190,6 +197,19 @@ export async function revealLogFile(): Promise<RevealLogError | null> {
  */
 export const setShowVirtualGitPortal = forwardIpc(() => commands.setShowVirtualGitPortal)
 
+/**
+ * The person's edits to which names Cmdr browses as archives (Settings › Opening files), as the
+ * backend takes them. Extensions are lowercase with no leading dot.
+ */
+export type { ArchiveExtensionOverrides } from '#lib/ipc/bindings.js'
+
+/**
+ * Tells the backend which extensions the person added to or removed from the archive lists, so
+ * its listings flag them (`isArchive`) and its boundary checks agree with the frontend's. Pushed
+ * at startup and whenever one of the `behavior.archiveExtensions.*` settings changes.
+ */
+export const setArchiveExtensions = forwardIpc(() => commands.setArchiveExtensions)
+
 // ============================================================================
 // MCP server commands
 // ============================================================================
@@ -208,7 +228,7 @@ export type McpServerOutcome =
   | { kind: 'portInUse'; requested: number }
 
 /**
- * Starts or stops the MCP server. Pass the current port so it binds correctly on enable.
+ * Starts or stops the HTTP door (debug and E2E builds; the agent socket is `setAgentsEnabled`'s). Pass the current port so it binds correctly on enable.
  * On enable, a busy port yields `{ kind: 'portInUse' }` and leaves the server as it was.
  */
 export async function setMcpEnabled(enabled: boolean, port: number): Promise<McpServerOutcome> {
@@ -226,8 +246,20 @@ export async function setMcpPort(port: number): Promise<McpServerOutcome> {
   return invoke<McpServerOutcome>('set_mcp_port', { port })
 }
 
-/** Returns whether the MCP server is currently running. */
+/**
+ * Starts or stops the agent socket (`agents.enabled`), in every build, and resolves to whether it
+ * listens afterward. The HTTP door is untouched.
+ */
+export async function setAgentsEnabled(enabled: boolean): Promise<boolean> {
+  // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic command (<R: Runtime>), excluded from specta bindings
+  return invoke<boolean>('set_agents_enabled', { enabled })
+}
+
+/** Returns whether the HTTP door is currently running (debug and E2E builds). */
 export const getMcpRunning = forwardIpc(() => commands.getMcpRunning)
+
+/** Returns whether the agent socket listens right now, so `cmdr mcp` can reach this Cmdr. */
+export const getAgentSocketListening = forwardIpc(() => commands.getAgentSocketListening)
 
 /** Returns the port the MCP server is actually listening on, or null if not running. */
 export const getMcpPort = forwardIpc(() => commands.getMcpPort)

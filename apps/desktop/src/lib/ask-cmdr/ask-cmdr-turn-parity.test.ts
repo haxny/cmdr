@@ -102,7 +102,8 @@ function thread(messages: MessageView[]): ConversationDetailView {
     lastContextUsage: null,
     turnInFlightSinceSeq: null,
     turnInFlightRun: null,
-    spendPausedMicros: null,
+    spendQuestion: null,
+    unsentCard: null,
   }
 }
 
@@ -208,7 +209,7 @@ describe('the live reducer, round by round', () => {
       // The turn has been running since before its opener.
       turnInFlightSinceSeq: 0,
       turnInFlightRun: 1,
-      spendPausedMicros: null,
+      spendQuestion: null,
     })
 
     fire({ type: 'textDelta', text: 'Found it.' })

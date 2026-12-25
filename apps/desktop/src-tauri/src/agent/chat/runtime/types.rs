@@ -11,8 +11,11 @@ use jiff::tz::Offset;
 
 use super::events::AgentErrorKind;
 use crate::agent::chat::context::ContextEnvelope;
-use crate::agent::chat::spend_pause::SpendPause;
-use crate::agent::llm::types::{AgentPart, CallSettings, MemoryNote, ProviderTag, WakeDigest};
+use crate::agent::chat::spend_pause::{SpendPause, SpendQuestion, TurnSpend};
+use crate::agent::llm::types::{
+    AboutCardPart, AgentPart, AgentUsage, CallSettings, MemoryNote, ProviderTag, WakeDigest,
+};
+use crate::agent::pricing::PricedCost;
 use crate::agent::store::{TurnLimit, TurnStats};
 use crate::agent::types::{ProposalOutcomes, TurnOrigin};
 
@@ -26,6 +29,8 @@ use crate::agent::types::{ProposalOutcomes, TurnOrigin};
 pub enum UserTurn<'a> {
     /// What the person typed into the composer.
     Text(&'a str),
+    /// The same, on the first message after "Continue in Ask Cmdr": the card rides ahead of it.
+    TextAbout { text: &'a str, card: &'a AboutCardPart },
     /// What a wake found waiting for it.
     Wake(&'a WakeDigest),
     /// What the user did with a sweep the agent proposed. Opens the follow-up turn a rejection
@@ -37,9 +42,17 @@ impl UserTurn<'_> {
     /// The part this opener is persisted and replayed as.
     pub(super) fn part(&self) -> AgentPart {
         match self {
-            UserTurn::Text(text) => AgentPart::Text((*text).to_string()),
+            UserTurn::Text(text) | UserTurn::TextAbout { text, .. } => AgentPart::Text((*text).to_string()),
             UserTurn::Wake(digest) => AgentPart::WakeDigest((*digest).clone()),
             UserTurn::Outcomes(outcomes) => AgentPart::ProposalOutcomes((*outcomes).clone()),
+        }
+    }
+
+    /// The part that goes before everything else of the turn, its envelope included.
+    pub(super) fn leading_part(&self) -> Option<AgentPart> {
+        match self {
+            UserTurn::TextAbout { card, .. } => Some(AgentPart::AboutCard(Box::new((*card).clone()))),
+            UserTurn::Text(_) | UserTurn::Wake(_) | UserTurn::Outcomes(_) => None,
         }
     }
 
@@ -48,6 +61,7 @@ impl UserTurn<'_> {
     pub(super) fn search_text(&self) -> String {
         match self {
             UserTurn::Text(text) => (*text).to_string(),
+            UserTurn::TextAbout { text, card } => format!("{} {text}", card.search_text()),
             UserTurn::Wake(digest) => digest.paths().join(" "),
             UserTurn::Outcomes(outcomes) => outcomes.paths().join(" "),
         }
@@ -88,8 +102,8 @@ pub struct TurnParams<'a> {
     /// thinking shares with the reply (`chat::effort`). Rides each call rather than the slot so
     /// the picker can change it between turns without rebuilding the LLM.
     pub call: CallSettings,
-    /// Where the turn pauses on spend and asks to keep going (`chat::spend_pause`). `None` for a
-    /// background turn (nobody is there to answer) and for the user's "Never".
+    /// Where the turn pauses on spend and asks to keep going (`chat::spend_pause`). `None` only
+    /// for a background turn, where nobody is there to answer.
     pub spend_pause: Option<SpendPause>,
 }
 
@@ -105,6 +119,16 @@ pub enum TurnResult {
     Cancelled,
 }
 
+/// One call as the cost meter recorded it.
+#[derive(Debug, Clone, Copy)]
+pub struct MeteredCall {
+    pub usage: AgentUsage,
+    pub cost: PricedCost,
+    /// What the call counts toward the spend pause: its cost, or an assumed ceiling for a model
+    /// with no price. ❌ Never shown or stored.
+    pub counted_micros: i64,
+}
+
 /// What one turn did, counted as it runs so every early return reports the numbers it
 /// actually reached rather than zeros.
 #[derive(Debug, Default, Clone, Copy)]
@@ -114,8 +138,8 @@ pub struct TurnTally {
     /// How many tool calls got a result row, refusals and repeats included (a round can hold
     /// several, so this is not `tool_turns`).
     pub tool_calls: u32,
-    /// Summed across the turn's persisted assistant rows: the same per-row figures the cost
-    /// meter sums.
+    /// Summed across the turn's metered calls: its persisted assistant rows, plus the cache
+    /// refreshes a spend pause sent (`keep_warm.rs`), which have no row.
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
     /// Of `prompt_tokens`, what the provider's prompt cache served.
@@ -128,14 +152,40 @@ pub struct TurnTally {
     /// the limit and its value live and after a reload.
     pub limit: Option<TurnLimit>,
     /// What the turn's completed calls cost, estimated by `agent::pricing` (micro-USD; an
-    /// unpriced call adds nothing). What the spend pause compares against its threshold.
+    /// unpriced call adds nothing).
     pub cost_micros: i64,
+    /// What the spend pause compares against its limit: `cost_micros`, plus what an unpriced call is
+    /// assumed to cost at most. ❌ Never shown or stored.
+    pub counted_micros: i64,
+    /// A call had no price, so `cost_micros` isn't the whole cost and no amount may be shown.
+    pub unpriced: bool,
     /// How many times a model call was sent again because the provider was overloaded
     /// (`retry.rs`), for the turn's analytics: how busy each provider and model runs.
     pub busy_retries: u32,
 }
 
 impl TurnTally {
+    /// Count one metered call: what it read, wrote, and cost.
+    pub(super) fn add_call(&mut self, call: MeteredCall) {
+        let usage = call.usage;
+        self.prompt_tokens = self.prompt_tokens.saturating_add(usage.prompt_tokens);
+        self.completion_tokens = self.completion_tokens.saturating_add(usage.completion_tokens);
+        self.cache_read_tokens = self.cache_read_tokens.saturating_add(usage.cache_read_tokens);
+        self.cost_micros = self.cost_micros.saturating_add(call.cost.cost_micros);
+        self.counted_micros = self.counted_micros.saturating_add(call.counted_micros);
+        self.unpriced |= !call.cost.priced;
+    }
+
+    /// What the spend pause holds against the limit, and what it may tell the user.
+    pub(super) fn spend(&self) -> TurnSpend {
+        TurnSpend {
+            counted_micros: self.counted_micros,
+            question: SpendQuestion {
+                cost_micros: (!self.unpriced).then_some(self.cost_micros),
+            },
+        }
+    }
+
     /// What the turn spent, for its footer and its `TurnFinished` row: `None` for a turn that ran
     /// no tool, so a tool-less turn looks the same live and reloaded. `stopped` rides along so the
     /// footer can say a stopped turn was stopped, live and after a reload alike.

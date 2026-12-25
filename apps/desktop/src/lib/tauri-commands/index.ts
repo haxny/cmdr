@@ -6,6 +6,8 @@ export {
   listDirectoryStart,
   cancelListing,
   resortListing,
+  setListingWants,
+  getListingTags,
   setListingNameFilter,
   getFileRange,
   findFileIndex,
@@ -19,6 +21,7 @@ export {
   getFileBeside,
   getArchiveSetFirstPart,
   probeSfxArchive,
+  archiveWritability,
   cancelSfxProbe,
   getSelectionSnapshot,
   getSelectionEntries,
@@ -35,10 +38,13 @@ export {
   setSelfDragResolvedOperation,
   getPathLimits,
   getNameRules,
+  findStreamLeftBehind,
   pathExists,
   pathExistsChecked,
   destinationExists,
+  freeArchivePath,
   statPathsKinds,
+  linkTargetIsDir,
   storedSpellings,
   editedDestination,
   createDirectory,
@@ -186,6 +192,7 @@ export type {
 export {
   openFile,
   openFileIgnoringRules,
+  openSelection,
   openExternalUrl,
   showFileContextMenu,
   showBreadcrumbContextMenu,
@@ -224,6 +231,9 @@ export type {
   MenuAnchor,
   OpenInEditorError,
   OpenPathError,
+  OpenSelectionReport,
+  ClosedFile,
+  StayedClosed,
   OpenTerminalError,
   OpenTerminalOutcome,
   PaneContextMenuFacts,
@@ -273,6 +283,8 @@ export {
   activateWindowMenu,
   syncMenuShowHidden,
   syncMenuShowMenuBar,
+  updateAutoColumnWidthsMenu,
+  updateVisibleColumnsMenu,
   updateViewModeMenu,
   updateSortMenu,
   showMainWindow,
@@ -315,6 +327,7 @@ export {
   onVolumeUnmounted,
   onVolumeRootChanged,
   onServerPlaceMoved,
+  onServerForgotten,
   onVolumesBusyChanged,
   onVolumesEjectingChanged,
   onVolumeConnectionChanged,
@@ -365,6 +378,7 @@ export {
   listSharesWithSystemSavedPassword,
   getSmbDirectConnectionEnabled,
   setSmbDirectConnectionEnabled,
+  allowSmbDirectConnection,
   type DirectConnectionSwitch,
   getSmbShareParent,
   shareParentFromWire,
@@ -412,14 +426,15 @@ export {
   onScanPreviewComplete,
   onScanPreviewError,
   onScanPreviewCancelled,
-  moveFiles,
   deleteFiles,
   trashFiles,
   trashRoutingForPaths,
+  checkHiddenLinks,
   checkHomeFolderGuard,
   localMoveIsRename,
   cancelWriteOperation,
   resolveWriteConflict,
+  retryConflictCompare,
   onWriteProgress,
   onWriteComplete,
   onWriteError,
@@ -427,8 +442,12 @@ export {
   onWriteSettled,
   onWriteConflict,
   onWriteConflictResolved,
+  onWriteConflictCompareProgress,
+  onWriteConflictCompared,
   onWriteSourceItemsDone,
   onLeftoversKept,
+  onRenamedItemsBackQueued,
+  takeRenamedItemsBack,
 } from './write-operations'
 export type { Event, UnlistenFn } from './write-operations'
 
@@ -456,6 +475,8 @@ export {
   continueWithoutGoneSources,
   onWriteLockedSources,
   answerLockedSources,
+  onWriteUnopenableArchive,
+  answerUnopenableArchive,
 } from './operations'
 export type {
   LockedSourcesAnswer,
@@ -468,8 +489,11 @@ export type {
   QueueRowMenuEntry,
   RetryOutcome,
   SourcesGoneAnswerOutcome,
+  UnopenableArchiveAnswer,
+  UnopenableArchiveAnswerOutcome,
   WriteLockedSourcesEvent,
   WriteSourcesGoneEvent,
+  WriteUnopenableArchiveEvent,
 } from './operations'
 // The live transfer tree's one window per call (progress dialog + queue).
 export { getTransferTreeView, releaseTransferTree } from './operations'
@@ -489,6 +513,15 @@ export type {
 // The quit gate: the backend holding an exit while operations run, and the
 // dialog's two answers.
 export { quitConfirm, quitCancel, quitApp, relaunchApp, onQuitRequested, onQuitCalledOff } from './quit'
+export {
+  onBackgroundCloseAsked,
+  backgroundCloseSheetShown,
+  backgroundCloseSheetAnswered,
+  backgroundMainReady,
+  getOpenAtLogin,
+  setOpenAtLogin,
+} from './background'
+export type { LoginItemState } from './background'
 export type { QuitAnswer, QuitRequested, TagsAtQuit } from './quit'
 
 // Network types
@@ -538,7 +571,7 @@ export type {
 } from './write-operations'
 
 // Analytics (feature events through the single backend path)
-export { trackEvent, itemCountBucket } from './analytics'
+export { trackEvent, recordCommandUse, itemCountBucket } from './analytics'
 // Launch-day ledger (on-device only; the gate for usage-gated hints)
 export { getLaunchDayCount } from './usage'
 // macOS Dock (whether Cmdr may be offered a tile, and putting it there)
@@ -599,14 +632,16 @@ export {
   onAgentWakeStatus,
   onAgentWakeStaged,
 } from './ask-cmdr'
-export { onSecurityNoticeRaised } from './security-notices'
+export { getActivityPage, onActivityChanged } from './activity'
+export { onSecurityNoticeRaised, takeLaunchSecurityNotices } from './security-notices'
 export {
   onStateRecoveryQueued,
-  onUnsavedListQueued,
+  onUnsavedListsChanged,
   retryUnsavedList,
   takeStateRecoveries,
-  takeUnsavedLists,
+  getUnsavedLists,
 } from './state-recovery'
+export { onRefusedProxyQueued, takeRefusedProxy } from './refused-proxy'
 export type {
   BulkRenameCheckProgress,
   BulkRenameError,
@@ -803,6 +838,9 @@ export { getCliCommandStatus, installCliCommand, uninstallCliCommand } from './c
 // Restricted-paths event
 export { onRestrictedPathsChanged } from './restricted-paths'
 
+// `cmdr://settings/…` links
+export { drainPendingSettingsLink, onOpenSettingsLink } from './settings-link'
+
 // Window-management events (MCP dialog lifecycle, execute-command relay, settings
 // self-close, viewer word-wrap, restricted-settings forward)
 export {
@@ -942,9 +980,12 @@ export {
   setMcpPort,
   getMcpRunning,
   getMcpPort,
+  getAgentSocketListening,
+  setAgentsEnabled,
   updateFileWatcherDebounce,
   updateServiceResolveTimeout,
   setDirectSmbConnection,
+  setSmbInAppOnly,
   setShowSafeSaveFiles,
   setShowStagingTempFiles,
   setLogLlmCalls,
@@ -959,6 +1000,7 @@ export {
   revealSecurityLog,
   revealLogFile,
   setShowVirtualGitPortal,
+  setArchiveExtensions,
   setIndexingEnabled,
   setImageIndexEnabled,
   setOperationLogEnabled,
@@ -1008,6 +1050,7 @@ export type {
   SuggestionStreamEvent,
   FolderSuggestionsStream,
   McpServerOutcome,
+  ArchiveExtensionOverrides,
 } from './settings'
 
 // "Tell me about this": the card's stream and cancel
@@ -1018,7 +1061,7 @@ export type { AboutRequestHandle } from './about'
 export { showTabContextMenu, onTabContextAction } from './tab'
 
 // A file list header's Sort by popup
-export { showDateSortMenu, onDateSortMenuPick } from './date-sort-menu'
+export { showHeaderSortMenu, onDateSortMenuPick, onFullColumnsPick } from './header-sort-menu'
 
 // The menus a page draws: the in-window bar, the viewer's bar, Windows' in-page right-click menus
 export {
@@ -1198,7 +1241,19 @@ export {
 } from './go-to-path'
 
 // macOS Finder color tags, and packages macOS reports
-export { toggleTags, enrichTags, enrichPackages, onTagsSkipped } from './tags'
+export {
+  toggleTags,
+  enrichTags,
+  enrichPackages,
+  onTagsSkipped,
+  getTagsOnSelection,
+  editTags,
+  getTagSuggestions,
+  getSystemTagColorNames,
+  countTagRename,
+  cancelTagRenameCount,
+  startTagRename,
+} from './tags'
 
 // macOS custom updater (check / download / install)
 export {
@@ -1224,13 +1279,17 @@ export {
   saveSftpCredentials,
   getKnownSftpServers,
   getSftpUnattendedReconnect,
+  signInToSftpVolume,
+  listSshConfigHosts,
 } from './sftp'
 export type {
   HostKeyPrompt,
   KnownSftpServer,
   SftpHostKeyApprovalResult,
   SftpHostKeyIdentity,
+  SftpSignInReply,
   SftpUnattendedReconnect,
+  SignInWith,
   SavedSftpServer,
 } from './sftp'
 
@@ -1248,6 +1307,7 @@ export {
   cancelServerConnect,
   disconnectPlace,
   setPlacePinned,
+  placeLanding,
   setPlaceAutoReconnect,
   forgetServer,
   hasServerSecret,
@@ -1454,7 +1514,7 @@ export type { OpenRule, OpenRuleAppChoice, OpenRuleRefusal, OpenRuleView, RuleAp
 // The Tags window
 export {
   openTagEditor,
-  editTags,
+  editAudioTags,
   sortTagTracks,
   setTagViewScope,
   undoTagEdit,

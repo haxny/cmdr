@@ -91,7 +91,7 @@ pub(super) fn layout_of(files: &SessionFiles) -> Layout {
 
 /// Whether `std::fs` reaches the volume's files (an OS-mounted share), so they can be read.
 pub(crate) fn volume_gives_local_paths(volume_id: &str) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
+    crate::volume_registry::get_volume_manager()
         .get(volume_id)
         .is_some_and(|volume| volume.supports_local_fs_access())
 }

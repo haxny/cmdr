@@ -1,6 +1,6 @@
 [package]
 name = "cmdr"
-version = "0.65.0"
+version = "0.66.0"
 description = "A blazing fast, keyboard-driven, two-pane file manager built, Rust, Tauri, and ❤️"
 authors = ["David Veszelovszki <david@getcmdr.com>"]
 edition = "2024"
@@ -42,6 +42,8 @@ smb-e2e = ["cmdr-smb/testing"]
 [[bin]]
 name = "Cmdr"
 path = "src/main.rs"
+# ❌ Not `test = false`, though it holds no test: CI's macOS lane reads this target's test build to
+# hold the app's frameworks to the macOS floor (`DesktopTestBinary` in `scripts/check/checks/rust-test-build.go`).
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -51,6 +53,9 @@ path = "src/main.rs"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "cmdr_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+# nextest runs no doctests, yet with them on, `cargo test --no-run` compiles the whole app once more as a
+# plain library: ~4.4 GB of memory at the build's peak (`docs/tooling/ci.md` § The app's second copy).
+doctest = false
 
 [build-dependencies]
 # The named platform cfgs (`cmdr_host`), one definition the whole workspace shares:
@@ -70,6 +75,16 @@ cmdr-fs = { path = "../../../crates/cmdr-fs" }
 # rules, and the gathering engine. No `tauri` in its tree; `about/` gathers the
 # raw inputs (xattrs, a file's first bytes, Spotlight, the code signature).
 cmdr-about = { path = "../../../crates/cmdr-about" }
+# The path-addressed agent tools: their handlers and schemas, Tauri-free, so a
+# core-only binary can host the same tools. The table entries, `admit`, and the
+# gates stay in `tools/`; `tools/hosted/` builds the crate's `Host`.
+cmdr-agent-tools = { path = "../../../crates/cmdr-agent-tools" }
+# Who an agent is and what a grant says (pure data and rules). The socket's peer identity builds its
+# `AgentKey` and `AgentLabel`; the book that decides standing arrives with the grant milestones.
+cmdr-grants = { path = "../../../crates/cmdr-grants" }
+# What the app and the `cmdr` command agree on: the agent socket's address and the
+# no-window launch argument. The app links only its library half (`mcp/socket/`).
+cmdr-cli = { path = "../../../crates/cmdr-cli" }
 # The archive backend: a `Volume` over a zip / tar / 7z file. Its own crate, with
 # no `tauri` in its tree, so the ~10 codec crates it needs stay out of this
 # manifest and `cargo check -p cmdr-archive` verifies it without building the app.
@@ -116,7 +131,7 @@ cmdr-git = { path = "../../../crates/cmdr-git" }
 cmdr-restic = { path = "../../../crates/cmdr-restic" }
 # The index: the file index, the media index, and folder importance, behind one
 # `Index` handle. Tauri-free by design and enforced — the app is its host, which
-# is why every seam it needs is answered in `src/index_host.rs` and nowhere else.
+# is why every seam it needs is answered in `src/host_wiring/index.rs` and nowhere else.
 cmdr-index = { path = "../../../crates/cmdr-index" }
 # The local disk: `LocalPosixVolume`, the `std::fs` reader, the no-replace
 # rename, local volume space, and the mount probes. No `tauri` in its tree, so
@@ -178,7 +193,7 @@ cmdr-menu = { path = "../../../crates/cmdr-menu" }
 # `latest.json`'s reader, shared with the release gate (`cmdr-check-update-manifest`) so a
 # manifest the app can't read never ships. `updater/manifest.rs` re-exports it.
 cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
-tauri = { version = "2.13.1", features = ["macos-private-api"] }
+tauri = { version = "2.13.1", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
 tauri-plugin-store = "2"
@@ -197,7 +212,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 walkdir = "2"
 thiserror.workspace = true
-notify = "8"
+notify = "9.0.1"
 dirs = "7"
 # Raster decode for icon extraction, `open_with` menu bitmaps, share-sheet images, and
 # header-only dimension reads. The feature list is `default-formats` MINUS `avif`, which is
@@ -246,7 +261,7 @@ uuid = { version = "1.29.3", features = ["v4", "v7"] }
 # The tag editor scratch folder for a file staged off a share (`tag_editor/remote_write.rs`).
 tempfile = "3"
 tauri-plugin-clipboard-manager = "2"
-notify-debouncer-full = "0.7.0"
+notify-debouncer-full = "0.8.0"
 bincode2 = "2"
 tauri-plugin-fs = "2.4.4"
 # Time: instants, zones, and the exact RFC 3339 bytes we write (`src/timestamps.rs`).
@@ -254,6 +269,9 @@ jiff = "1.0.3"
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
 # Device ID hashing for fair-use license tracking
 sha2 = "0.11"
+# The grant file's MAC (`grants/store/file.rs`). Already in the lockfile (0.13.0, published 2026-03-29, same
+# `digest` as `sha2` 0.11).
+hmac = "0.13"
 log = "0.4"
 # fern: hand-rolled log dispatch tree with per-output filtering. Replaces tauri-plugin-log
 # (which routes everything through a single global level). The crate was already in the
@@ -267,7 +285,7 @@ reqwest = { version = "0.13", features = ["cookies", "json", "rustls", "stream",
 # The one door every HTTP client is built through: proxy routing the way macOS decides it.
 cmdr-http = { path = "../../../crates/cmdr-http" }
 # MCP server. `rmcp` is the official Rust SDK; ❌ never its `local` feature (its handlers would stop being `Send`).
-rmcp = { version = "=3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros", "process"] }
 futures-util = "0.3"
@@ -286,7 +304,7 @@ tauri-plugin-process = "2"
 memchr = "2"
 # Drive indexing: SQLite store and macOS FSEvents watcher (the parallel directory
 # walker is now the in-tree `indexing::scanner::walker`, not a dependency)
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
 sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
 time = { version = "0.3", features = ["parsing", "macros", "formatting"] }
 # Playwright E2E testing plugin: socket bridge for direct webview injection (optional, feature-gated, dev-only).
@@ -298,7 +316,10 @@ tauri-plugin-playwright = { version = "0.4.1", optional = true }
 # use of this crate (the write side, and the decrypt path rc-zip can't serve) lives in
 # `cmdr-archive`; `aes-crypto` is declared there and unifies here, so the feature set is a
 # superset of both. `aes 0.9.1` (stable) unifies with `smb2`'s SMB3 AEAD stack.
-zip = { version = "9.9.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+zip = { version = "9.10.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+# A spreadsheet's parts, streamed (`tools/read/inspect/spreadsheet/`). The version `cmdr-s3` and
+# `cmdr-webdav` use.
+quick-xml = "0.42"
 # Error reporter: short-ID generation (`ERR-XXXXX`) using rejection sampling.
 rand = "0.10"
 # Multi-provider LLM client. Normalizes OpenAI / OpenAI Responses / Anthropic / Gemini /
@@ -340,11 +361,11 @@ pulldown-cmark = { version = "0.13.6", default-features = false, features = ["ht
 # mDNS discovery for network host browsing (pure Rust, cross-platform).
 # 0.21.5 is the floor: older releases retry a failed multicast join every 5 s forever
 # on Macs with VM or container bridges. See `src/network/DETAILS.md`.
-mdns-sd = { version = "0.22.0", features = ["logging"] }
+mdns-sd = { version = "0.23.1", features = ["logging"] }
 # SMB2/3 protocol client for share enumeration (pure Rust, pipelined I/O).
 # When bumping: also re-vendor the test containers per
 # apps/desktop/test/smb-servers/.compose/VENDORED.md
-smb2 = { version = "0.44.0", features = ["serde"] }
+smb2 = { version = "0.45.2", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
 # verifies it without building the app. The hotplug watcher, the ptpcamerad
@@ -377,6 +398,10 @@ freedesktop-icons = "0.4"
 # no crate; direct because its typed `ContentNotAvailable` tells "no text" from a failure, which
 # the plugin flattens into a string.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+# `GtkWindowExt::set_startup_id` on the main window, which Tauri hands out as a `gtk` type without
+# re-exporting the crate (`shell_open/platform/linux/activation.rs`). The version Tauri links, so it
+# adds no crate.
+gtk = "0.19"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # The clipboard's plain text (`clipboard/platform/arboard_text.rs`), as on Linux. Its files
@@ -399,6 +424,8 @@ arboard = { version = "3.7", default-features = false }
 # workspace crates.
 windows-sys = { version = "0.61", features = [
     "Wdk_Storage_FileSystem",
+    # The open-handle table behind "who holds this drive" (`eject/holders/platform/windows/open_files.rs`).
+    "Wdk_System_SystemInformation",
     "Wdk_System_SystemServices",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Properties",
@@ -409,6 +436,12 @@ windows-sys = { version = "0.61", features = [
     "Win32_Security",
     # SMB OS mounts' Credential Manager entries (`network/os_mount/platform/windows/`).
     "Win32_Security_Credentials",
+    # The agent socket's peer: the Authenticode signer of the agent behind `cmdr`
+    # (`mcp/socket/peer/windows.rs`).
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_Storage_Vhd",
@@ -420,11 +453,15 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Ioctl",
     "Win32_System_Kernel",
     "Win32_System_Memory",
-    # The launch pipe's sender (`shell_open/pipe.rs`): waiting out a busy pipe and naming the
+    # The launch pipe's sender (`shell_open/platform/windows/pipe.rs`): waiting out a busy pipe and naming the
     # server's process so it may take the foreground.
     "Win32_System_Pipes",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
+    # Which session a process is in, for the same (`open_files.rs`).
+    "Win32_System_RemoteDesktop",
+    # Who holds a drive that won't eject (`eject/holders/platform/windows/restart_manager.rs`).
+    "Win32_System_RestartManager",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
@@ -441,8 +478,9 @@ windows-sys = { version = "0.61", features = [
 # (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
 # and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
 # features wry turns on, so no new crate. And "Open with" and F4's editors
-# (`platform/windows/assoc.rs`): `IAssocHandler` invoked on an item array's data object (ID lists
-# are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON` (`Win32_UI_WindowsAndMessaging`).
+# (`file_system/shell_handlers_windows.rs`): `IAssocHandler` invoked on an item array's data
+# object (ID lists are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON`
+# (`Win32_UI_WindowsAndMessaging`).
 windows = { version = "0.62", features = [
     "UI_ViewManagement",
     "Win32_Foundation",
@@ -515,6 +553,8 @@ objc2-foundation = { version = "0.3", features = [
     # `NSSetUncaughtExceptionHandler`: the crash report's uncaught Objective-C exception reason
     # (`crash_reporter/objc_exception.rs`).
     "NSException",
+    # Telling a login-item launch apart by its open-application Apple event (`background/launch.rs`).
+    "NSAppleEventManager", "NSAppleEventDescriptor",
 ] }
 objc2-app-kit = { version = "0.3", features = [
     "NSDragging", "NSDraggingItem", "NSImage", "NSColor", "NSColorSpace",
@@ -587,7 +627,9 @@ cmdr-fsevent-stream = { path = "../../../crates/fsevent-stream" }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
     "std", "block2", "UNUserNotificationCenter", "UNNotificationSettings",
 ] }
-security-framework = "3.2"
+# `OSX_10_15` turns on the data protection keychain (`use_protected_keychain`) the grant store's item lives in
+# (`grants/store/keychain_group.rs`).
+security-framework = { version = "3.2", features = ["OSX_10_15"] }
 # Raw `SecItemCopyMatching` + keychain query constants, for reading SMB passwords that
 # Finder/macOS saved (internet-password items the high-level crate can't filter by
 # server/protocol). Already in the lockfile as a transitive dep of `security-framework`.
@@ -619,7 +661,15 @@ dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
 objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "hidsystem"] }
 
 
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+# The crash cell that writes to a mapped view the fault recovery made
+# (`crash_reporter/platform/exception_filter_tests.rs`). Already linked through `cmdr-fs`.
+memmap2 = "0.9.11"
+
 [dev-dependencies]
+# The Store build's Explorer handler, a DLL the app never links: only the test that holds its
+# command line to the one `shell_open/platform/request.rs` reads.
+cmdr-explorer-command = { path = "../../../crates/cmdr-explorer-command" }
 # The Linux-only `cocoon` above, again for every platform's tests, so the encrypted credential
 # store's recovery cells (`secrets/encrypted_file.rs`) run on a Mac too. Same package, no new one.
 cocoon = "0.6"
@@ -637,7 +687,7 @@ tauri = { version = "2", features = ["test"] }
 # and which a parser test has no use for. With it on, this dev-dependency ADDS two packages.
 # ❗ The minor must match Tauri's own `muda` requirement, or cargo resolves a SECOND muda just for
 # this test and the parser under test is no longer the one the app ships.
-muda = { version = "0.22.2", default-features = false }
+muda = { version = "0.22.3", default-features = false }
 # `Bytes`, the chunk type the MTP upload cells feed a fake source stream with.
 # Dev-only now: the production upload path moved into `cmdr-mtp`, which declares
 # its own copy.

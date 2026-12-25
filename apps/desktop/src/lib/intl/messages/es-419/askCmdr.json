@@ -67,6 +67,10 @@
   "@askCmdr.tool.proposeSuggestions.done": {
     "sourceHash": "2cd77cc"
   },
+  "askCmdr.tool.listSshHosts.done": "Se comprobaron los nombres de tu configuración de SSH",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "7f85275"
+  },
   "askCmdr.tool.nothingToSuggest.doing": "Decidiendo si vale la pena mencionarlo",
   "@askCmdr.tool.nothingToSuggest.doing": {
     "sourceHash": "ba04dc4"
@@ -307,6 +311,10 @@
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "a781749"
   },
+  "askCmdr.error.aboutCardGone": "Cmdr ya no tiene esta tarjeta, así que tu mensaje no se envió. Está de nuevo en el cuadro de mensaje. Para preguntar con la tarjeta, abre otra vez “Háblame de esto” en el elemento y sigue desde ahí.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "4f259ee"
+  },
   "askCmdr.error.unfinishedReply": "La respuesta no terminó. ¿Lo intentas de nuevo?",
   "@askCmdr.error.unfinishedReply": {
     "sourceHash": "fe6b11a"
@@ -338,6 +346,10 @@
   "askCmdr.gate.cloudOff.openSettings": "Abrir la configuración de IA",
   "@askCmdr.gate.cloudOff.openSettings": {
     "sourceHash": "1994c72"
+  },
+  "askCmdr.gate.consentChanged.body": "{platform, select, windows {Ahora Cmdr puede mirar dentro de algunos documentos. Mira en Configuración qué cambió, porfa, y vuelve a activar ahí la IA en la nube.} linuxGnome {Ahora Cmdr puede mirar dentro de algunos documentos. Mira en Preferencias qué cambió, porfa, y vuelve a activar ahí la IA en la nube.} linuxKde {Ahora Cmdr puede mirar dentro de algunos documentos. Mira en Configurar Cmdr qué cambió, porfa, y vuelve a activar ahí la IA en la nube.} other {Ahora Cmdr puede mirar dentro de algunos documentos. Mira en Configuración qué cambió, porfa, y vuelve a activar ahí la IA en la nube.}}",
+  "@askCmdr.gate.consentChanged.body": {
+    "sourceHash": "d5dd9df"
   },
   "askCmdr.cost.unknown": "costo desconocido",
   "@askCmdr.cost.unknown": {
@@ -443,6 +455,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "c6a72f2"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} se quedó como está: está en uso, quizá por otra app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "a24fd54"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} elemento se quedó como está: está en uso, quizá por otra app.} many {{countText} elementos se quedaron como están: están en uso, quizá por otra app.} other {{countText} elementos se quedaron como están: están en uso, quizá por otra app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "4f50559"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr no pudo deshacer {countText} {count, plural, one {lote} many {lotes} other {lotes}}. El registro de operaciones tiene los detalles.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "7e9182d"
@@ -458,6 +478,10 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configuración.} linuxGnome {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Preferencias.} linuxKde {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configurar Cmdr.} other {Ask Cmdr no pudo conectar con el proveedor {provider} en segundo plano, así que ahora busca cambios con menos frecuencia. Revisa la clave de API o el modelo en Configuración.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "41c5476"
+  },
+  "askCmdr.aboutCard.facts": "Lo que encontró Cmdr",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "c7939df"
   },
   "askCmdr.wakeDigest.summary": "Qué cambió en {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@askCmdr.wakeDigest.summary": {
@@ -626,6 +650,54 @@
   "askCmdr.tool.copy.tried": "Se intentó abrir el diálogo Copiar",
   "@askCmdr.tool.copy.tried": {
     "sourceHash": "378ca8c"
+  },
+  "askCmdr.tool.copyItems.done": "Se atendió una solicitud de copia",
+  "@askCmdr.tool.copyItems.done": {
+    "sourceHash": "7d43a65"
+  },
+  "askCmdr.tool.copyItems.tried": "Se intentó copiar archivos",
+  "@askCmdr.tool.copyItems.tried": {
+    "sourceHash": "007d11c"
+  },
+  "askCmdr.tool.renameItems.done": "Se atendió una solicitud de cambio de nombre",
+  "@askCmdr.tool.renameItems.done": {
+    "sourceHash": "e7126b9"
+  },
+  "askCmdr.tool.renameItems.tried": "Se intentó renombrar archivos",
+  "@askCmdr.tool.renameItems.tried": {
+    "sourceHash": "bd31440"
+  },
+  "askCmdr.tool.compressItems.done": "Se atendió una solicitud de compresión",
+  "@askCmdr.tool.compressItems.done": {
+    "sourceHash": "73eed73"
+  },
+  "askCmdr.tool.compressItems.tried": "Se intentó comprimir archivos",
+  "@askCmdr.tool.compressItems.tried": {
+    "sourceHash": "81ae669"
+  },
+  "askCmdr.tool.moveItems.done": "Se atendió una solicitud de movimiento",
+  "@askCmdr.tool.moveItems.done": {
+    "sourceHash": "f8e5071"
+  },
+  "askCmdr.tool.moveItems.tried": "Se intentó mover archivos",
+  "@askCmdr.tool.moveItems.tried": {
+    "sourceHash": "03aa10e"
+  },
+  "askCmdr.tool.trashItems.done": "Se atendió una solicitud de eliminación",
+  "@askCmdr.tool.trashItems.done": {
+    "sourceHash": "fd442ac"
+  },
+  "askCmdr.tool.trashItems.tried": "Se intentó eliminar archivos",
+  "@askCmdr.tool.trashItems.tried": {
+    "sourceHash": "6d395bb"
+  },
+  "askCmdr.tool.extractArchive.done": "Se atendió una solicitud de extracción",
+  "@askCmdr.tool.extractArchive.done": {
+    "sourceHash": "0e445b4"
+  },
+  "askCmdr.tool.extractArchive.tried": "Se intentó extraer un archivo comprimido",
+  "@askCmdr.tool.extractArchive.tried": {
+    "sourceHash": "4a9f1dc"
   },
   "askCmdr.tool.move.done": "Se abrió el diálogo Mover",
   "@askCmdr.tool.move.done": {
@@ -994,5 +1066,9 @@
   "askCmdr.tool.outcome.declined": "dijiste que no",
   "@askCmdr.tool.outcome.declined": {
     "sourceHash": "215915c"
+  },
+  "askCmdr.tool.operationStatus.done": "Se consultó el estado de una operación",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "6a19f41"
   }
 }

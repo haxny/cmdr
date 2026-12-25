@@ -75,7 +75,7 @@ decoded) enters an app path through `AppNameBuf::from_native_text(name, namer)` 
 stays literal, ❌ never read as a LIVE escape (a different name that an extract would write). A path holding a name with
 no text in that alphabet (a raw byte in a zip, an unpaired surrogate in a 7z) names no entry: `NotFound`, ❌ never a
 lossy look-alike. Pinned by `volume_escape_names_test.rs` (zip, tar, 7z). A tar or zip name the reading core decodes
-lossily (`tar.rs`'s `from_utf8_lossy`, a legacy code page) stays that text; the index keys on it.
+from a legacy code page (`src/read/DETAILS.md` § "Filename encoding") is that text from then on; the index keys on it.
 
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 
@@ -129,12 +129,25 @@ segment. Nothing calls the at-offset path with a non-zero offset today, so the c
 read, only for an entry that has one), and a tar's were read by the parse. `folder_metadata` answers a folder the same
 way, and costs no byte source for a folder with nothing to carry. The sidecars themselves never list, count, or open.
 
+**Reading the contents list is a listing phase** (`src/volume_read_progress.rs`, `ListingPhase::ReadingArchive`). A
+parse enumerates nothing until it's done, and a compressed tar's reads the whole file, so past 8 s the stall watch
+called a healthy drive silent (#2227). A listing's parse therefore reads through a `MeteredSource`, over the local
+`pread` and under a remote parent's tail cache alike, and the listing reports its count every 100 ms it moved, by time
+so a slow link still ticks. ❌ Only bytes that arrived are movement: a drive that stops partway still reaches the stall
+screen. The total is the file's size (raised to the count when a parse reads a stretch twice), and only for a compressed
+tar: every other format reads its contents list or its headers alone, so "12 MB of 40 GB" would promise a wait that
+never comes (`reads_whole_file`). A cached index reads nothing and reports nothing. Because one backend read says
+nothing until it's whole, a remote source's read-ahead only grows while the next one still fits in half the watch, 4 s
+(`volume_remote_source.rs::next_read_ahead`). A doubled read takes at most twice as long, so a link that's fast but far
+still gets the whole 4 MiB window. Pinned over the real watch by `crates/cmdr-listing/src/stall_archive_test.rs`.
+
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
-(the top-level dir isn't counted, matching `LocalPosixVolume`). `dedup_bytes == total_bytes`: a zip has no hardlinks.
-Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header records only a
-first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such a file's work
-as it opens it and a header size on top left the bar short of full.
+(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a copy
+writes every name as its own file, a tar's hard links included. Sizes are the ones a read promises
+(`ArchiveIndex::copy_size`): a single compressed file whose header records only a first frame's size (`zstd -k`) lists
+it but counts as nothing, as a `.gz` does, since the copy adds such a file's work as it opens it and a header size on
+top left the bar short of full.
 
 **Capability flags (set explicitly, not inherited).** `local_path = None` and `supports_local_fs_access = false` (inner
 paths aren't reachable via `std::fs`, so no `copyfile` fast path and the legacy synthetic-diff path is skipped);
@@ -198,17 +211,22 @@ pinned for this phase. Raise it later if a real workload wants parallel extract.
 cmdr-reports#142), a faulted byte source (`Io → IoError`, with the OS's errno), the encryption pair
 (`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
 `WrongPassword → NeedsPassword { container: Archive, wrong_attempt: true }` — the typed signal the frontend prompts on,
-see below), and the rejection family (`NotAnArchive` / `Unsupported` / the `TooLarge` DoS cap `→ NotSupported`). This is
-a **mid-browse backstop** (the archive was swapped or corrupted after navigation). The user-facing "damaged archive"
-copy is NOT produced here: the listing seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip`
-browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error
-(`NotSupported`, or `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
+see below), an archive past one of our limits (`TooLarge`, `TooManyItems`, and `PathsTooLong` → `ArchiveTooLarge`), and
+the rejection family (`NotAnArchive` / `Unsupported` `→ NotSupported`). This is a **mid-browse backstop** (the archive
+was swapped or corrupted after navigation). The user-facing "damaged archive" copy is NOT produced here: the listing
+seam (`apps/desktop/src-tauri/src/host_wiring/listing/events.rs`) turns a failed `.zip` browse into
+`ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error (`NotSupported`, or
+`ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
 `events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
-takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). A valid archive with a missing
-inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse
-family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole
-family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError`
-distinction downstream isn't needed.
+takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). `ArchiveTooLarge` has its own
+reason and words, because that archive may be fine and nobody should go after a fresh copy of it, and the agent's
+`list_dir` and `inspect_file` say the same, as do a copy (`WriteOperationError::ArchiveTooLarge`) and the viewer
+(`ArchiveFailureKind::TooLarge`). In a cloud folder no error about the archive itself
+(`VolumeError::is_archive_verdict`) takes the provider's advice, which can't change what the archive holds. A valid
+archive with a missing inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and
+keeps only the coarse family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported
+format") covers the whole family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering
+the fine `ArchiveError` distinction downstream isn't needed.
 
 The match is **exhaustive on purpose — no wildcard**. It's a compile-time tripwire (the repo convention, per
 `apps/desktop/src-tauri/src/analytics/mod.rs`): a new `ArchiveError` variant must fail to compile here and force a
@@ -247,9 +265,10 @@ at ~10 MB/s on a 3.5 ms link. Now each source:
   parent that answers `NotSupported` (every backend but SMB) gets `read_range` per backend read instead; any other open
   failure stays an error, and the next read tries again.
 - Keeps the last backend read as a window and serves reads inside it from memory. A read that carries on where the
-  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB); any other read (a seek: the tail, a 7z
-  header, a sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big
-  entry reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
+  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB) and only while a read that long fits half the
+  stall watch ("Reading the contents list is a listing phase" above); any other read (a seek: the tail, a 7z header, a
+  sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big entry
+  reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
 - Holds at most one window: the old one goes before the next fetch.
 - Serializes its reads behind a tokio lock held across the backend call, so `close` waits out a read in flight and ❌
   never drops one (an MTP read dropped mid-transfer wedges the phone). Cancel stays between chunks: a dropped stream's
@@ -365,8 +384,8 @@ private temp file first.
 `cmdr_fs::archive_format::MAX_ARCHIVE_NESTING` (4) levels, the outermost included.
 
 - **Each level is an `ArchiveVolume` whose PARENT is the archive around it.** The host walks down after the outer
-  archive routes (`apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs::resolve_nested_archives`):
-  the next archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
+  archive routes (`apps/desktop/src-tauri/src/volume_registry/archive_routing.rs::resolve_nested_archives`): the next
+  archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
   `RoutedKind::NestedArchive`, keyed on the outer volume by identity, the way an archive in a snapshot keys on its view.
   An inner archive's own path stays a FILE in the one around it unless a listing enters it (`resolve_to_list`).
 - **It reads through a local copy.** An archive serves its entries as streams only (`Volume::reads_need_a_local_copy`),
@@ -381,15 +400,15 @@ private temp file first.
   central directory is only checked at the end) stops AT the cap. Both answer the typed
   `VolumeError::NestedArchiveTooLarge`. ❌ Never write past `ScratchDir::cap`. The per-level decoder caps are unchanged,
   and only one level decodes at a time.
-- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), so the pane shows the unpack moving and the stall
-  watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the OUTER archive, typed, through
-  the usual unlock prompt.
+- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), reported every 100 ms, so the pane shows the
+  unpack moving and the stall watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the
+  OUTER archive, typed, through the usual unlock prompt.
 - **Read-only, a nested zip too**: an edit would have to rewrite every archive around it. `RoutedKind::NestedArchive`
   takes no write and gives up no file, and the host's archive-edit gates (`path_is_inside_archive`,
   `path_crosses_archive_boundary`, a transfer's `resolve_folder`) answer false for a path inside one, so the write meets
   the routed refusal, ❌ never the outer archive's edit driver.
 
-## Routing and lifecycle (`src/boundary.rs` + `src/boundary_on_parent.rs` + `VolumeManager::resolve`)
+## Routing and lifecycle (`src/boundary.rs` + `src/confirmer.rs` + `VolumeManager::resolve`)
 
 An `ArchiveVolume` is never constructed here directly in production — it's minted on demand by
 `VolumeManager::resolve(volume_id, path)` when a path crosses a `.zip` boundary. The detector is `src/boundary.rs`:
@@ -411,17 +430,21 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   as a plain file. The cases, first parts included, live in `crates/cmdr-fs/src/archive_continuation_cases.txt`, which
   the Rust test and the FE mirror's Vitest both read. Comic suffixes route to their container: `.cbr` RAR, `.cb7` 7z,
   `.cbt` tar, `.cbz` zip (so writable).
+- **The confirm answers a format, not a yes.** For a built-in name it's the name's, magic-checked; for a name the person
+  added, the one its bytes are ("Archive extensions the person added" below). The host registers exactly that.
 - **Confirm is parent-aware, so `resolve` is `async`, and this crate owns both halves.** `confirm_archive_boundary` is
   `std::fs`-only, so it can confirm only a LOCAL parent. For a REMOTE parent (direct SMB / MTP, a restic snapshot), the
-  `.zip` isn't reachable through the local filesystem, so `confirm_remote_archive_boundary`
-  (`src/boundary_on_parent.rs`) confirms through the parent volume's OWN I/O: `parent.get_metadata(zip)` (must be a
-  file, not a directory) plus a `parent.read_range(zip, 0, ARCHIVE_MAGIC_PREFIX_LEN)` (512 bytes, one tar block) sniffed
-  with the SAME `bytes_match_archive_magic` predicate the local path uses: one shared detector, never forked.
-  `confirm_archive_boundary_on_parent` picks between them by `parent.supports_local_fs_access()`, keeping the local
+  `.zip` isn't reachable through the local filesystem, so `ArchiveConfirmer::confirm_remote` (`src/confirmer.rs`)
+  confirms through the parent volume's OWN I/O: `parent.get_metadata(zip)` (must be a file, not a directory) plus a
+  `parent.read_range(zip, 0, ARCHIVE_MAGIC_PREFIX_LEN)` (512 bytes, one tar block) sniffed with the SAME
+  `bytes_match_archive_magic` predicate the local path uses: one shared detector, never forked.
+  `ArchiveConfirmer::confirm_on_parent` picks between them by `parent.supports_local_fs_access()`, keeping the local
   path's zero-I/O fast filter (no archive-extension component ⇒ no I/O at all). The host's `VolumeManager` keeps only
   what needs its registry (minting and registering the `ArchiveVolume`, the LRU, the content watch and its coverage
   probe, the archive-in-snapshot nesting, the route dispatcher); its `resolve` and both boundary predicates are thin
-  calls into these two functions. Tests: `src/boundary_on_parent_test.rs`, on `InMemoryVolume` parents.
+  calls into these two functions. A parent whose connection fails under the metadata question answers with its fault
+  (`VolumeError::transport_fault`), ❌ never "no archive": the host leaves that path undecided. Tests:
+  `src/confirmer_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
     re-attempts the read while parsing and surfaces it typed (`NotSupported` → `ArchiveUnreadable`; a read fault stays
@@ -445,10 +468,10 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
     `RemoteRoot::to_remote_path`), and `sftp:/a` and `sftp://a` have identical components. Only the frontend, which does
     string arithmetic on the path, could see the difference. ❗ That also means a `PathBuf` assertion can't defend the
     spelling — a regression test has to compare `to_str()`.
-- **The host's routing confirms typed**: `confirm_archive_boundary_on_parent`, `confirm_remote_archive_boundary`, and
-  `confirm_archive_boundary_at` (the sync local confirm, for `resolve_local_only` and the location resolver) take app
-  paths, and `ArchiveVolume::new_at` is the constructor the route mints with; the `std::path` forms of those three are
-  gone from the surface. The other typed forms (`path_crosses_archive_boundary_at`, `path_is_inside_archive_at`,
+- **The host's routing confirms typed**: `ArchiveConfirmer`'s `confirm_on_parent`, `confirm_remote`, and
+  `confirm_on_disk` (the sync local confirm, for `resolve_local_only` and the location resolver) take app paths, and
+  `ArchiveVolume::new_at` is the constructor the route mints with; the `std::path` forms of those three are gone from
+  the surface. The other typed forms (`path_crosses_archive_boundary_at`, `path_is_inside_archive_at`,
   `path_targets_archive_file_at`) stay `pub(crate)` beside their `std::path` twins (tested here, `expect(dead_code)`
   outside tests): the crate's surface cap (`index-crate-isolation`) has no headroom, so each turns `pub` with the
   consumer that switches to it (the operations engine), as its old form goes. The typed split
@@ -474,9 +497,9 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
   `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in
-  `apps/desktop/src-tauri/src/file_system/volume/manager/`), the async siblings of the `std::fs`-only `src/boundary.rs`
-  predicates, both over `confirm_archive_boundary_on_parent`. Without them a write inside a remote zip falls through to
-  the parent volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
+  `apps/desktop/src-tauri/src/volume_registry/`), the async siblings of the `std::fs`-only `src/boundary.rs` predicates,
+  both over `ArchiveConfirmer::confirm_on_parent`. Without them a write inside a remote zip falls through to the parent
+  volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
   write-routing" section.
 
 **resolve returns the FULL path, unchanged.** The decision (over returning a stripped inner path): `ArchiveVolume`
@@ -498,12 +521,67 @@ site re-resolves: an evicted archive re-registers lazily on the next navigation 
 index re-parses on demand). No frontend refcount exists — the FE never holds an archive id, so there's nothing to
 refcount.
 
+**A registered archive is replaced when the volume it reads through left.** A share that drops and is mounted again is a
+new instance under the same volume id, and the old one stays disconnected for good. An `ArchiveVolume` holds the parent
+it was minted over, so `register_archive` mints it again when that one is no longer registered
+(`VolumeManager::still_serves`, `ArchiveVolume::reads_through`). The password entered for it goes too, so an encrypted
+archive asks again. Work already running keeps its own `Arc` of the old one.
+
+❗ The test is "still registered", ❌ never "the same volume as the asker's": the id names the file, and two live
+volumes reach one file (a zip in Dropbox or on a USB drive through that drive's id, and through `root`, which a paste
+asks), so the stricter test would drop the password on every change of asker. One exception, one way: an archive read
+through an OS mount moves to the share's direct connection.
+
 **Read-only write guards.** Because routing is path-based, the write seams that bypass `VolumeManager` guard themselves
 against an archive target: the local `copy`/`move`/`delete`/`trash` fast-paths and the cross-volume dest reject with
 `WriteOperationError::ReadOnlyDevice`; the managed instant-op forks (`create_directory_core`, `create_file_core`,
 `rename_managed`) return a clean refusal. Move also rejects an archive SOURCE (a move deletes the source side). These
 seams are the archive-edit routing points when the target is a writable zip. The live watch turns the edit's final
 atomic rename into the post-edit refresh; see `src/watch/DETAILS.md`.
+
+## Archive extensions the person added (getcmdr/cmdr#1736)
+
+Settings › Opening files lets a person add extensions (`.ktmod`, `.war`) and remove built-ins (`.cbr`). The table and
+its global live in `cmdr-fs` (`crates/cmdr-fs/DETAILS.md` § "Archive extensions the person edits"); this section is what
+the confirm and the host do with an ADDED name, the self-extracting tier above being the precedent (a name that says
+"archive" only once bytes are read).
+
+- **An added name says "archive", never a format** (`NameVerdict::Added(kind)`): `is_archive` is true and every pure
+  split stops at it, but `format_for_name` answers `None`. **Decision/Why: added names are confirmed by bytes, never
+  defaulted.** The person typed an extension, not a format, and a guess is a data hazard: the host's old
+  `register_archive` fell back to `Zip` for a name with no format, which for an added name would have handed the zip
+  mutator any file so named (a 7z, a text file) as writable. So the confirm returns the format it FOUND and the host
+  registers exactly that (`ArchiveFile::plain(path, format)`, as SFX passes `Rar`); no route re-derives a format from a
+  name, and no format means no route: the file stays a plain file, and Enter opens it as one (the frontend asks
+  `archive_writability` first).
+- **The row decides what a zip is.** A zip whose extension sits in the Docs & packs row registers as `Ooxml`
+  (`AddedKind::registered_format`), so it gets a document's guards when edited (no `__MACOSX` sidecars, an EPUB's
+  `mimetype` first): the write guard and `is_document_container` read the REGISTERED format.
+- **The confirm is an `ArchiveConfirmer`** (`src/confirmer.rs`): one table snapshot per route plus the host's
+  `AddedFormatMemo`. Every question a route asks reads that one table, and a test hands in its own, ❌ never the
+  process-wide one. A FOLDER named like an archive (`mods.ktmod/`) hands over to the next archive-named name to its
+  right (`archive_boundary_candidates_at_in`), locally and remotely.
+- **Detection** (`src/detect.rs`): every signature on the first 512 bytes, the same predicates a built-in name's confirm
+  uses (zip, RAR, 7z, cab, ustar tar, the compressions; LHA's heuristic last, as the weakest). Brotli has no signature,
+  so it's never tried and a brotli-only file stays plain. A compression's magic is ambiguous between a tar and one
+  compressed file, so the stream's start is decoded (`read::decode_head`, the real decoders over the prefix) and `ustar`
+  looked for at offset 257. zstd, LZ4, and bzip2 emit whole blocks, so the prefix grows: locally 512 B → 64 KiB → 1 MiB
+  (`DETECT_PREFIX_STEPS`); through a volume 512 B, then ONE read at the 1 MiB cap (a round trip each), from one stream
+  when the volume has no positioned reads. A remote sniff decodes on the runtime's blocking pool, ❌ never the executor.
+  Still undecided at the cap, a stream whose start decodes is called a single compressed file (the reading that always
+  opens). Bytes behind a real magic that don't decode are no archive.
+- **Read once per file identity.** The memo keeps the DETECTED format per file (local path or remote wire path) and its
+  identity (size and modification time), so resolving inside an added-name archive again reads nothing, and a file
+  replaced under the same name (a zip that became a 7z) is read again. The host's `register_archive` then replaces a
+  route registered under the same id with another format, so writability follows the bytes. A failed read is never
+  remembered.
+- **No name fallback.** A built-in name routes on a cloud-only file and on a failed read (`sniff_verdict`); an added
+  name has nothing to fall back on, so both are "not an archive" and the file opens as one. A local confirm that outran
+  the routing deadline is the host's `Undecided`, as for any name: the listing shows the drive's own wait.
+- **A table edit** unregisters every archive route whose name no longer admits its format (removed, or moved between
+  rows; `NameVerdict::admits`), under the same lock a registration re-checks the table in force under, so a confirm that
+  ran on the old table can't land a route after the sweep. Then every listing re-reads, and one inside an archive that's
+  a plain file now lands on the folder holding it.
 
 ## Self-extracting RAR (an `.exe` with an archive appended)
 
@@ -566,13 +644,12 @@ the `create_directory_all` guard), encrypted/corrupt/non-zip typed errors throug
 (at the archive root), and names entries through `src/testing.rs`'s `at` (a typed join under a root, so a test never
 hands a volume a native or relative spelling). `src/boundary_test.rs` tests the per-format magic (incl. plain-tar
 ustar-at-257), the double-extension split, and the typed split's agreement with the `std::path` one;
-`src/boundary_on_parent_test.rs` the parent-aware confirm (the local-or-remote fork, a folder named `foo.zip`, a
-mislabeled file, and the sniff's refuse-typed routing on a missing primitive or a transient fault).
-`src/volume_compressed_test.rs` drives a single compressed file through the trait on a local and a remote parent (the
-listing's unknown size, a copy's read of unknown length and its compressed progress, `unknown_length_files`, every codec
-over `read_range`); the copy engine's own cells are
-`crates/cmdr-operations/src/transfer/volume/strategy_compressed_file_tests.rs` and `unknown_length_tests.rs` beside it.
-The reading-core, mutation, and watch tests live with their modules.
+`src/confirmer_test.rs` the parent-aware confirm (the local-or-remote fork, a folder named `foo.zip`, a mislabeled file,
+and the sniff's refuse-typed routing on a missing primitive or a transient fault). `src/volume_compressed_test.rs`
+drives a single compressed file through the trait on a local and a remote parent (the listing's unknown size, a copy's
+read of unknown length and its compressed progress, `unknown_length_files`, every codec over `read_range`); the copy
+engine's own cells are `crates/cmdr-operations/src/transfer/volume/strategy_compressed_file_tests.rs` and
+`unknown_length_tests.rs` beside it. The reading-core, mutation, and watch tests live with their modules.
 
 ## Left for later
 
@@ -595,7 +672,7 @@ local scratch dir first, then the ordinary local ingest runs against the pulled 
 ## `is_writable()` answers for the VOLUME, not for the zip
 
 `ArchiveVolume` declares `is_writable() == false`. ⚠️ That declaration never reaches the frontend: an `ArchiveVolume` is
-registered under `archive_volume_id()` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
+registered under a `routed_volume_id` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
 list, so `enrich_from_volume_registry` never sees it and no `VolumeInfo.capabilities` is published for it. The
 declaration exists for the conformance assertion and for backend-side callers. That is NOT a claim that a zip can't be
 edited: a zip CAN, through the app's managed archive-edit flow, which rewrites the whole archive through a staged temp
@@ -604,28 +681,55 @@ in-archive pane's write capability from the PATH (`pane/volume/volume-capabiliti
 precisely because the volume can't answer it. `conformance::assert_writability_matches_the_mutations_offered` pins the
 declaration against the refusals.
 
-## Why a document container is its own format
+## Document containers are zips you can edit
 
-The enum and its suffix table live one crate down, in `crates/cmdr-fs/src/archive_format.rs`; the reason this variant
-exists is here, because it's the app's write guard that the variant serves.
+The enum and its suffix table live one crate down, in `crates/cmdr-fs/src/archive_format.rs`; what the variant means is
+here.
 
-`.docx`, `.xlsx`, `.pptx`, `.jar`, `.apk`, `.epub`, `.ipa`, `.xpi`, `.vsix`, and `.whl` map to `ArchiveFormat::Ooxml`
-rather than to `Zip`, even though they are zips down to the last byte and read through the identical code path (one
-shared match arm in the index parser, the same `PK\x03\x04` magic confirm).
+`.docx`, `.xlsx`, `.pptx`, `.jar`, `.apk`, `.epub`, `.ipa`, `.xpi`, `.vsix`, and `.whl` map to `ArchiveFormat::Ooxml`.
+They are zips down to the last byte: they read through the identical code path (one shared match arm in the index
+parser, the same `PK\x03\x04` magic confirm), and the host's write guard (`ensure_archive_writable` in
+`crates/cmdr-operations/src/archive_edit/routing.rs`) admits `Zip` and `Ooxml` alike.
 
-**Decision/Why**: the app's write chokepoint is `ensure_zip_writable`, which admits `Some(ArchiveFormat::Zip)` and
-refuses everything else. Every archive-edit route — create, rename, delete, copy-in, move-out — funnels through it. So
-the format a name maps to IS its writability, and `.docx == Zip` would have made every Office document mutable: delete
-`word/document.xml` out of a Word file and the user gets a corrupt document from having wandered in to look around.
-`Ooxml` is unwritable because it isn't `Zip`, which needed no change to the guard at all — the invariant is
-unrepresentable rather than stated, the preference `AGENTS.md` asks for. ❌ Never fold it back into `Zip`, and never add
-it to the guard.
+**Decision/Why**: David decided documents and packages are editable
+([#1736](https://github.com/getcmdr/cmdr/issues/1736)): Cmdr lets a person edit anything it can technically handle, and
+keeping them read-only was a poor design decision. A person who renames or deletes a part of a Word file asked for that
+edit; what Cmdr owes them is that nothing ELSE changes.
 
-`label()` answers `"zip"` for it (the container it genuinely is) and it is deliberately excluded from
-`every_label_round_trips_through_format_for_name`: one variant covers 10 suffixes, so no single label can round-trip to
-it. It is not a Compress target.
+**Why `Ooxml` is still its own variant**: what's around the bytes differs. An edit adds no `__MACOSX` sidecar to a
+document (below), and Compress never creates one (`creatable_format` reads the built-in table and refuses it: Compress
+makes archives, and a fresh `.docx` of someone's files opens in no app). The same names also default Enter to Open
+(`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "Enter-behavior policy (archives and bundles)") and may claim a
+document in `cmdr-about`'s sniff. `label()` answers `"zip"` for it (the container it genuinely is) and it is excluded
+from `every_label_round_trips_through_format_for_name`: one variant covers 10 suffixes, so no label round-trips to it.
 
-The frontend mirrors the same split with two suffix lists in `pane/volume/volume-capabilities.ts` (browsable vs
-writable), and a test there parses this crate's `SUFFIXES` table and asserts set equality, since drift between the two
-is silent and the dangerous direction — a suffix the backend browses but the FE doesn't know — leaves a pane writable
-inside a read-only container.
+**What keeps an edited document intact** (the mutator's guards, `src/mutation/DETAILS.md` § "Documents"):
+
+- **An EPUB's `mimetype` stays the first entry, STORED, with no extra field.** OCF requires it, ODF the same of an
+  OpenDocument file. A kept `mimetype` raw-copies in place (the full rewrite keeps the original order; the lean append
+  adds behind everything). One the edit WRITES (an Overwrite, a re-add) goes first, stored and bare, and forces the full
+  rewrite. The rule follows the entry, not the format, so an `.odt` the person added as an extension (which registers as
+  `Zip`) gets it too. Pinned by `src/mutation/mutator_document_test.rs`.
+- **No `__MACOSX` sidecar goes into a document.** A copy-in sets `Changeset::document` from the archive's name
+  (`is_document_container`), and the mutator then writes no AppleDouble entry: Word, an EPUB reader, or the JVM would
+  meet a stray `__MACOSX/` part. A plain zip keeps its sidecars. Pinned by `mutator_apple_double_test.rs` and
+  `copy_into_tests.rs` (macOS only: the sidecars come from real xattrs).
+
+**What an edit costs a document, said rather than blocked**:
+
+- **A signed package loses its signature on ANY edit**: a `.jar`'s `META-INF/*.SF` / `.RSA`, an `.xpi`'s
+  `META-INF/mozilla.rsa`, a `.vsix`'s `.signature.p7s`, an `.ipa`'s `_CodeSignature`, and a signed Office file's
+  `_xmlsignatures/` all hash entries the edit changed, so verification fails (Java refuses a tampered signed jar, iOS
+  won't install the `.ipa`). An `.apk`'s v2+ APK Signing Block sits between the last entry and the central directory and
+  signs both: the full rewrite drops it (it's no entry, so nothing copies it), and the lean append keeps it in place but
+  writes new entries and a new directory behind it, which it no longer covers. A `.whl`'s `RECORD` lists every file's
+  hash, so an installer that checks it refuses a changed one. Re-signing is the owner's job, with their key. The
+  frontend says so before such an edit (`isInsideSignedPackage` in `pane/volume/archive-paths.ts`, by name: `.apk`,
+  `.ipa`, `.jar`, `.vsix`, `.whl`, `.xpi`): a sentence in the delete dialog's archive banner, and a note under the copy
+  and move dialog's path for a copy or move into one or a move out of one, which "Skip confirmation" never skips.
+- **A new OOXML part is unknown to `[Content_Types].xml`** unless the person edits that too, and Word may then offer to
+  repair the file. Replacing an existing part (an image under `word/media/`) has no such cost.
+
+The frontend mirrors the guard with two suffix lists in `pane/volume/archive-paths.ts` (browsable vs writable), and
+tests there parse this crate's `SUFFIXES` table: the browsable list must equal it, and the writable one must equal its
+`Zip` and `Ooxml` rows.

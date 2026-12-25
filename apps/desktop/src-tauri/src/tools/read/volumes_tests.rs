@@ -180,7 +180,7 @@ fn a_live_volume_never_borrows_an_offline_date() {
 #[test]
 fn a_server_row_has_its_scheme_root() {
     let root = cmdr_fs::volume::sftp_app_root("testnas.local", 22, "test_user_1");
-    let id = cmdr_fs::volume::sftp_volume_id("testnas.local", 22, "test_user_1");
+    let id = cmdr_fs::volume::sftp_volume_id("testnas.local", 22, "test_user_1").into_unswept();
     let mut row = summary(&id, VolumeKind::Sftp, Some("off"), Some("saved"));
     row.mount_path = None;
     let json = wire(&map(&[row], &facts(vec![fact(&id, VolumeKind::Sftp, &root, false)])).volumes[0]);
@@ -281,9 +281,9 @@ fn serializes_camel_case_and_omits_absent_fields() {
 /// both rows; a row nothing proves a sibling for carries no `sameShareAs`.
 #[test]
 fn rows_of_one_proven_share_name_each_other() {
-    use crate::location::share_identity::ShareIdentity;
+    use crate::location::share_identity;
     let identity = || {
-        Some(ShareIdentity::new(
+        Some(share_identity::from_stored(
             Some((
                 "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
                 crate::network::server_guid::GuidProof::Authenticated,
@@ -314,9 +314,9 @@ fn rows_of_one_proven_share_name_each_other() {
 /// one name and one share name answer it alike. It names no sibling.
 #[test]
 fn rows_sharing_a_name_derived_guid_name_no_sibling() {
-    use crate::location::share_identity::ShareIdentity;
+    use crate::location::share_identity;
     let identity = || {
-        Some(ShareIdentity::new(
+        Some(share_identity::from_stored(
             Some((
                 "70736172-6562-7272-7970-690000000000",
                 crate::network::server_guid::GuidProof::Authenticated,

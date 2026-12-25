@@ -4,13 +4,14 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPathBuf, Namer, NotAnAppPath, PathFlavor, PathKind};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, NotAnAppPath, PathFlavor, PathKind};
 use cmdr_fs::volume::AnchorRefusal;
 use std::path::Path;
 
 use cmdr_fs::volume::{RoutedKind, Volume};
 
 use super::{dest_volume_missing, destination_takes_no_writes, host};
+use crate::routed_writes::unanswered_archive;
 use crate::types::WriteOperationError;
 
 /// Turns the destination a caller sent into the path the destination volume
@@ -107,16 +108,34 @@ pub(super) fn no_such_destination(dest_path: &str) -> WriteOperationError {
 
 /// A transfer's destination, resolved: the volume that serves it, the route it took
 /// (`None` for the drive itself), and the path as the routes read it.
-pub(super) struct ResolvedDestination {
-    pub(super) volume: Arc<dyn Volume>,
-    pub(super) routed: Option<RoutedKind>,
-    pub(super) path: AppPathBuf,
+pub(crate) struct ResolvedDestination {
+    pub(crate) volume: Arc<dyn Volume>,
+    pub(crate) routed: Option<RoutedKind>,
+    pub(crate) path: AppPathBuf,
+}
+
+/// The refusal for a destination in what may be a `kind` route's place, which the route couldn't
+/// decide (its question failed or outran its deadline). It reads as the drive, but a write there
+/// could put a real folder inside someone's repo, or files meant for an archive outside it, so it
+/// refuses (`ResolvedVolume::unconfirmed`'s contract).
+pub(super) fn destination_undecided(kind: RoutedKind, path: &AppPath) -> WriteOperationError {
+    if kind.is_archive() {
+        return unanswered_archive(path);
+    }
+    // Worded for the place the person typed, with no device name: the drive underneath
+    // is fine, so "your drive is read-only" would be wrong (the dialog says "that folder").
+    WriteOperationError::ReadOnlyDevice {
+        path: crate::transfer::volume::failed_path_text(path),
+        device_name: None,
+        side: crate::types::ReadOnlySide::Destination,
+    }
 }
 
 impl crate::Operations {
     /// A copy's or move's destination, anchored on its volume ([`resolve_dest_path`]) and
     /// then resolved: a `.zip`-crossing one routes to the managed archive-edit driver.
-    /// Refuses a volume nothing registers and a route that takes no writes (a snapshot).
+    /// Refuses a volume nothing registers, a route that takes no writes (a snapshot), and a
+    /// place whose route couldn't be decided ([`destination_undecided`]).
     ///
     /// ❗ Anchored BEFORE the resolve: the transfer dialog's box is volume-relative, and a
     /// `.zip` boundary is confirmed by the place the path names, so `/z/box.zip` on a
@@ -124,7 +143,7 @@ impl crate::Operations {
     /// copy into the zip fell through to the local engine as `destination_not_a_folder`
     /// (#1369). On a root at `/` the two spellings coincide, which is why only Windows
     /// showed it.
-    pub(super) async fn resolve_destination(
+    pub(crate) async fn resolve_destination(
         &self,
         dest_volume_id: &str,
         dest_path: String,
@@ -141,6 +160,9 @@ impl crate::Operations {
         };
         if resolved.routed.is_some_and(|kind| !kind.takes_writes()) {
             return Err(destination_takes_no_writes(&volume));
+        }
+        if let Some(kind) = resolved.unconfirmed {
+            return Err(destination_undecided(kind, &path));
         }
         Ok(ResolvedDestination {
             volume,

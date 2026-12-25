@@ -21,6 +21,7 @@ use std::path::Path;
 use zip::{ZipArchive, ZipWriter};
 
 use super::changeset::{Changeset, MutationError};
+use super::original::HeldZip;
 use super::plan::RetainedPlan;
 
 /// Central directory end record signature (`PK\x05\x06`).
@@ -78,7 +79,8 @@ pub(super) struct ZipEnd {
 /// planned as `plan`: it only adds (files or folders), keeps every original
 /// entry under its own name, and writes no name already in the archive. Any
 /// other edit removes or renames bytes, so it takes the full rewrite, which
-/// physically drops them.
+/// physically drops them. So does an add of the archive-root `mimetype`, which
+/// an EPUB or OpenDocument reader wants FIRST, where only a rewrite can put it.
 pub(super) fn only_adds(changeset: &Changeset, plan: &RetainedPlan, src: &ZipArchive<File>) -> bool {
     let adds_something = !changeset.adds.is_empty() || !changeset.mkdirs.is_empty();
     let keeps_everything = plan.deleted_count == 0
@@ -86,6 +88,7 @@ pub(super) fn only_adds(changeset: &Changeset, plan: &RetainedPlan, src: &ZipArc
         && plan.entries.iter().all(|entry| entry.new_name.is_none());
     adds_something
         && keeps_everything
+        && !changeset.adds.iter().any(super::mutator::is_root_mimetype)
         && new_names(changeset).all(|name| src.index_for_name_raw(name.as_bytes()).is_none())
 }
 
@@ -215,14 +218,17 @@ fn last_end_record(tail: &[u8]) -> Option<usize> {
 /// Opens the lean append's temp at `temp`, holding the original's first
 /// `kept_len` bytes and nothing after, positioned at its end: a clone cut short
 /// where the filesystem can clone, else a byte copy of just those bytes.
-pub(super) fn start_from_original(original: &Path, temp: &Path, kept_len: u64) -> io::Result<File> {
-    if let Some(mut clone) = cmdr_fs::clone_file::clone_writable(original, temp)? {
+///
+/// ❗ The clone goes by the zip's PATH, so it may be of a file another app put
+/// there: the caller looks again before it writes behind it.
+pub(super) fn start_from_original(original: &HeldZip, temp: &Path, kept_len: u64) -> io::Result<File> {
+    if let Some(mut clone) = cmdr_fs::clone_file::clone_writable(original.path(), temp)? {
         clone.set_len(kept_len)?;
         clone.seek(SeekFrom::Start(kept_len))?;
         return Ok(clone);
     }
-    let mut out = OpenOptions::new().read(true).write(true).create_new(true).open(temp)?;
-    let copied = io::copy(&mut File::open(original)?.take(kept_len), &mut out)?;
+    let mut out = cmdr_fs::disk::open_with(OpenOptions::new().read(true).write(true).create_new(true), temp)?;
+    let copied = io::copy(&mut original.reader()?.take(kept_len), &mut out)?;
     if copied != kept_len {
         return Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
@@ -238,7 +244,7 @@ pub(super) fn start_from_original(original: &Path, temp: &Path, kept_len: u64) -
 /// record for all of them, then cuts the temp there.
 pub(super) fn finish(
     writer: ZipWriter<File>,
-    original: &Path,
+    original: &HeldZip,
     end: &ZipEnd,
 ) -> Result<(File, TailRewrite), MutationError> {
     // The writer's own directory and end record name only the new entries;
@@ -253,7 +259,7 @@ pub(super) fn finish(
     temp.read_exact(&mut added_records).map_err(MutationError::Io)?;
 
     temp.seek(SeekFrom::Start(added.cd_start)).map_err(MutationError::Io)?;
-    let mut source = File::open(original).map_err(MutationError::OpenOriginal)?;
+    let mut source = original.reader().map_err(MutationError::OpenOriginal)?;
     source
         .seek(SeekFrom::Start(end.cd_start))
         .map_err(MutationError::OpenOriginal)?;

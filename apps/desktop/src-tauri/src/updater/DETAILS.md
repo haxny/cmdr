@@ -14,7 +14,17 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   was wrong, so don't reach for "it would cost FDA" when defending this.
 - **Sync order: Resources, Info.plist, _CodeSignature, then the MacOS binary last.** Updating the binary last minimizes
   the window where the code signature is inconsistent with the binary on disk; if the app crashes mid-update, the old
-  binary is still intact.
+  binary is still intact. Everything else (`embedded.provisionprofile`, `Helpers/cmdr`) follows the binary, and is
+  ALWAYS copied: the pass once skipped an installed file of the same length, and a regenerated provisioning profile is
+  usually the same length as the old one, so the update kept the old profile (its expiry, its certificate list) and
+  could leave a build AMFI kills at every launch (`docs/security.md` § When the certificate or the profile expires;
+  pinned by `an_update_replaces_a_same_length_profile_and_helper`). Every shipped updater since 0.8 copies a file the
+  install doesn't have yet, so the first release with a profile reaches every install; replayed on Catalina with
+  0.64.0 (`docs/notes/2026-12-20-g2b-catalina-and-update-proof.md`). Writing the profile ahead of the binary buys
+  nothing: a crash between the two writes is fatal only in a release that rotates the certificate, and then either
+  order is (new binary with the old profile, or old binary with a profile listing only the new certificate). One list,
+  `ORDERED_PHASES`, names the phases for both the sync and the "already written" test
+  (`every_file_of_a_full_bundle_is_replaced`).
 - **Unconditional deletion of stale files after sync.** Old files left behind could cause version mismatches or bloat.
   The deletion pass removes anything in the destination not in the source, then cleans empty directories bottom-up.
 - **Minisign verification before writing the tarball to disk.** Ensures integrity and authenticity; the public keys
@@ -325,9 +335,11 @@ policy are the macOS code, unchanged. What differs lives in `handoff.rs`, `insta
   `updater_builder().target(<the manifest key>).pubkey(<the verifying key>)`, then
   `restore_update` on a one-platform manifest of exactly the verified offer, then `Update::install(bytes)`. The plugin
   re-verifies the bytes under that key and re-checks the signed version (`restore_update` always requires it). Windows:
-  it starts the NSIS installer in passive mode with `/UPDATE` and the restart args, then `process::exit(0)`; the
+  it starts the NSIS installer in passive mode with `/UPDATE` and, after `/ARGS`, the args to restart with, then `process::exit(0)`; the
   installer reopens Cmdr. Linux: it replaces the AppImage file, and Cmdr restarts itself. A hand-off that fails logs at
-  error and still restarts Cmdr on the old version.
+  error and still restarts Cmdr on the old version. Those args are `app.env()`'s, which never hold a settings link: a
+  web page wrote it, so it must not reach an installer's command line (`../shell_open/DETAILS.md` § "What a restart
+  keeps").
 - **The plugin does nothing else.** It's registered off macOS in every build (it makes no request of its own), and the
   webview holds no `updater:` permission, so nothing can call its check or `downloadAndInstall`. Its `endpoints` in
   `tauri.conf.json` are unused but must stay non-empty: `UpdaterBuilder::build` refuses an empty list.
@@ -391,8 +403,8 @@ Optional data that's bad is dropped with a warn and never blocks an update.
 - `reqwest`: HTTP client for manifest + tarball download, through `server_request::send` (`Egress::UpdateCheck`,
   `Egress::UpdateDownload`).
 - `cmdr-update-manifest`: the `latest.json` reader, shared with the release gate.
-- `platform/macos/installer.rs`'s `running_bundle()` is crate-visible: `dock/`, `cli/`, and `install_location` ask it
-  where the running bundle is.
+- `crate::install_location::running_bundle()` (macOS): where the running bundle is, shared with `dock/`, `cli/`, and
+  `analytics/`.
 - `minisign-verify`: signature verification.
 - `tauri-plugin-updater` (off macOS): the installer hand-off only.
 - `cmdr-update-trust`: tarball extraction, the bundle's version, and the Apple code-signature check.

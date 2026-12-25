@@ -100,3 +100,12 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **Synchronize folders** (`sync.*`): `Espejo →` for the Mirror mode (FreeFileSync-style; DC says `Reflejar` only for
   images), `En ambos sentidos` for Both ways, `horas de subida` for S3 upload times (Finder's badge says `cargar`), and
   `Desfase del reloj de la derecha` for the right clock offset want a native read.
+- **Cloud AI consent notices** (`ai.cloudConsent.changed.*`, `askCmdr.gate.consentChanged.*`): "the terms" is
+  `lo que envía Cmdr`, consent is `tu visto bueno`, "pls" is `porfa`, and an office document is `documento ofimático`.
+  Confirm the tone, and that `porfa` and `ofimático` also work in Latin America (`es-419` shares them).
+- **Several files on Enter** (`fileExplorer.openSelection.reason.*`): each reason heads one or many names, hence the
+  neutral `Lo que se ha movido…`, `lo que no es un archivo normal…`, and `la apertura aún es posible`. No pile lookup.
+  Confirm they read naturally in a small toast.
+- **Filter by tag** (`fileExplorer.tagFilter.*`): tentative, settled from the catalog with the reference pile absent.
+  `Desmarcar etiquetas` for "Clear tags" (`Borrar` or `Quitar` would read as taking the tags off the files), and
+  `Alguna de 3 etiquetas` for "Any of 3 tags" (at least one), want a native read.

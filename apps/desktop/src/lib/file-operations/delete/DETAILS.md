@@ -28,11 +28,21 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the flow and edge-case ca
 confirm button, and the `alertdialog` role all follow the key, and releasing it returns to trash. It makes the
 escalation one gesture instead of cancel-and-retry, and it matches what Shift already means on F8 itself.
 
+**A confirm keeps the mode it was pressed in.** It awaits the scan's start (seconds on a huge selection), and reading
+the mode after that let a Shift pressed meanwhile turn "Move to trash" into a permanent delete. Online-only content
+found by the walk still hands the press back. The Enter or F2 typed before the dialog was up (`queuedKey`) confirms a
+trash only: `../../file-explorer/pane/DETAILS.md` § "A key typed while a file command waits".
+
 **Why it's gated to F8 dialogs** (`shiftUpgradesToPermanent = !initialIsPermanent && supportsTrash`, snapshotted at
 open): on a Shift+F8 dialog the user is still holding the key that opened it, so acting on that release would demote a
 permanent delete they deliberately asked for. Shift therefore only ever upgrades; it never demotes. The switch position
 (`switchIsPermanent`) stays separate from the effective `isPermanent`, so flipping the switch by hand outlives a Shift
 tap.
+
+**Not on a dialog that opened by itself**, whether a tool started it (`startedBy`) or it follows the person's own work
+(`opensOnItsOwn`, the confirmation after "Move into the archive"): Shift can already be down under someone typing. Both
+also open under `ModalDialog`'s arming guard, so the Enter ending a sentence never confirms the delete
+(`../../ui/DETAILS.md` § The started-elsewhere guard).
 
 **Why the window, not the dialog**: `keydown`/`keyup` are on `window`, and every event re-reads `event.shiftKey` rather
 than matching the key name, so a keyup we never saw (a window switch, a native menu eating it) self-heals on the next
@@ -54,6 +64,36 @@ turns the suite into a false-positive net; one test asserts the overlay really d
 
 Each volume exposes `supportsTrash` from its `fsType` (statfs): APFS and HFS+ yes; FAT32, exFAT, smbfs, nfs, afpfs, and
 webdav no.
+
+## The trash turned off in Settings
+
+"Use the trash" (`fileOperations.useTrash`, on by default, Behavior › Navigation & file ops) turned off makes Delete
+never use the trash. `../../file-explorer/pane/dialogs/trash-preference.ts` applies it in `showDeleteConfirmation`, the
+one door every delete entry point opens its confirmation through (F8, the F-key bar, the palette, the menus, the About
+card, the MCP `delete` tool), so no opener reads the setting itself.
+
+- **Decision: rewrite the props, not the engine.** Off, the props open with `isPermanent: true` and, where the volume
+  HAS a trash, `trashTurnedOff: true`. The dialog then hides the trash switch, offers no Background start, ignores a
+  Shift hold, and says so in its warning banner. A volume without a trash or an archive keeps its own banner instead,
+  which already says why. Why: the backend keeps both operations as they are, so the dialog is the one place the mode is
+  chosen, and the person sees it before anything goes.
+- **Online-only cloud files get the trash-off banner, not their own**: theirs offers a way back to the trash ("make
+  these available offline first") that leads nowhere while Settings has the trash off. The scan has nothing to settle
+  either, so confirm doesn't wait for the walk, and a walk hit changes nothing.
+- ❗ **It runs BEFORE the "Skip confirmation" check**, so a delete that turned permanent always asks
+  (`confirmation-skip.ts` never skips a permanent one). Turning the trash off can never make a delete start unasked.
+- ❗ **Scope is the Delete command only.** Other trash users keep the trash on purpose: the rename-conflict "move the
+  old one to the trash" answer, Ask Cmdr's approved trash groups (`agent/suggested_ops`), Synchronize folders (its own
+  `sync.noTrashTarget`), and the open-with reaper's safety copy. Each says "trash" on its own surface, so turning them
+  into a silent permanent delete would break what that surface promised.
+- **Decision: the same warning banner as every other permanent delete, naming Undo.** Why: F8 is the key that usually
+  trashes, Undo and Rollback can't restore a permanent delete, and the setting may have been turned off months ago (or
+  by someone else), so a reminder has to stand out.
+- **Turning it off asks first** (`SettingSwitch`'s `confirmChange`, in `NavigationAndFileOpsSection.svelte`): a native
+  question says deleted files can't be brought back, Undo and Rollback included. Cancel, or a question that couldn't be
+  shown, keeps the trash. Turning it back on asks nothing.
+- **`mcpSettable: false`**: an MCP client that could turn it off would make its next delete one nothing undoes (the same
+  reasoning as `operationLog.enabled`).
 
 ## S3 buckets that keep versions
 
@@ -92,6 +132,23 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
   (`startScanPreview` answers `{ refusal: { type: 'home_folder', … } }`), `delete-scan-state` keeps it as
   `homeFolderRefusal`, and `DeleteDialog` swaps its body for the words and its footer for Close (Enter and an MCP
   `dialog_confirm` press nothing).
+
+## Folders on a share may be links
+
+A network share the OS mounted shows a link to a folder as that folder, so a delete there can take files nobody picked.
+The engine refuses such a start (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"); the dialog says it first.
+`delete-scan-state` asks `checkHiddenLinks` beside the walk, for a selection with a folder on a volume with no trash.
+The question may connect to the share, where that's switched on, so it never holds the walk or the dialog up.
+
+- **The person switched the direct connection off**: the body and the footer change to a refusal, with "Turn on direct
+  connection" as the default. It closes the dialog, runs the one "Connect directly" flow, and opens the same dialog
+  again once connected (`dialog-state.handleDeleteConnectDirectly`). No connection, no dialog: the flow says why.
+- **Nobody can tell** (`serverTooOld`, `sameFolder`, which names the two folders that are one, `signInNeeded`,
+  `notReachable`): a warning over the usual dialog, with "Connect directly" where that could help. Delete then carries
+  `acceptHiddenLinks`, because the person saw the warning.
+- **A Delete pressed before the answer** starts without it, and the engine's refusal opens the error dialog instead
+  (`../transfer/DETAILS.md` § "Folders that may be links").
+- ❌ **An agent's press never accepts**: it goes to the start, whose refusal tells it why.
 
 ## Scan-preview detail
 
@@ -159,7 +216,12 @@ counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized 
   toast beside it names how many items stayed and why. That sentence is `errors.write.trashRefused.message.<reason>`,
   the error dialog's own wording (`composeTrashRefusedToast` in `transfer-complete-toast.ts`), so the partial ending
   can't drift from the total one. It rides a toast of its own because the completion sentences carry no terminal
-  punctuation to append to, and no locale would agree on which mark to add.
+  punctuation to append to, and no locale would agree on which mark to add. Several reasons in one batch each get their
+  own sentence (`trashRefusedReasons`, off `byReason`).
+- **An item that may be deleted for good** (Windows' Shell said "done" and named no Recycle Bin item): its own `warn`
+  toast (`may-be-deleted-toast.ts`) names it once and stays until closed, from every ending a trash has (dialog, queue,
+  cancel, the rename dialog, a synchronize run that stopped with an error). That trash offers no Undo
+  (`TrashedItems.canBePutBack`), and the operation log says why.
 - **A cloud drive refused the trash** (cmdr-reports#164; backend `delete/DETAILS.md` § "A cloud drive refuses the
   trash"): OneDrive refuses Cmdr's trash for files Cmdr didn't create, and the backend tries its own fallback first.
   What still stays comes back with `finderMayTrash` (the error's, or the partial completion's `refused`). Where the
@@ -212,7 +274,7 @@ a different thing entirely (cancel-an-in-flight-op-and-undo-its-partials, gated 
 **Edit > Undo move to trash** (`edit.undoTrash`, also in the palette). The toast's Undo is mouse-first and gone after
 ten seconds, so the same action has a second home. `raiseCompletionToasts`
 (`file-explorer/pane/dialogs/dialog-state.svelte.ts`) records each finished trash with
-`rememberTrashForUndo(operationId, { sourcePaths, itemCount })` and gives its toast the id
+`rememberTrashForUndo(operationId, { sourcePaths, itemCount, canBePutBack })` and gives its toast the id
 `trashCompleteToastId(operationId)`; `undoLastTrash` reverses the newest one through `runTrashUndo` and takes that toast
 down so its Undo can't run twice. `runTrashUndo` forgets the trash whichever surface ran it, as it STARTS: a second undo
 could only be refused, and what one couldn't put back won't come back on a retry. Decision: session-only, newest only.

@@ -88,8 +88,8 @@ export async function openTagEditor(sessionId: string, restart = false): Promise
 }
 
 /** Applies edits in memory. An unknown track (`unknownTrack`) refuses the whole batch. */
-export async function editTags(sessionId: string, edits: TagEdit[]): Promise<TagEditorResult<TagEditorView>> {
-  return result(await commands.editTags(sessionId, edits))
+export async function editAudioTags(sessionId: string, edits: TagEdit[]): Promise<TagEditorResult<TagEditorView>> {
+  return result(await commands.editAudioTags(sessionId, edits))
 }
 
 /**

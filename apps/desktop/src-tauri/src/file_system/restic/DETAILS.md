@@ -9,7 +9,7 @@ The same split as the git portal (`file_system/git/DETAILS.md`), for the same re
 whose real entries must stay editable and deletable, so the view can't be a volume over it.
 
 - **The route.** `VolumeManager::resolve` sends `<repo>/Browse snapshots` and everything below it to a
-  `cmdr_restic::ResticVolume` once the hub confirms `<repo>` is a repo (`apps/desktop/src-tauri/src/file_system/volume/manager/restic_routing.rs`). The path
+  `cmdr_restic::ResticVolume` once the hub confirms `<repo>` is a repo (`apps/desktop/src-tauri/src/volume_registry/restic_routing.rs`). The path
   stays the caller's; the view classifies it. The view is read-only by type, unwatchable, and `routes_over_a_parent`,
   so `mount_id_for_path` names the drive holding the repo.
 - **The overlay.** `ResticOverlay` adds the one row to a pane's listing of a folder whose ENTRIES look like a repo
@@ -38,7 +38,7 @@ index files, so by the time the folder shows, everything it names is on the pare
   the same watch (its `epoch`) is still there, so a pane leaving mid-arm leaks nothing.
 - **Which parents update live** (verified in code, 2026-10-21):
   - The local disk, and an OS-mounted share, through a `notify` stream of ours on `<repo>/snapshots` (non-recursive,
-    300 ms debounce, `Access` events ignored so our own read of the new file can't loop on Linux). On an OS-mounted
+    300 ms debounce, reads neither asked for nor counted, so our own read of the new file can't loop on Linux). On an OS-mounted
     share FSEvents sees only this Mac's writes: a backup another machine makes shows on the next refresh.
   - A direct SMB share, through its own share-wide CHANGE_NOTIFY watcher, which reports every change to the composer
     (`listing_host::directory_changed`); the composer hands it here with the change. Only a change whose folder IS a
@@ -65,8 +65,8 @@ index files, so by the time the folder shows, everything it names is on the pare
 ## The route's order
 
 The leftmost CONFIRMED boundary wins across git, restic, and archive routes; the rule and its why live in
-`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes". Cells:
-`apps/desktop/src-tauri/src/file_system/volume/manager/restic_routing_tests.rs`.
+`apps/desktop/src-tauri/src/volume_registry/DETAILS.md` § "Resolving a path: the three routes". Cells:
+`apps/desktop/src-tauri/src/volume_registry/restic_routing_tests.rs`.
 
 - **A non-repo passes through.** A real folder named `Browse snapshots` outside a repo resolves to the parent, which is
   stricter than git (its route answers `NotFound` for a `.git` that isn't a repo). Restic can afford the confirm
@@ -96,13 +96,11 @@ the passwords, opened repos, and indexes, so eviction never drops an index or fo
 `resolve` plus `RoutedKind::takes_writes` / `can_give_up_files`: a restic route takes no writes, and a move out of one
 is refused before anything is copied, like git's. When the confirm can't decide (the repo folder's listing failed or
 outran its deadline), `resolve` answers an UNDECIDED passthrough and those write gates refuse on it too
-(`file_system/volume/DETAILS.md` § "Resolving a path: the three routes"). Two seams bypass `resolve` and ask here, each CONFIRMED (❌ never the
-permissive path predicate, which would refuse a copy into a real folder named `Browse snapshots`):
+(`volume_registry/DETAILS.md` § "Resolving a path: the three routes"). The local trash refuses through the same
+`resolve` once, in `Operations::trash_files_start` (pinned by `apps/desktop/src-tauri/src/operations_host/trash_routing_tests.rs`); the window's
+command carries no copy of the check. One seam bypasses `resolve` and asks here, CONFIRMED (❌ never the permissive
+path predicate, which would refuse a copy into a real folder named `Browse snapshots`):
 
-- **The local write fast path** (`commands/file_system/write_ops.rs` `reject_if_routed_over_a_parent`) has paths with
-  no volume id, so `local_path_is_in_a_restic_view` asks the memo for the boot volume and otherwise reads the candidate
-  folder with `std::fs`, giving up past 32 entries. It's the write path, not the listing hot path, and an unconfirmed
-  miss that wrote would put a real `Browse snapshots` folder inside someone's repo.
 - **The agent's rename plan** (`tools/propose/rename/plan.rs`) must never probe a mount, so
   `memo_says_in_a_restic_view` answers from the memo alone, under the focused pane's volume id. A pane only stands
   inside a view after the route confirmed its repo.

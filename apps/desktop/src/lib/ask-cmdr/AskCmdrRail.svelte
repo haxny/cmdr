@@ -112,9 +112,20 @@
     const tail = $derived(contentSignature(askCmdrState.messages))
     $effect(() => {
         dependOn(tail)
-        if (!wasNearBottom) return
+        const { onlyCard, justSent } = untrack(() => {
+            const last = askCmdrState.messages.at(-1)
+            return {
+                onlyCard: askCmdrState.messages.length === 1 && last?.kind === 'aboutCard',
+                justSent: last?.kind === 'user' && last.id === null,
+            }
+        })
+        // The person's own send is always worth following, wherever they had scrolled to under it.
+        if (justSent) wasNearBottom = true
+        if (!onlyCard && !wasNearBottom) return
         void tick().then(() => {
-            if (listElement) listElement.scrollTop = listElement.scrollHeight
+            if (!listElement) return
+            // A chat that opens on a card starts at its question, not at the end of its facts.
+            listElement.scrollTop = onlyCard ? 0 : listElement.scrollHeight
         })
     })
 
@@ -160,6 +171,14 @@
     }
     function onHandlePointerUp(event: PointerEvent): void {
         ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
+    }
+
+    /** The AI activity window: what the agent (and any outside AI app) read, suggested, and changed.
+     *  Imported lazily, like the wake indicator's settings opener, so the rail's tests don't load the
+     *  window machinery. */
+    async function openActivity(): Promise<void> {
+        const { openActivityWindow } = await import('#lib/activity/activity-window.js')
+        await openActivityWindow()
     }
 </script>
 
@@ -207,6 +226,17 @@
                     <Icon name="file-plus" size={16} aria-hidden="true" />
                 </button>
             {/if}
+            <!-- Shown with or without a chat: the record also covers outside AI apps and past wakes. -->
+            <button
+                type="button"
+                class="icon-button"
+                data-rail-action="activity"
+                onclick={() => void openActivity()}
+                aria-label={tString('askCmdr.activity.open')}
+                use:tooltip={tString('askCmdr.activity.open')}
+            >
+                <Icon name="history" size={16} aria-hidden="true" />
+            </button>
             <button type="button" class="icon-button" onclick={closeRail} aria-label={tString('askCmdr.close')}>
                 <Icon name="x" size={16} aria-hidden="true" />
             </button>
@@ -235,12 +265,15 @@
                     <p class="empty-hint type-caption">{tString('askCmdr.empty.hint')}</p>
                 </div>
             {:else}
-                {#each askCmdrState.messages as message, index (index)}
+                <!-- By the item itself: each thread load makes new ones, so nothing opened here leaks into the next
+                     thread, and a running turn's ids are written onto the item, so its row never remounts. ❌ Never
+                     by an id (it lands mid-turn) or by position. -->
+                {#each askCmdrState.messages as message (message)}
                     <AskCmdrMessage {message} {revealPath} />
                 {/each}
-                {#if askCmdrState.streaming && askCmdrState.spendPausedMicros !== null}
+                {#if askCmdrState.streaming && askCmdrState.spendQuestion !== null}
                     <AskCmdrSpendPause
-                        costMicros={askCmdrState.spendPausedMicros}
+                        costMicros={askCmdrState.spendQuestion.costMicros}
                         onKeepGoing={keepGoingPastSpend}
                         onStop={stopStreaming}
                     />

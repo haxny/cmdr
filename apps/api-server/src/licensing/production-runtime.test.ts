@@ -80,11 +80,15 @@ type ValidateBody = Partial<ValidationResponse> & {
   signedAnswer?: { payload: string; signature: string }
 }
 
-async function validate(transactionId: string, nonce?: string): Promise<{ status: number; body: ValidateBody }> {
+async function validate(
+  transactionId: string,
+  nonce?: string,
+  trustedKids?: unknown,
+): Promise<{ status: number; body: ValidateBody }> {
   const response = await server.fetch('http://api.getcmdr.com/validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ transactionId, nonce }),
+    body: JSON.stringify({ transactionId, nonce, trustedKids }),
   })
   const text = await response.text()
   return { status: response.status, body: JSON.parse(text) as ValidateBody }
@@ -127,6 +131,7 @@ interface MintedLicense {
   type: string
   organizationName: string | null
   expiresAt: string | null
+  issuedAt?: string
   emailed: boolean
   error?: string
 }
@@ -223,6 +228,8 @@ describe('minting a license in the Worker runtime', () => {
     // The key the buyer would receive, read back from the KV namespace the route wrote it to.
     const env = await server.getWorker<{ LICENSE_CODES: KVNamespace }>().getEnv()
     const stored = await env.LICENSE_CODES.get<{ fullKey: string }>(code, 'json')
+    // The two-part format, which every app version reads. It stays the default until a rotation.
+    expect((stored?.fullKey ?? '').split('.')).toHaveLength(2)
     const [payloadBase64, signatureBase64] = (stored?.fullKey ?? '').split('.')
 
     const payloadBytes = base64ToBytes(payloadBase64)
@@ -296,6 +303,54 @@ describe('minting a license in the Worker runtime', () => {
     })
 
     expect(status).toBe(400)
+  })
+
+  it('backdates a replacement to the original purchase, in the signed key and in the ledger', async () => {
+    const issuedAt = '2026-03-14T09:30:00.000Z'
+
+    const { status, text, minted } = await generate({
+      email: 'replacement@example.com',
+      organizationName: 'Acme',
+      note: 'Replaces a purchase whose key named the wrong company',
+      issuedAt,
+    })
+
+    expect(status, text).toBe(200)
+    expect(minted.issuedAt).toBe(issuedAt)
+    const [payloadBase64] = (minted.fullKey ?? '').split('.')
+    const payload = JSON.parse(new TextDecoder().decode(base64ToBytes(payloadBase64))) as LicenseData
+    expect(payload.issuedAt).toBe(issuedAt)
+    const env = await server.getWorker<HarnessEnv>().getEnv()
+    const row = await env.TELEMETRY_DB.prepare(
+      `SELECT issued_at, claimed_at FROM license_issuance WHERE transaction_id = ?`,
+    )
+      .bind(minted.transactionId)
+      .first<{ issued_at: string; claimed_at: string }>()
+    expect(row?.issued_at).toBe(issuedAt)
+    // The claim is when WE wrote it: the listing orders by it, and it's the audit trail.
+    expect(Date.parse(row?.claimed_at ?? '')).toBeGreaterThan(Date.parse(issuedAt))
+    expect((await validate(minted.transactionId)).body.status).toBe('active')
+  })
+
+  it('signs the minting moment when no issue date is given', async () => {
+    const before = Date.now()
+
+    const { minted } = await generate({ email: 'now@example.com', note: 'no backdating' })
+
+    const [payloadBase64] = (minted.fullKey ?? '').split('.')
+    const payload = JSON.parse(new TextDecoder().decode(base64ToBytes(payloadBase64))) as LicenseData
+    expect(Date.parse(payload.issuedAt)).toBeGreaterThanOrEqual(before)
+    expect(minted.issuedAt).toBe(payload.issuedAt)
+  })
+
+  it('refuses an issue date in the future, or one it cannot read', async () => {
+    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+
+    expect((await generate({ email: 'future@example.com', note: 'future', issuedAt: future })).status).toBe(400)
+    expect((await generate({ email: 'garbled@example.com', note: 'garbled', issuedAt: 'last March' })).status).toBe(400)
+    expect((await generate({ email: 'wrong-type@example.com', note: 'number', issuedAt: 1773480600000 })).status).toBe(
+      400,
+    )
   })
 
   it('keeps the license when delivery falls over, and hands the code back', async () => {
@@ -430,6 +485,21 @@ describe('validating a manual license', () => {
 
     expect(body.status).toBe('active')
     expect(body.signedAnswer).toBeUndefined()
+  })
+
+  it('names the signing key only to a client that says which keys it trusts', async () => {
+    await insertManualLicense({ transactionId: 'manual-KEYEDANS' })
+    const nonce = '0123456789abcdef0123456789abcdef'
+
+    const newer = await validate('manual-KEYEDANS', nonce, ['k1', 'k2'])
+    const older = await validate('manual-KEYEDANS', nonce)
+    const garbled = await validate('manual-KEYEDANS', nonce, 'k1')
+
+    const payloadOf = (body: ValidateBody) =>
+      JSON.parse(new TextDecoder().decode(base64ToBytes(body.signedAnswer?.payload ?? ''))) as Record<string, unknown>
+    expect(payloadOf(newer.body)).toMatchObject({ kid: 'k1', status: 'active', nonce })
+    expect(payloadOf(older.body)).not.toHaveProperty('kid')
+    expect(payloadOf(garbled.body)).not.toHaveProperty('kid')
   })
 
   it('still resolves a Paddle transaction id against Paddle', async () => {

@@ -29,7 +29,12 @@ export const tagsWindowCommands: CommandSource[] = [
   // that has focus (`AlbumPane` / `TracksPane`), so Tab stays the browser's anywhere else in the window.
   { id: 'tags.switchPane', nameKey: 'commands.tagsSwitchPane.label', shortcuts: sameOnAll('Tab'), ...tagsWindowKey },
   // Edits the cursor row's value in place, as F2 renames a file: the Album pane's value, the Tracks pane's Title.
-  { id: 'tags.edit', nameKey: 'commands.tagsEdit.label', shortcuts: sameOnAll('F2', 'Enter'), ...tagsWindowKey },
+  {
+    id: 'tags.editValue',
+    nameKey: 'commands.tagsEditValue.label',
+    shortcuts: sameOnAll('F2', 'Enter'),
+    ...tagsWindowKey,
+  },
   { id: 'tags.editNumber', nameKey: 'commands.tagsEditNumber.label', shortcuts: sameOnAll('⇧F2'), ...tagsWindowKey },
   // Plays or stops the Tracks pane's cursor row. Plain Space selects (`selection.toggle`), as in a file pane, so the
   // second key is ⌥Space (macOS sends a non-breaking space for it, which `TracksPane` claims when it acts).

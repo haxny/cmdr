@@ -18,6 +18,8 @@ fn encrypted(level: Option<i64>) -> CompressSettings {
             password: ArchivePassword::new(PASSWORD.into()).expect("non-empty"),
             encrypt_filenames: false,
         }),
+        remember_originals_on: None,
+        ..CompressSettings::default()
     }
 }
 
@@ -46,6 +48,7 @@ async fn compress_with(src_root: &Path, selection: Vec<PathBuf>, dest: &Path, se
             None,
             cmdr_operation_log::types::Initiator::User,
             OsJunkFiles::Include,
+            None,
         )
         .await
         .expect("start compress");

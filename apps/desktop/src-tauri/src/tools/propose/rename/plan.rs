@@ -23,16 +23,18 @@ use super::rows::{
 use super::store::{RenameDraft, RenameDraftRow, RenameProposalSnapshot};
 use crate::agent::AgentDb;
 use crate::agent::llm::types::AgentToolResult;
-use crate::commands::wire_path::read_on_volume;
 use crate::file_system::volume::Volume;
 use crate::location::Location;
 use crate::location::miss::{LocationMissResult, volume_not_connected};
 use crate::location::resolve::{LocationInput, VolumeFacts, resolve};
 use crate::tools::params::{ParamViolation, check_object, list_names};
+use crate::tools::policy::ToolCtx;
 use crate::tools::propose::evidence::{EvidenceRejection, EvidenceScope, ImageFactsLedger};
 use crate::tools::{ToolError, ToolResult};
+use crate::wire_path::read_on_volume;
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::validation::{NameRules, validate_filename};
+use cmdr_operation_log::types::Initiator;
 
 pub(super) const MAX_RENAMES: usize = 200;
 
@@ -187,14 +189,24 @@ fn evidence_reason(rejections: &[EvidenceRejection]) -> String {
     )
 }
 
+/// Who proposes a plan, as far as staging it goes.
+#[derive(Debug, Clone, Copy)]
+pub struct Proposer {
+    /// Who the proposal records.
+    pub initiator: Initiator,
+    /// `ToolCtx::reads_through_links`.
+    pub reads_through_links: bool,
+}
+
 pub async fn dispatch<R: Runtime>(
     app: &AppHandle<R>,
     scope: EvidenceScope,
+    proposer: Proposer,
     call_id: &str,
     params: &Value,
 ) -> RenameDispatchOutcome {
-    let outcome = match build_draft(app, scope, params).await {
-        Ok(draft) => stage_draft(app, scope, &draft),
+    let outcome = match build_draft(app, scope, proposer, params).await {
+        Ok(draft) => stage_draft(app, scope, proposer.initiator, &draft),
         Err(refusal) => Err(refusal),
     };
     match outcome {
@@ -236,6 +248,7 @@ pub async fn dispatch<R: Runtime>(
 fn stage_draft<R: Runtime>(
     app: &AppHandle<R>,
     scope: EvidenceScope,
+    proposer: Initiator,
     draft: &RenameDraft,
 ) -> Result<RenameProposalSnapshot, ProposalRefusal> {
     let unavailable = || ToolError::internal("The proposal store isn't available, so nothing was staged.");
@@ -244,7 +257,7 @@ fn stage_draft<R: Runtime>(
         log::warn!(target: "agent::propose", "staging a rename proposal couldn't open main.db: {e}");
         unavailable()
     })?;
-    super::store::stage(&conn, scope.conversation_id(), draft, now_secs())
+    super::store::stage(&conn, scope.conversation_id(), proposer, draft, now_secs())
         .map_err(|e| {
             log::warn!(target: "agent::propose", "staging a rename proposal didn't land: {e}");
             unavailable()
@@ -261,9 +274,19 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
-pub async fn execute_propose_rename_plan<R: Runtime>(app: &AppHandle<R>, params: &Value) -> ToolResult {
+pub async fn execute_propose_rename_plan<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     // The shared registry path has no chat thread, so it can cite no delivered facts.
-    let outcome = dispatch(app, EvidenceScope::NoThread, "registry", params).await;
+    let outcome = dispatch(
+        app,
+        EvidenceScope::NoThread,
+        Proposer {
+            initiator: ctx.caller().initiator(),
+            reads_through_links: ctx.reads_through_links(),
+        },
+        "registry",
+        params,
+    )
+    .await;
     Ok(outcome.result.content)
 }
 
@@ -401,21 +424,23 @@ fn join_clauses(clauses: &[String]) -> String {
 async fn build_draft<R: Runtime>(
     app: &AppHandle<R>,
     evidence_scope: EvidenceScope,
+    proposer: Proposer,
     params: &Value,
 ) -> Result<RenameDraft, ProposalRefusal> {
-    let facts = VolumeFacts::now().await;
+    let facts = crate::location::facts::now().await;
     // An empty ledger IS the fail-closed ledger, so a missing registration refuses every
     // content claim rather than waving it through.
     let no_facts = ImageFactsLedger::default();
     let registered = app.try_state::<ImageFactsLedger>();
     let ledger = registered.as_deref().unwrap_or(&no_facts);
-    let volumes = crate::file_system::volume::manager::get_volume_manager();
+    let volumes = crate::volume_registry::get_volume_manager();
     check_plan(
         params,
         &facts,
         ledger,
         evidence_scope,
         |volume_id| volumes.get(volume_id),
+        proposer.reads_through_links,
         &crate::tools::suggestions::snapshot::snapshot_deadline(),
     )
     .await
@@ -431,6 +456,7 @@ pub(super) async fn check_plan(
     ledger: &ImageFactsLedger,
     evidence_scope: EvidenceScope,
     volume_for: impl Fn(&str) -> Option<Arc<dyn Volume>>,
+    reads_through_links: bool,
     deadline: &Deadline,
 ) -> Result<RenameDraft, ProposalRefusal> {
     let (mut draft, mut rejected) = plan_draft(params, facts, ledger, evidence_scope)?;
@@ -440,7 +466,8 @@ pub(super) async fn check_plan(
             "The volume disconnected while the plan was being checked. Call list_volumes, then send the plan again.",
         )
     })?;
-    let found = super::sources::check_sources(&draft.volume_id, volume, &mut draft.rows, deadline).await;
+    let found =
+        super::sources::check_sources(&draft.volume_id, volume, &mut draft.rows, reads_through_links, deadline).await;
     rejected.rows.extend(found);
     if rejected.is_empty() {
         Ok(draft)

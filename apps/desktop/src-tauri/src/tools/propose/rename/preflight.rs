@@ -29,7 +29,7 @@ use super::store::{
 };
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::AcceptanceOutcome;
-use crate::commands::wire_path::read_on_volume;
+use crate::wire_path::read_on_volume;
 use cmdr_operations::same_local_file;
 
 /// A row's user-action-time validation result. It deliberately contains no
@@ -403,7 +403,9 @@ pub(super) fn preflight_local(
         };
         if !allowed_sources.contains(&*destination.wire()) {
             match std::fs::symlink_metadata(&native_destination) {
-                Ok(destination_meta) if !same_local_file(&source_meta, &destination_meta) => {
+                Ok(destination_meta)
+                    if !same_local_file((&native_source, &source_meta), (&native_destination, &destination_meta)) =>
+                {
                     block(status, BulkRenameBlockReason::TargetExists);
                     continue;
                 }
@@ -430,7 +432,7 @@ async fn preflight_remote(
         allowed_sources,
     } = name_level_checks(proposal, allowed_row_ids, rules);
     let mut fingerprints = Vec::new();
-    let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&proposal.volume_id) else {
+    let Some(volume) = crate::volume_registry::get_volume_manager().get(&proposal.volume_id) else {
         for status in rows.values_mut() {
             if status.status == BulkRenameRowStatus::Ready {
                 block(status, BulkRenameBlockReason::VolumeUnavailable);

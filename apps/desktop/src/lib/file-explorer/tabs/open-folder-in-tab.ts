@@ -18,6 +18,8 @@ import { reportTabOpened } from './tab-analytics'
 import { saveTabsForPane } from './tab-operations'
 import { getActiveTab, getTabCount, MAX_TABS_PER_PANE, switchTab, type TabManager } from './tab-state-manager.svelte'
 import type { TabState } from './tab-types'
+import { copyColumnWidthsState } from '../views/full-list-column-widths'
+import { copyColumnOrder, copyVisibleColumns } from '../views/full-list-column-model'
 
 type Pane = 'left' | 'right'
 
@@ -71,6 +73,9 @@ export function openLocationInNewTab(request: OpenInNewTabRequest): boolean {
     sortBy: activeTab.sortBy,
     sortOrder: activeTab.sortOrder,
     viewMode: activeTab.viewMode,
+    columnWidths: copyColumnWidthsState(activeTab.columnWidths),
+    visibleColumns: copyVisibleColumns(activeTab.visibleColumns),
+    columnOrder: copyColumnOrder(activeTab.columnOrder),
     pinned: false,
     cursorFilename: null,
     unreachable: null,

@@ -5,10 +5,12 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,6 +152,33 @@ func TestGlobalInputsCoverWhatNoCheckCanReach(t *testing.T) {
 	}
 }
 
+// TestGlobalInputsCoverEveryPackageTheExecutorLinks asks the same of the runner's helper
+// packages: whatever package `main` imports runs around every check (`targetprune` clears
+// `target/` before a lane compiles).
+func TestGlobalInputsCoverEveryPackageTheExecutorLinks(t *testing.T) {
+	const module = "cmdr/scripts/check/"
+	cmd := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, ".")
+	cmd.Dir = filepath.Dir(checksDirForTest(t))
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("listing what the runner imports: %v", err)
+	}
+	linked := 0
+	for path := range strings.FieldsSeq(string(out)) {
+		pkg, ours := strings.CutPrefix(path, module)
+		if !ours || pkg == "checks" { // attributed file by file: the tests above and below
+			continue
+		}
+		linked++
+		if !matchesAny("scripts/check/"+pkg+"/x.go", GlobalInputs) {
+			t.Errorf("the runner links `%s`, which isn't in `GlobalInputs`: an edit there leaves every check cached. Add `scripts/check/%s/**`.", pkg, pkg)
+		}
+	}
+	if linked == 0 {
+		t.Fatal("the runner links none of its own packages; the scan is broken, not the tree")
+	}
+}
+
 // TestRunnerCoreCoversWhatTheExecutorReaches is the other half of the same
 // question, for the half the analysis structurally cannot see: package `main`
 // imports `checks`, never the other way round, so nothing a check's `Run` reaches
@@ -164,16 +193,16 @@ func TestRunnerCoreCoversWhatTheExecutorReaches(t *testing.T) {
 	offTheRunPath := map[string]string{
 		"NightlyToolchain":    "printed by `--print-nightly` for CI's toolchain install; no check run touches it",
 		"CargoModulesVersion": "printed by `--print-cargo-modules-version` for CI's cargo-modules install; no check run touches it",
-		// The nextest lanes read it through `EnsureCargoNextest`, in the same file.
-		"NextestVersion":   "printed by `--print-nextest-version` for CI's cache warmer; no check run touches it",
-		"CargoFuzzVersion": "printed by `--print-cargo-fuzz-version` for the write-sequences job's cargo-fuzz install; no check run touches it",
+		"EnsureCargoNextest":  "`--install-nextest` installs the pin for CI's Windows tests and exits; the nextest lanes reach it through their own `Run`, so they fingerprint `tool-install.go`",
+		"CargoFuzzVersion":    "printed by `--print-cargo-fuzz-version` for the write-sequences job's cargo-fuzz install; no check run touches it",
 		// The lanes read the value it prints through `rustTestScopeFromEnv`, in the same file, so
 		// every lane that honors the scope already fingerprints it.
-		"ComputeRustTestScope": "printed by `--print-rust-test-scope` for CI to hand the Rust test lanes, and set the same way by `pre-land --with-fixtures`; no check run calls it, and a narrowed run records no cache entry",
-		"RustTestScope":        "the type `ComputeRustTestScope` returns; `pre-land` reads its packages for a hint, so same path, same reasoning",
+		"ComputeRustTestScope": "printed by `--print-rust-test-scope` for CI and set by a branch-scoped run; only the Rust test lanes read the value, and they fingerprint both the value and this file",
+		"RustTestScope":        "the type `ComputeRustTestScope` returns; branch scoping reads its packages for a hint, so same path, same reasoning",
 		"HostCargoLaneArgs":    "printed by `--print-host-cargo-args` for the Windows test job's own cargo calls; every lane that calls it fingerprints `cargo-workspace.go` through its own `Run`",
 		"BuildDocGraph":        "the `--docs-graph` renderer, which draws a diagram instead of running checks",
 		"DocGraph":             "the type that renderer hands around; same path, same reasoning",
+		"RenderAppModuleMap":   "printed by `--module-map`, which draws a map instead of running checks; `desktop-rust-module-pairs` reaches the same graph through its own `Run`",
 		"DesktopTestBinary":    "printed by `--print-desktop-test-binary` for the macOS lane's framework-floor step; it builds through `buildNextestLane`, which `desktop-rust-tests` reaches through its own `Run`, so that lane fingerprints `rust-test-build.go`",
 		"EnsureE2EBinary":      "`--ensure-e2e-binary` builds the E2E binary and exits; the Playwright lane reaches the same code through its own `Run`, so that lane fingerprints `e2e-build.go`",
 	}
@@ -490,4 +519,21 @@ func contains(files []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// A lane that reads `CMDR_RUST_TEST_SCOPE` without saying so would record a
+// narrowed pass under the full key, and a later full run would trust it.
+func TestRustTestScopeLanesDeclareIt(t *testing.T) {
+	_, idx := runnerSourcesForTest(t)
+	const scopeFile = "scripts/check/checks/rust-test-scope-env.go"
+	// These read the registry as data, and it names every check's `Run`.
+	registryReaders := map[string]bool{"ci-coverage": true, "workspace-member-coverage": true}
+	for _, def := range AllChecks {
+		if registryReaders[def.ID] {
+			continue
+		}
+		if reads := slices.Contains(idx.For(def.ID), scopeFile); reads != def.TakesRustTestScope {
+			t.Errorf("%s: reaches the Rust test scope = %v, TakesRustTestScope = %v", def.ID, reads, def.TakesRustTestScope)
+		}
+	}
 }

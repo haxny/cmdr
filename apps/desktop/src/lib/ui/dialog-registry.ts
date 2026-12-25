@@ -51,6 +51,11 @@ const NOT_IN_THE_MAIN_WINDOW = 'Hosted in another window, so the main window has
 export const SOFT_DIALOG_REGISTRY = [
   { id: 'about', whileOpen: BLOCKS_OPERATIONS },
   {
+    id: 'background-close',
+    description: 'One-time note the first time the main window closes while Cmdr keeps running in the background',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
     id: 'acknowledgements',
     description: 'Credits the open-source libraries Cmdr is built on',
     whileOpen: BLOCKS_OPERATIONS,
@@ -109,6 +114,22 @@ export const SOFT_DIALOG_REGISTRY = [
   {
     id: 'locked-sources',
     description: 'Asks whether a move should unlock the Locked items it found, or leave them where they are',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
+    id: 'unopenable-archive',
+    description:
+      'Asks whether a compress should make an archive too big for Cmdr to open afterwards. Only the person at the computer can say yes',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
+    id: 'open-many-files',
+    description: 'Asks before Enter opens more than 20 selected files at once',
+    whileOpen: BLOCKS_OPERATIONS,
+  },
+  {
+    id: 'tag-rename',
+    description: 'Renames a Finder tag on the files that carry it, in this folder, inside it, or across the disk',
     whileOpen: BLOCKS_OPERATIONS,
   },
   {

@@ -10,20 +10,20 @@ use std::time::Duration;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::metadata::{AttributeModelAnswer, AttributesUnavailable};
 use cmdr_fs::volume::Volume;
-use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
+use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
 
 use super::AttributesConfig;
-use super::walk::{Stop, Walker};
+use super::walk::Walker;
 use crate::event_sinks::OperationEventSink;
 use crate::journal;
 use crate::manager::{self, OperationDescriptor};
+use crate::metadata_walk::settle_walk;
 use crate::routed_writes::first_routed;
 use crate::state::{WriteOperationState, WriteSettledGuard};
 use crate::summary::{path_summary_at, volume_items_at};
 use crate::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
 use crate::types::{
-    CancelRollback, RollbackSupport, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
-    WriteOperationStartResult, WriteOperationType,
+    RollbackSupport, WriteCompleteEvent, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 
 const OP_TYPE: WriteOperationType = WriteOperationType::Attributes;
@@ -51,7 +51,8 @@ impl crate::Operations {
         config: AttributesConfig,
         initiator: Initiator,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let sources = crate::wire_paths::distinct_sources(sources);
+        // Each one at the root its share answers at now (`serving_root.rs`).
+        let sources = crate::wire_paths::distinct_sources(self.serving_root(&volume_id).places(sources));
         let Some(volume) = self.host().volumes().get(&volume_id) else {
             let first = sources
                 .first()
@@ -110,7 +111,7 @@ impl crate::Operations {
         volume_id: &str,
         sources: Vec<AppPathBuf>,
     ) -> Result<Vec<(AppPathBuf, AttributeModelAnswer)>, WriteOperationError> {
-        if let Some((_, _)) = first_routed(self.host(), volume_id, &sources).await {
+        if first_routed(self.host(), volume_id, &sources).await.is_some() {
             let first = sources.first().map(|p| failed_path_text(p)).unwrap_or_default();
             return Err(WriteOperationError::AttributesUnavailable {
                 path: first,
@@ -196,31 +197,19 @@ async fn drive(op: Admitted) {
         Ok(roots) => walker.write(&roots).await,
         Err(stop) => Err(stop),
     };
-    let status = match outcome {
-        Ok(()) => {
-            events.emit_complete(WriteCompleteEvent {
-                files_processed: walker.done,
-                files_skipped: walker.skipped_items,
-                attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
-                ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
-            });
-            ExecutionStatus::Done
+    let status = settle_walk(outcome, &*events, &operation_id, OP_TYPE, walker.done, || {
+        WriteCompleteEvent {
+            files_processed: walker.done,
+            files_skipped: walker.skipped_items,
+            attribute_skips: (walker.skips.total() > 0).then_some(walker.skips),
+            left_out: None,
+            skip_reasons: Vec::new(),
+            out_of_reach: None,
+            asked_about_archive: None,
+            kept_aside: Vec::new(),
+            ..WriteCompleteEvent::all_skipped(operation_id.as_str(), OP_TYPE, 0)
         }
-        Err(Stop::Cancelled) => {
-            events.emit_cancelled(WriteCancelledEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: OP_TYPE,
-                files_processed: walker.done,
-                // What changed stays changed; History undoes it (`RollbackSupport::AttributeChange`).
-                rollback: CancelRollback::none(),
-            });
-            ExecutionStatus::Canceled
-        }
-        Err(Stop::Failed(error)) => {
-            events.emit_error(WriteErrorEvent::new(operation_id.to_string(), OP_TYPE, error));
-            ExecutionStatus::Failed
-        }
-    };
+    });
     let done = walker.done;
     drop(walker);
     journal::finalize_op_reporting(state.scope(), OpKind::Attributes, status, done);

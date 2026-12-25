@@ -194,7 +194,7 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   both panes. Rows carry no `tabindex` and a row's mousedown is prevented and refocuses the list, as in `FullList`: a
   focusable row would take focus on a click, and the pane answers keys only from its listbox. Keys go to the focused
   pane's listbox only (`e.target === list`), so Tab is the browser's anywhere else (tools, cover, Write). F2/Enter
-  (`tags.edit`) and ⇧F2 (`tags.editNumber`) open `TagValueEditor` over the cell, placed from the cell's box in the
+  (`tags.editValue`) and ⇧F2 (`tags.editNumber`) open `TagValueEditor` over the cell, placed from the cell's box in the
   scroller (`pane-cursor.ts`'s `editorBox`), re-placed when the scroller resizes, and scrolled into view on open so a
   multiline box at the pane's foot isn't cut off. Enter commits, Esc cancels (claimed, so it never closes the window), a
   click away commits, ⌥Enter adds a line in Comment and Description. A value too long for its cell (cut with …, or

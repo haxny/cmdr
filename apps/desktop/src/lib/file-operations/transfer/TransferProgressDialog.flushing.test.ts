@@ -32,7 +32,6 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   copyBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   moveBetweenVolumes: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
-  moveFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   compressFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1', operationType: 'compress' })),
   deleteFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
   trashFiles: vi.fn(() => Promise.resolve({ operationId: 'op-1' })),
@@ -108,7 +107,7 @@ async function flushPromises(): Promise<void> {
   }
 }
 
-type DialogOperationType = 'copy' | 'move' | 'delete' | 'compress'
+type DialogOperationType = 'copy' | 'move' | 'delete' | 'compress' | 'archive_edit'
 
 function flushingEvent(operationType: DialogOperationType): WriteProgressEvent {
   return {
@@ -296,6 +295,17 @@ describe("TransferProgressDialog: a cross-disk move's source sweep", () => {
     void unmount(component)
   })
 
+  it('names it for a move into a zip too, which reports itself as an archive edit', async () => {
+    const { component, target } = await mountDialog('archive_edit')
+    if (!progressCb) throw new Error('subscriber never registered')
+
+    progressCb(sourceSweepEvent('archive_edit'))
+    await tick()
+    expect(target.textContent).toContain('Removing the originals…')
+    expect(target.textContent).toContain('items')
+    void unmount(component)
+  })
+
   it('counts the sources it is clearing, never claiming the operation is finished', async () => {
     // Pre-fix this phase emitted nothing at all, so the dialog kept the copy's
     // last tick — `filesDone === filesTotal`, "(100%)" — through the whole
@@ -360,9 +370,9 @@ function preparingEvent(operationType: DialogOperationType): WriteProgressEvent 
 
 describe('TransferProgressDialog before the work starts', () => {
   it('says it is starting, not a scan of zeros, until the start command answers', async () => {
-    const { moveFiles } = await import('#lib/tauri-commands/index.js')
+    const { moveBetweenVolumes } = await import('#lib/tauri-commands/index.js')
     // At 200,000 paths the answer takes a moment (#1952); this one never comes.
-    vi.mocked(moveFiles).mockReturnValueOnce(new Promise(() => {}))
+    vi.mocked(moveBetweenVolumes).mockReturnValueOnce(new Promise(() => {}))
     const { component, target } = await mountDialog('move')
 
     expect(target.textContent).toContain('Starting…')

@@ -39,6 +39,7 @@ use super::wire::{
 };
 use crate::ignore_poison::IgnorePoison;
 use crate::settings::SyncSettings;
+pub(crate) use provenance::{NamedKeys, Proposal};
 
 const LOG_TARGET: &str = "sync::session";
 
@@ -124,6 +125,8 @@ struct State {
     shown_review: Option<SyncReview>,
     /// The running job's Cancel; `None` when idle.
     job: Option<CancellationToken>,
+    /// Whose dialog this is, for crediting the run (`State::credited`).
+    provenance: provenance::Provenance,
 }
 
 /// One dialog's comparison.
@@ -215,6 +218,8 @@ pub(crate) struct SyncSessions {
     runtime: Runtime,
     max_sessions: usize,
     sessions: Mutex<Vec<Arc<Session>>>,
+    /// What proposers asked for, which a dialog's sessions point at.
+    proposals: provenance::Proposals,
 }
 
 impl SyncSessions {
@@ -228,6 +233,7 @@ impl SyncSessions {
             runtime,
             max_sessions: max_sessions.max(1),
             sessions: Mutex::new(Vec::new()),
+            proposals: provenance::Proposals::default(),
         }
     }
 
@@ -242,17 +248,27 @@ impl SyncSessions {
 
     /// Opens a session over `left` and `right` and starts its walk. Answers its id
     /// at once; [`Self::wait_ready`] hears how the walk ended.
-    pub(crate) fn open(&self, left: Side, right: Side, mode: SyncMode, options: CompareOptions, emit: Emit) -> String {
+    pub(crate) fn open(
+        &self,
+        left: Side,
+        right: Side,
+        mode: SyncMode,
+        options: CompareOptions,
+        proposal: Option<&str>,
+        emit: Emit,
+    ) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         let (ready, _) = watch::channel(Readiness {
             seq: 0,
             working: false,
             outcome: Err(SyncError::NotReady),
         });
+        let provenance = self.provenance_of(proposal, &options);
         let session = Arc::new(Session {
             id: id.clone(),
             emit,
             state: Mutex::new(State {
+                provenance,
                 left,
                 right,
                 mode,
@@ -335,6 +351,8 @@ impl SyncSessions {
 
     /// Ends every session: the main window closed.
     pub(crate) fn close_all(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("sync sessions closed");
         let all: Vec<Arc<Session>> = std::mem::take(&mut *self.sessions.lock_ignore_poison());
         for session in all {
             let _ = cancel_job(&session);
@@ -553,6 +571,8 @@ impl SyncSessions {
 
 #[path = "session_action.rs"]
 mod action;
+#[path = "session_provenance.rs"]
+mod provenance;
 #[path = "session_start.rs"]
 mod start;
 
@@ -709,8 +729,8 @@ pub(crate) async fn resolve_sides(left: &SyncLocation, right: &SyncLocation) -> 
 /// volume that lists the folder (an archive's when one serves it) and the route.
 pub(crate) async fn resolve_side(location: &SyncLocation, side: SyncSide) -> Result<Side, SyncError> {
     let root =
-        crate::commands::wire_path::read_on_volume(&location.path).map_err(|_| SyncError::InvalidPath { side })?;
-    let resolved = crate::file_system::volume::manager::get_volume_manager()
+        cmdr_fs::app_path::app_text::read_on_volume(&location.path).map_err(|_| SyncError::InvalidPath { side })?;
+    let resolved = crate::volume_registry::get_volume_manager()
         .resolve_to_list(&location.volume_id, &root)
         .await;
     let volume = resolved.volume.ok_or(SyncError::VolumeNotFound { side })?;

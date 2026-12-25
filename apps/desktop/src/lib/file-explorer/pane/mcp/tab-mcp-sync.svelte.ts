@@ -1,5 +1,5 @@
 /**
- * Mirrors each pane's tab STRUCTURE (id / path / pinned / active) into the MCP
+ * Mirrors each pane's tab STRUCTURE (id / path / pinned / active / column-width mode / where Back and Forward lead) into the MCP
  * backend's tab store, debounced ~100 ms trailing. Lifted out of
  * `DualPaneExplorer` as a `*.svelte.ts` factory owning its own reactive `$effect`,
  * debounce timer, and cleanup.
@@ -21,6 +21,10 @@ import { untrack } from 'svelte'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { updatePaneTabs } from '#lib/tauri-commands/index.js'
 import { getAllTabs, type TabManager } from '../../tabs/tab-state-manager.svelte'
+import type { TabState } from '../../tabs/tab-types'
+import { serializeVisibleColumns } from '../../views/full-list-column-model'
+import { getEntryAt } from '../../navigation/navigation-history'
+import type { TabHistory } from '#lib/ipc/bindings.js'
 
 const TAB_SYNC_DEBOUNCE_MS = 100
 
@@ -45,6 +49,22 @@ export interface TabMcpSync {
   cleanup: () => void
 }
 
+/**
+ * Where Back and Forward would take the tab: what the backend judges before an agent working under a
+ * grant moves the pane (`tools/granted.rs`), since only the window holds the history.
+ */
+function historyEnds(t: TabState): TabHistory {
+  const at = t.history.currentIndex
+  return { back: getEntryAt(t.history, at - 1)?.path ?? null, forward: getEntryAt(t.history, at + 1)?.path ?? null }
+}
+
+/** What the mirror shows of a tab, as one reactive read: a change in any of it pushes. */
+function tabKey(t: TabState): string {
+  const columns = serializeVisibleColumns(t.visibleColumns).join(',')
+  const { back, forward } = historyEnds(t)
+  return `${t.id}:${t.pinned ? 'p' : ''}:${t.columnWidths.mode}:${columns}:${t.columnOrder.join(',')}:${t.path}:${back ?? ''}:${forward ?? ''}`
+}
+
 export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
   let tabSyncTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -54,6 +74,10 @@ export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
       path: t.path,
       pinned: t.pinned,
       active: t.id === mgr.activeTabId,
+      manualColumnWidths: t.columnWidths.mode === 'manual',
+      visibleColumns: serializeVisibleColumns(t.visibleColumns),
+      columnOrder: [...t.columnOrder],
+      history: historyEnds(t),
     }))
   }
 
@@ -89,8 +113,8 @@ export function initTabMcpSync(deps: TabMcpSyncDeps): TabMcpSync {
     // Read reactive values to establish Svelte reactivity dependencies.
     // Include path so MCP state updates when the active tab navigates.
     dependOn(
-      getAllTabs(leftTabMgr).map((t) => `${t.id}:${t.pinned ? 'p' : ''}:${t.path}`),
-      getAllTabs(rightTabMgr).map((t) => `${t.id}:${t.pinned ? 'p' : ''}:${t.path}`),
+      getAllTabs(leftTabMgr).map(tabKey),
+      getAllTabs(rightTabMgr).map(tabKey),
       leftTabMgr.activeTabId,
       rightTabMgr.activeTabId,
     )

@@ -13,6 +13,7 @@ use crate::tools::suggestions::list::{shape_list, to_group_summary};
 fn summary(group_id: i64, set_id: i64, live: u64, total: u64, selector: Option<&str>) -> GroupSummary {
     GroupSummary {
         group: crate::agent::store::proposals::ProposalGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             id: group_id,
             set_id,
             seq: 0,
@@ -173,6 +174,7 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
         &conn,
         set_id,
         &NewGroup {
+            proposer: cmdr_operation_log::types::Initiator::Agent,
             intent: GroupIntent::Trash {
                 sources: vec![NewOp {
                     source_path: "/Users/someone/a.dmg".to_string(),
@@ -208,7 +210,7 @@ fn the_stores_sweep_reader_answers_for_a_sweep_and_for_no_sweep() {
 fn the_agent_hears_that_a_trash_group_on_a_volume_without_a_trash_runs_as_a_permanent_delete() {
     use crate::agent::suggested_ops::facts::RunsAs;
     use crate::file_system::volume::InMemoryVolume;
-    use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
+    use crate::volume_registry::test_support::TestVolumeRegistration;
 
     let volume_id = "suggestions-list-no-trash-test";
     let _registration =

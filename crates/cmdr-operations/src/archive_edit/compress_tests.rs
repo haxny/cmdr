@@ -367,8 +367,9 @@ async fn compress_refuses_a_read_only_destination_without_touching_its_bytes() {
     std::fs::create_dir_all(&src_root).expect("mkdir src");
     std::fs::write(src_root.join("one.txt"), b"first").expect("w1");
 
-    // Every destination whose FORMAT Cmdr refuses to write: a document container
-    // and the read-only tar family. A `.docx` is the one a user is most likely to
+    // Every destination whose FORMAT a fresh compress refuses to create: a document
+    // container (Compress makes archives, not documents, though an existing one is
+    // editable) and the read-only tar family. A `.docx` is the one a user is most likely to
     // have sitting in the folder they're compressing into. (A `.7z` is a format a
     // fresh compress writes: `compress_7z_tests.rs`.)
     for name in ["report.docx", "sheet.xlsx", "lib.jar", "old.tar", "old.tar.gz"] {
@@ -446,7 +447,7 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
     let dest = tmp.path().join("bundle.zip");
     assert!(!dest.exists(), "the target must be net-new");
 
-    let events = Arc::new(CollectorEventSink::new());
+    let events = PhaseGateSink::new(WriteOperationPhase::FinishingCompression);
     let start = engine
         .compress_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
@@ -462,6 +463,20 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
         )
         .await
         .expect("start compress");
+
+    // While it runs, the history already says what it is, ❌ never "Edited an archive" (#2263).
+    wait_until_async(Duration::from_secs(5), "the compress to be under way", || {
+        events.entered()
+    })
+    .await;
+    log.writer().flush_blocking().expect("flush the journal");
+    let conn = open_read_connection(&jdb).expect("read conn");
+    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    assert_eq!(
+        (running.execution_status, running.archive_subkind),
+        (ExecutionStatus::Running, Some(ArchiveSubkind::Compress))
+    );
+    events.release();
 
     // Poll the journal itself so this cell asserts the persisted status and not
     // only the terminal event's in-memory observation.
@@ -804,5 +819,56 @@ async fn a_tree_that_fails_to_build_leaves_the_compress_as_it_would_run_without_
     assert_eq!(
         read_entry(&dest, &format!("project/{TREE_BUG_NAME}")).as_deref(),
         Some(b"bug".as_slice())
+    );
+}
+
+/// An operation told it's fully rollbackable never compresses onto an archive that's already
+/// there: the fresh archive would replace it (`ArchiveOverwrite`), and the old bytes are gone.
+/// The start refuses before it writes a byte, so the archive is as it was.
+#[tokio::test]
+async fn a_compress_that_must_stay_rollbackable_refuses_an_archive_that_appeared_since_its_check() {
+    use cmdr_local::LocalVolume;
+
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let src_root = tmp.path().join("src");
+    std::fs::create_dir_all(&src_root).expect("mkdir src");
+    std::fs::write(src_root.join("one.txt"), b"one").expect("w1");
+    let dest = tmp.path().join("bundle.zip");
+    std::fs::write(&dest, b"PRECIOUS").expect("the archive that appeared");
+    let source_volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "src",
+        src_root.clone(),
+        crate::host::testing::pane_order_host(),
+    ));
+
+    let started = engine
+        .compress_start_leaving_out(
+            Arc::new(CollectorEventSink::new()) as Arc<dyn OperationEventSink>,
+            source_volume,
+            crate::testing::app_paths_of(&[src_root.join("one.txt")]),
+            crate::testing::app_path_of(&dest),
+            unique_lane_id(),
+            ConflictResolution::Skip,
+            0,
+            crate::types::CompressSettings::default(),
+            None,
+            cmdr_operation_log::types::Initiator::Agent,
+            cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            Some(crate::types::StartAnswers {
+                requires_rollbackable: true,
+                ..crate::types::StartAnswers::skipping_clashes()
+            }),
+        )
+        .await;
+
+    assert!(
+        matches!(started, Err(WriteOperationError::DestinationExists { .. })),
+        "refused at the start with the taken-name refusal"
+    );
+    assert_eq!(
+        std::fs::read(&dest).expect("read"),
+        b"PRECIOUS",
+        "the archive is untouched"
     );
 }

@@ -19,6 +19,7 @@ use std::os::windows::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::UnicodeForms;
 
 use super::super::{AddedAt, ListingDir, ListingTally, Pick, read_dir_entries};
 use super::OsFields;
@@ -169,11 +170,12 @@ fn find_data_row(
     // `metadata` can't fail on Windows (it's the find data already read); a failure would
     // still list the entry, through its own `lstat`.
     Some(match entry.metadata() {
-        Ok(metadata) => super::super::entry_from_metadata(&entry_path, row, &metadata, dot_hidden),
-        Err(_) => super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip).unwrap_or_else(|row| {
-            let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
-            super::super::minimal_row(row, is_symlink, dot_hidden)
-        }),
+        Ok(metadata) => super::super::entry_from_metadata(&entry_path, row, &metadata, dot_hidden, dir.follow()),
+        Err(_) => super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip, dir.follow())
+            .unwrap_or_else(|row| {
+                let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
+                super::super::minimal_row(row, is_symlink, dot_hidden)
+            }),
     })
 }
 
@@ -218,7 +220,7 @@ fn refresh_entries(
             continue;
         };
         // A file gone or unreadable since its find data keeps that row.
-        if let Ok(fresh) = super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip) {
+        if let Ok(fresh) = super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip, dir.follow()) {
             rows[index] = fresh;
         }
     }
@@ -250,6 +252,16 @@ pub(crate) fn finish_single_entry(_path: &Path, entry: FileEntry) -> FileEntry {
 }
 
 pub(crate) fn added_is_supported(_dir: &Path) -> bool {
+    false
+}
+
+/// NTFS holds both forms, but a drive letter can be a Mac's share, so nobody can tell from here.
+pub(crate) fn unicode_forms_of(_dir: &Path) -> UnicodeForms {
+    UnicodeForms::CantTell
+}
+
+/// A listing gives a name as the disk or the server holds it.
+pub(crate) fn lists_names_respelled(_dir: &Path) -> bool {
     false
 }
 

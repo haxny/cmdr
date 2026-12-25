@@ -11,7 +11,7 @@ import { createKeyRoadEcho } from '#lib/presets/preset-keys.js'
 
 /** The commands the bar offers, in the order their slots read. */
 export const TAGS_BAR_COMMANDS = [
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
   'tags.openInPlayer',
@@ -39,7 +39,7 @@ export interface TagsBarSlot {
 
 /** The plain row, F2…F8 (slot `i` is `F${i + 2}` by default). */
 export const TAGS_PLAIN_ROW: readonly TagsBarSlot[] = [
-  { id: 'tags.edit', label: 'multiRename.tags.keys.edit' },
+  { id: 'tags.editValue', label: 'multiRename.tags.keys.edit' },
   { id: 'tags.play', label: 'multiRename.tags.keys.play' },
   { id: 'tags.replace', label: 'multiRename.tags.keys.replace' },
   { id: 'tags.format', label: 'multiRename.tags.keys.format' },
@@ -84,7 +84,7 @@ export const TAGS_WINDOW_KEYS: readonly TagsCommandId[] = [
   'tags.clearField',
   'tags.removeExtras',
   'tags.openInPlayer',
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
 ]
@@ -93,11 +93,11 @@ export const TAGS_WINDOW_KEYS: readonly TagsCommandId[] = [
  * The commands a focused pane answers (and claims) itself. The window answers them elsewhere, except Enter on a
  * focused control, which is that control's (a button presses).
  */
-export const PANE_KEYS: ReadonlySet<TagsCommandId> = new Set(['tags.edit', 'tags.editNumber', 'tags.play'])
+export const PANE_KEYS: ReadonlySet<TagsCommandId> = new Set(['tags.editValue', 'tags.editNumber', 'tags.play'])
 
 /** The bar's commands that need the tags to be editable. */
 const EDITING_COMMANDS: readonly TagsBarCommandId[] = [
-  'tags.edit',
+  'tags.editValue',
   'tags.replace',
   'tags.case',
   'tags.format',
@@ -127,7 +127,7 @@ export function enabledTagsCommands(view: TagEditorView | null): ReadonlySet<Tag
  * ❌ Never Tab: the page sees it anyway, and in a dialog or a field it must move focus, not switch panes.
  */
 const MENU_KEY_COMMANDS: ReadonlySet<string> = new Set<TagsCommandId>([
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
   'tags.replace',

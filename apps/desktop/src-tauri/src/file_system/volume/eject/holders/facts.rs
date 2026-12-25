@@ -164,6 +164,13 @@ pub(super) fn rename(holder: &mut VolumeHolder, what: &Classified) {
 /// process holding one partition may run from a sibling, and a code-signing query there
 /// is just as wrong). Stops at `deadline`, leaving the holders it never reached named and
 /// `Unclassified`.
+#[cfg_attr(
+    all(target_os = "windows", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS's rules, which Linux shares: Windows asks the Restart Manager instead"
+    )
+)]
 pub(super) fn name_the_kinds(
     pids: &[u32],
     about: &Surroundings,
@@ -534,9 +541,10 @@ mod platform {
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod platform {
-    //! Linux and Windows have no holder walk, so nothing ever reaches these. They exist so the rules
-    //! above have ONE shape on every platform: a fact nobody could gather reads as
-    //! "couldn't tell", which is what the kinds already mean.
+    //! Linux only tells Cmdr from everyone else, and Windows classifies through the Restart Manager
+    //! (`holders/platform/windows/`), so it never reaches these. They exist so the rules above have
+    //! ONE shape on every platform: a fact nobody could gather reads as "couldn't tell", which is
+    //! what the kinds already mean.
 
     use std::path::PathBuf;
 

@@ -150,3 +150,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   reads as "retro" and `mẫu` as a template to edit.
 - **`Chế độ sáng hoặc tối`** (`settings.theme.mode.label`): renamed from `Chế độ giao diện` so it reads apart from the
   `Chủ đề` picker and the `Giao diện` section; confirm it reads as a settings row label.
+- **`Chỉ ghi thêm` / `Không sao lưu`** (`fileExplorer.attributes.appendOnly`, `.noDump`): coined names for the chflags
+  uappnd and nodump flags (no pile source); confirm they read as flag names in a hover list beside `Đã khóa`, `Ẩn`.
+- **`bài thuyết trình`** (`ai.cloudConsent.askCmdr.contentsRule`, `onboarding.stepAi.table.searchWith`): the file kind
+  follows macOS, but onboarding already ships `bài trình bày`; confirm whether to align the onboarding line.
+- **`Bỏ chọn thẻ` / `Ít nhất một trong {countText} thẻ`** (`fileExplorer.tagFilter.clear`, `.anyOf`): tentative, settled
+  from the catalog without the reference pile. "Clear tags" only unchecks picks, so `xóa` would mislead; "Any of 3 tags"
+  spells out "at least one". Confirm both read naturally in a small popover.

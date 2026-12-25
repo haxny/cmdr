@@ -20,6 +20,8 @@
 //!   held until the detach returns. A denied open, lock, or detach is `NeedsRights`, ❌ never a
 //!   holder's veto. A detach refused for a missing privilege (1314: an unelevated VHD or VHDX)
 //!   goes to File Explorer's own Eject (`windows_shell_eject.rs`), which needs none.
+//! - **A veto** names no program, so the flight asks who holds the unit's volumes
+//!   (`holders/platform/windows/`).
 //! - **`NotPossible`** from any route reaches the person as `EjectError::OsDeclined` ("try again,
 //!   or eject it from File Explorer"), ❌ never the catch-all `Unexpected`.
 
@@ -27,7 +29,9 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::sync::Arc;
 
-use cmdr_fs::volume::windows_eject::{EjectRoute, RequestVerdict, request_verdict};
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::windows_eject::{EjectRoute, LetterCheck, RequestVerdict, request_verdict};
+use cmdr_fs::volume::{VolumeId, VolumeScheme};
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::CM_Request_Device_EjectW;
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_PRIVILEGE_NOT_HELD, ERROR_SHARING_VIOLATION, GENERIC_READ, GENERIC_WRITE, HANDLE,
@@ -43,21 +47,83 @@ use windows_sys::Win32::System::Ioctl::{
     PREVENT_MEDIA_REMOVAL,
 };
 
+use super::super::deadlines::HOLDER_BUDGET;
+use super::super::holders::{self, HolderScan};
 use super::super::unmount_tool::{ToolOutcome, UnmountVerb};
 use super::super::{EjectError, EjectOutcome};
 use super::drive_flight::{DriveSide, RequestAnswer};
 use crate::volumes::UnitKey;
 use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
-/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session, as on
-/// Linux, and leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
+/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session and
+/// leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
 /// (`run_tool_blocking`, `network::os_mount`'s Windows arm).
-pub(crate) const SMB_DISCONNECT_UNMOUNTS: bool = false;
+pub(crate) fn disconnect_unmounts(_mount_path: Option<&str>) -> bool {
+    false
+}
+
+pub(crate) fn is_mounted(mount_path: &str) -> Option<bool> {
+    cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path))
+}
+
+pub(crate) fn only_root_may_unmount(_mount_path: &str) -> bool {
+    false
+}
 
 pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
     match verb {
         UnmountVerb::ForceUnmount => "WNetCancelConnection2W (forced)",
         UnmountVerb::Eject | UnmountVerb::Unmount => "WNetCancelConnection2W",
+    }
+}
+
+/// The drive letter the pressed control showed, else the letter the drive table lists as the
+/// share's row, else its UNC root (`cmdr_fs::volume::windows_eject::share_root_to_eject`): ❌ never
+/// the registry's active root alone, which can be another of the share's roots (#1905). The table
+/// read is off-thread, under a deadline.
+pub(crate) async fn share_root_to_unmount(
+    volume_id: &str,
+    active: String,
+    shown_root: Option<String>,
+) -> Result<String, EjectError> {
+    use super::super::{EjectStep, deadlines};
+
+    let id = volume_id.to_string();
+    deadlines::within_deadline(
+        EjectStep::DiskResolve,
+        volume_id,
+        deadlines::DISK_RESOLVE_DEADLINE,
+        async move {
+            tokio::task::spawn_blocking(move || crate::volumes::share_eject_root(&id, &active, shown_root.as_deref()))
+                .await
+        },
+    )
+    .await?
+    .map_err(|join_err| EjectError::Unexpected {
+        detail: format!("{}: {join_err}", EjectStep::DiskResolve),
+    })
+}
+
+/// Asks what the letter at `mount_path` maps this moment, ❗ right before it's taken away: mapped
+/// to another share since the click, it stays, and the share being ejected has left it already.
+pub(crate) fn settled_before_the_tool(volume_id: &str, mount_path: &str) -> Option<ToolOutcome> {
+    // A mount nobody registered is ejected by its path, with no id to compare.
+    if VolumeScheme::of(volume_id) != VolumeScheme::Smb {
+        return None;
+    }
+    match crate::volumes::check_share_letter(volume_id, mount_path)? {
+        LetterCheck::Unmap => None,
+        LetterCheck::MapsAnother => {
+            log::info!(
+                target: "eject",
+                "{} maps something else than {volume_id} now, so it stays",
+                LogPrivate::dir_path(mount_path)
+            );
+            Some(ToolOutcome::Succeeded)
+        }
+        LetterCheck::Unknown => Some(ToolOutcome::TaskFailed {
+            detail: "Windows didn't say which share the drive letter maps".to_string(),
+        }),
     }
 }
 
@@ -142,11 +208,11 @@ pub(in crate::file_system::volume::eject) async fn eject_ejectable(
         });
     };
     // The registry's id leads, whatever the table spelled: it's the one in the ejecting set.
-    let mut unit: Vec<(String, String)> = target.unit;
+    let mut unit: Vec<(VolumeId, String)> = target.unit;
     if let Some(first) = unit.first_mut() {
-        first.0 = volume_id.to_string();
+        first.0 = VolumeId::from_wire(volume_id);
     }
-    let ids: Vec<String> = unit.iter().map(|(id, _)| id.clone()).collect();
+    let ids: Vec<String> = unit.iter().map(|(id, _)| id.to_string()).collect();
     let Some(key) = target.key else {
         return Err(EjectError::Unexpected {
             detail: "no removable device above the disk".to_owned(),
@@ -194,7 +260,7 @@ pub(in crate::file_system::volume::eject) async fn eject_ejectable(
 /// One unit Cmdr's eject takes away, as the flight sees it.
 struct WindowsDriveSide {
     /// `(volume id, app root)` of every volume the request takes down, the one asked about first.
-    unit: Vec<(String, String)>,
+    unit: Vec<(VolumeId, String)>,
     route: EjectRoute,
     key: UnitKey,
     locks_for_writing: bool,
@@ -203,7 +269,7 @@ struct WindowsDriveSide {
 impl DriveSide for WindowsDriveSide {
     fn let_go(&self) {
         for (volume_id, root) in &self.unit {
-            crate::volumes::let_go_for_eject(volume_id, root);
+            crate::volumes::let_go_for_eject(volume_id.as_str(), root);
         }
     }
 
@@ -230,16 +296,27 @@ impl DriveSide for WindowsDriveSide {
         }
     }
 
+    fn holders(&self) -> HolderScan {
+        let mounts = self
+            .unit
+            .iter()
+            .map(|(_, root)| crate::volumes::os_mount_path(root).to_path_buf())
+            .collect();
+        // The flight runs on the blocking pool, or on a thread of its own past a timeout, so
+        // waiting here holds up no async work.
+        tauri::async_runtime::block_on(holders::scan(mounts, HOLDER_BUDGET))
+    }
+
     fn take_back(&self) {
         for (volume_id, root) in &self.unit {
-            crate::volumes::take_back_after_eject(volume_id, root);
+            crate::volumes::take_back_after_eject(volume_id.as_str(), root);
         }
     }
 
     fn is_listed(&self, volume_id: &str) -> bool {
         self.unit
             .iter()
-            .find(|(id, _)| id == volume_id)
+            .find(|(id, _)| id.as_str() == volume_id)
             .is_some_and(|(_, root)| super::super::is_still_mounted(root))
     }
 }
@@ -515,12 +592,31 @@ fn from_wide(buffer: &[u16]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::testing::test_volume_id;
 
     #[test]
     fn the_backing_file_query_asks_for_the_volumes_host() {
         // Regression anchor (real-Windows check 2026-12-07): with no flag, Windows lists the images
         // stored ON the volume, so a VHD's eject named no image file and never detached.
         assert_eq!(BACKING_FILE_QUERY, GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES);
+    }
+
+    /// The flight asks from the blocking pool, where a runtime is entered and a wrong wait panics.
+    #[tokio::test]
+    async fn the_flights_thread_can_wait_for_who_holds_the_drive() {
+        let side = WindowsDriveSide {
+            unit: vec![(
+                test_volume_id("vol-test-stick"),
+                "B:/cmdr-test-never-mounted/".to_owned(),
+            )],
+            route: EjectRoute::RemoveDevice,
+            key: UnitKey::Device(0),
+            locks_for_writing: false,
+        };
+        let scanned = tokio::task::spawn_blocking(move || side.holders())
+            .await
+            .expect("the wait doesn't panic");
+        assert_eq!(scanned, HolderScan::not_scanned());
     }
 
     /// Real-Windows check 2026-12-08: an unelevated Cmdr's VHD and VHDX detach answered 1314 and
@@ -570,6 +666,19 @@ mod tests {
             settle(&gone, UnmountVerb::Unmount, || false),
             Settled::AlreadyGone
         ));
+    }
+
+    /// ❗ #1905: the click named a share, and the letter is something else by the time it's
+    /// taken away. The system drive stands in for "something else": every machine has it.
+    #[test]
+    fn a_letter_that_is_not_the_shares_is_never_taken_away() {
+        let id = cmdr_fs::volume::smb_volume_id("testnas.local", 445, "public");
+        let system = cmdr_fs::mount_layout::boot_volume_root();
+        assert_eq!(
+            settled_before_the_tool(id.as_str(), &system),
+            Some(ToolOutcome::Succeeded)
+        );
+        assert_eq!(settled_before_the_tool(id.as_str(), "//testnas.local/public/"), None);
     }
 
     #[test]

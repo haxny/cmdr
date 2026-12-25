@@ -24,6 +24,10 @@
   "@askCmdr.composer.placeholder": {
     "sourceHash": "77e2636"
   },
+  "askCmdr.composer.placeholderAboutCard": "Posez d’autres questions…",
+  "@askCmdr.composer.placeholderAboutCard": {
+    "sourceHash": "bb75bf1"
+  },
   "askCmdr.composer.send": "Envoyer le message",
   "@askCmdr.composer.send": {
     "sourceHash": "93a26b1"
@@ -83,6 +87,14 @@
   "askCmdr.tool.listDir.done": "A consulté un dossier",
   "@askCmdr.tool.listDir.done": {
     "sourceHash": "5746fef"
+  },
+  "askCmdr.tool.folderSizes.doing": "Calcul des tailles",
+  "@askCmdr.tool.folderSizes.doing": {
+    "sourceHash": "be764bc"
+  },
+  "askCmdr.tool.folderSizes.done": "A calculé les tailles",
+  "@askCmdr.tool.folderSizes.done": {
+    "sourceHash": "6463a7b"
   },
   "askCmdr.tool.importantFolders.doing": "Recherche de vos dossiers importants",
   "@askCmdr.tool.importantFolders.doing": {
@@ -211,6 +223,14 @@
   "askCmdr.tool.proposeServer.done": "A préparé une suggestion de serveur",
   "@askCmdr.tool.proposeServer.done": {
     "sourceHash": "b075032"
+  },
+  "askCmdr.tool.listSshHosts.doing": "Vérification des noms de votre configuration SSH",
+  "@askCmdr.tool.listSshHosts.doing": {
+    "sourceHash": "9049972"
+  },
+  "askCmdr.tool.listSshHosts.done": "A vérifié les noms de votre configuration SSH",
+  "@askCmdr.tool.listSshHosts.done": {
+    "sourceHash": "eef0bb5"
   },
   "askCmdr.tool.nothingToSuggest.doing": "Évaluation de l’intérêt d’en parler",
   "@askCmdr.tool.nothingToSuggest.doing": {
@@ -529,6 +549,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "les connexions directes sont désactivées",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "ce serveur n’est pas enregistré",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"
@@ -632,6 +656,34 @@
   "askCmdr.tool.preview.status.unreadable": "lecture impossible",
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
+  },
+  "askCmdr.tool.preview.status.permission": "pas d’autorisation de lecture",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "nécessite un mot de passe",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "endommagé",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "dans un format que Cmdr ne sait pas lire",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "trop volumineux pour regarder à l’intérieur",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "trop volumineux pour être extrait",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "aucune correspondance à l’intérieur",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
   },
   "askCmdr.tool.preview.status.unreachable": "injoignable",
   "@askCmdr.tool.preview.status.unreachable": {
@@ -827,6 +879,14 @@
   "@askCmdr.spendPause.estimateNote": {
     "sourceHash": "cc8b4d1"
   },
+  "askCmdr.spendPause.questionNoPrice": "Cette réponse a peut-être coûté plus que le montant que vous avez défini. Continuer ?",
+  "@askCmdr.spendPause.questionNoPrice": {
+    "sourceHash": "926e4e7"
+  },
+  "askCmdr.spendPause.noPriceNote": "Cmdr ne connaît pas le prix de ce modèle, il vous pose donc la question par précaution.",
+  "@askCmdr.spendPause.noPriceNote": {
+    "sourceHash": "ebf24e7"
+  },
   "askCmdr.spendPause.keepGoing": "Continuer",
   "@askCmdr.spendPause.keepGoing": {
     "sourceHash": "9d7fd0e"
@@ -834,6 +894,10 @@
   "askCmdr.spendPause.stop": "Arrêter",
   "@askCmdr.spendPause.stop": {
     "sourceHash": "cae7d57"
+  },
+  "askCmdr.spendPause.adjust": "Ajuster ou désactiver",
+  "@askCmdr.spendPause.adjust": {
+    "sourceHash": "d927764"
   },
   "askCmdr.limit.fixed": "Cette limite est fixe et aucun réglage ne permet de la modifier. Si elle vous gêne, <feedback>dites-le-nous</feedback>.",
   "@askCmdr.limit.fixed": {
@@ -850,6 +914,10 @@
   "askCmdr.error.repeatedToolCall": "Celle-ci a répété la même consultation sans avancer. Essayez de poser la question autrement.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
+  },
+  "askCmdr.error.aboutCardGone": "Cmdr n’a plus cette fiche, votre message n’a donc pas été envoyé. Il est de retour dans le champ de message. Pour poser votre question avec la fiche, ouvrez de nouveau « Parlez-moi de ceci » sur l’élément et continuez à partir de là.",
+  "@askCmdr.error.aboutCardGone": {
+    "sourceHash": "1e59553"
   },
   "askCmdr.error.unfinishedReply": "La réponse ne s’est pas terminée. Réessayer ?",
   "@askCmdr.error.unfinishedReply": {
@@ -898,6 +966,14 @@
   "askCmdr.find.loadedOnly": "Recherche dans les messages chargés",
   "@askCmdr.find.loadedOnly": {
     "sourceHash": "8b4e09d"
+  },
+  "askCmdr.activity.open": "Activité de l’IA",
+  "@askCmdr.activity.open": {
+    "sourceHash": "004ebca"
+  },
+  "askCmdr.wake.activity": "Activité de l’IA",
+  "@askCmdr.wake.activity": {
+    "sourceHash": "004ebca"
   },
   "askCmdr.threads.open": "Conversations",
   "@askCmdr.threads.open": {
@@ -1050,6 +1126,14 @@
   "askCmdr.gate.cloudOff.openSettings": "Ouvrir les réglages d’IA",
   "@askCmdr.gate.cloudOff.openSettings": {
     "sourceHash": "973a020"
+  },
+  "askCmdr.gate.consentChanged.title": "L’IA dans le cloud a besoin de votre accord pour de petits changements",
+  "@askCmdr.gate.consentChanged.title": {
+    "sourceHash": "4463d05"
+  },
+  "askCmdr.gate.consentChanged.body": "{platform, select, windows {Cmdr peut maintenant regarder à l’intérieur de certains documents. Allez jeter un œil dans les Paramètres pour voir ce qui a changé, et réactivez-y l’IA dans le cloud.} linuxGnome {Cmdr peut maintenant regarder à l’intérieur de certains documents. Allez jeter un œil dans les Préférences pour voir ce qui a changé, et réactivez-y l’IA dans le cloud.} linuxKde {Cmdr peut maintenant regarder à l’intérieur de certains documents. Allez jeter un œil dans « Configurer Cmdr » pour voir ce qui a changé, et réactivez-y l’IA dans le cloud.} other {Cmdr peut maintenant regarder à l’intérieur de certains documents. Allez jeter un œil dans les Réglages pour voir ce qui a changé, et réactivez-y l’IA dans le cloud.}}",
+  "@askCmdr.gate.consentChanged.body": {
+    "sourceHash": "2887258"
   },
   "askCmdr.forget.title": "Oublier tout ce dont Cmdr se souvient à votre sujet ?",
   "@askCmdr.forget.title": {
@@ -1402,6 +1486,22 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} laissé tel quel : il est utilisé, peut-être par une autre app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} élément laissé tel quel : il est utilisé, peut-être par une autre app.} many {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.} other {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} existe maintenant sous les deux noms. Supprimez celui dont vous n’avez pas besoin.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} élément existe maintenant sous les deux noms. Supprimez celui dont vous n’avez pas besoin.} many {{countText} éléments existent maintenant sous les deux noms. Supprimez ceux dont vous n’avez pas besoin.} other {{countText} éléments existent maintenant sous les deux noms. Supprimez ceux dont vous n’avez pas besoin.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr n’a pas pu annuler {countText} {count, plural, one {lot} many {lots} other {lots}}. L’historique des opérations donne les détails.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
@@ -1441,6 +1541,30 @@
   "askCmdr.wake.providerRefusing": "{platform, select, windows {Ask Cmdr n’a pas pu joindre le fournisseur {provider} en arrière-plan, et vérifie donc moins souvent les changements. Vérifiez la clé d’API ou le modèle dans Paramètres.} linuxGnome {Ask Cmdr n’a pas pu joindre le fournisseur {provider} en arrière-plan, et vérifie donc moins souvent les changements. Vérifiez la clé d’API ou le modèle dans Préférences.} linuxKde {Ask Cmdr n’a pas pu joindre le fournisseur {provider} en arrière-plan, et vérifie donc moins souvent les changements. Vérifiez la clé d’API ou le modèle dans « Configurer Cmdr ».} other {Ask Cmdr n’a pas pu joindre le fournisseur {provider} en arrière-plan, et vérifie donc moins souvent les changements. Vérifiez la clé d’API ou le modèle dans Réglages.}}",
   "@askCmdr.wake.providerRefusing": {
     "sourceHash": "4fc4f8e"
+  },
+  "askCmdr.aboutCard.question": "{name}, qu’est-ce que c’est ?",
+  "@askCmdr.aboutCard.question": {
+    "sourceHash": "aa22c25"
+  },
+  "askCmdr.aboutCard.facts": "Ce que Cmdr a trouvé",
+  "@askCmdr.aboutCard.facts": {
+    "sourceHash": "71e6c68"
+  },
+  "askCmdr.aboutCard.gathered": "État au <date></date>",
+  "@askCmdr.aboutCard.gathered": {
+    "sourceHash": "c8baab0"
+  },
+  "askCmdr.aboutCard.unfinished": "Incomplet",
+  "@askCmdr.aboutCard.unfinished": {
+    "sourceHash": "e1acaab"
+  },
+  "askCmdr.aboutCard.copyTake": "Copier le texte de l’IA",
+  "@askCmdr.aboutCard.copyTake": {
+    "sourceHash": "32a3a4b"
+  },
+  "askCmdr.aboutCard.continueWithout": "Continuer sans la fiche",
+  "@askCmdr.aboutCard.continueWithout": {
+    "sourceHash": "b1bac0b"
   },
   "askCmdr.wakeDigest.summary": "Ce qui a changé dans {foldersText} {folders, plural, one {dossier} many {dossiers} other {dossiers}}",
   "@askCmdr.wakeDigest.summary": {
@@ -1681,6 +1805,78 @@
   "askCmdr.tool.copy.tried": "A essayé d’ouvrir la boîte de dialogue de copie",
   "@askCmdr.tool.copy.tried": {
     "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.copyItems.doing": "Copie de fichiers",
+  "@askCmdr.tool.copyItems.doing": {
+    "sourceHash": "9d62832"
+  },
+  "askCmdr.tool.copyItems.done": "A traité une demande de copie",
+  "@askCmdr.tool.copyItems.done": {
+    "sourceHash": "705edbe"
+  },
+  "askCmdr.tool.copyItems.tried": "A essayé de copier des fichiers",
+  "@askCmdr.tool.copyItems.tried": {
+    "sourceHash": "a1404a5"
+  },
+  "askCmdr.tool.renameItems.doing": "Renommage de fichiers",
+  "@askCmdr.tool.renameItems.doing": {
+    "sourceHash": "c4c9db3"
+  },
+  "askCmdr.tool.renameItems.done": "A traité une demande de renommage",
+  "@askCmdr.tool.renameItems.done": {
+    "sourceHash": "5a9d1d4"
+  },
+  "askCmdr.tool.renameItems.tried": "A essayé de renommer des fichiers",
+  "@askCmdr.tool.renameItems.tried": {
+    "sourceHash": "e139b10"
+  },
+  "askCmdr.tool.compressItems.doing": "Compression de fichiers",
+  "@askCmdr.tool.compressItems.doing": {
+    "sourceHash": "e73644e"
+  },
+  "askCmdr.tool.compressItems.done": "A traité une demande de compression",
+  "@askCmdr.tool.compressItems.done": {
+    "sourceHash": "c4b01df"
+  },
+  "askCmdr.tool.compressItems.tried": "A essayé de compresser des fichiers",
+  "@askCmdr.tool.compressItems.tried": {
+    "sourceHash": "3a751b9"
+  },
+  "askCmdr.tool.moveItems.doing": "Déplacement de fichiers",
+  "@askCmdr.tool.moveItems.doing": {
+    "sourceHash": "a5860e0"
+  },
+  "askCmdr.tool.moveItems.done": "A traité une demande de déplacement",
+  "@askCmdr.tool.moveItems.done": {
+    "sourceHash": "2654aee"
+  },
+  "askCmdr.tool.moveItems.tried": "A essayé de déplacer des fichiers",
+  "@askCmdr.tool.moveItems.tried": {
+    "sourceHash": "3e4bfd6"
+  },
+  "askCmdr.tool.trashItems.doing": "Retrait de fichiers",
+  "@askCmdr.tool.trashItems.doing": {
+    "sourceHash": "52d686d"
+  },
+  "askCmdr.tool.trashItems.done": "A traité une demande de retrait",
+  "@askCmdr.tool.trashItems.done": {
+    "sourceHash": "521b63b"
+  },
+  "askCmdr.tool.trashItems.tried": "A essayé de retirer des fichiers",
+  "@askCmdr.tool.trashItems.tried": {
+    "sourceHash": "6003533"
+  },
+  "askCmdr.tool.extractArchive.doing": "Extraction d’une archive",
+  "@askCmdr.tool.extractArchive.doing": {
+    "sourceHash": "c83a55a"
+  },
+  "askCmdr.tool.extractArchive.done": "A traité une demande d’extraction",
+  "@askCmdr.tool.extractArchive.done": {
+    "sourceHash": "50301b9"
+  },
+  "askCmdr.tool.extractArchive.tried": "A essayé d’extraire une archive",
+  "@askCmdr.tool.extractArchive.tried": {
+    "sourceHash": "d596bd7"
   },
   "askCmdr.tool.move.doing": "Ouverture de la boîte de dialogue de déplacement",
   "@askCmdr.tool.move.doing": {
@@ -2249,5 +2445,13 @@
   "askCmdr.tool.outcome.protected": "reste privé",
   "@askCmdr.tool.outcome.protected": {
     "sourceHash": "6a22c60"
+  },
+  "askCmdr.tool.operationStatus.doing": "Vérification de l’état d’une opération",
+  "@askCmdr.tool.operationStatus.doing": {
+    "sourceHash": "aa1cae0"
+  },
+  "askCmdr.tool.operationStatus.done": "A vérifié l’état d’une opération",
+  "@askCmdr.tool.operationStatus.done": {
+    "sourceHash": "e6069eb"
   }
 }

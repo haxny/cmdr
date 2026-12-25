@@ -4,14 +4,16 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::deadline::{Deadline, TimedOut};
-use cmdr_fs::volume::{SpaceInfo, WriteAccess, anchor_at_root};
+use cmdr_fs::volume::{SpaceInfo, VolumeError, WriteAccess, anchor_at_root};
+use cmdr_operation_log::rollback::VolumeLookup;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction,
     LockedSourcesAnswer, LockedSourcesAnswerOutcome, ScanPreviewPurpose, SourceItemInput, SourcesGoneAnswerOutcome,
-    TrashRoutingAnswer, VolumeCopyConfig, WriteOperationConfig,
+    TrashRoutingAnswer, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, VolumeScanError,
+    WriteOperationConfig, WriteOperationError,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -24,7 +26,6 @@ use crate::invoke::{answer, ok, parse};
 pub(super) const NAMES: &[&str] = &[
     "copy_between_volumes",
     "move_between_volumes",
-    "move_files",
     "delete_files",
     "trash_files",
     "trash_routing_for_paths",
@@ -39,6 +40,7 @@ pub(super) const NAMES: &[&str] = &[
     "resolve_write_conflict",
     "continue_without_gone_sources",
     "answer_locked_sources",
+    "answer_unopenable_archive",
     "get_volume_space",
 ];
 
@@ -48,8 +50,8 @@ impl DemoOperations {
         match command {
             "copy_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
-                let sources = match self.wire_paths(&a.source_paths) {
-                    Ok(sources) => sources,
+                let (sources, dest_path) = match self.transfer_ends(&a).await {
+                    Ok(ends) => ends,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
                 answer(
@@ -58,7 +60,7 @@ impl DemoOperations {
                         a.source_volume_id,
                         sources,
                         a.dest_volume_id,
-                        a.dest_path,
+                        dest_path,
                         a.config.unwrap_or_default(),
                         a.initiator,
                         None,
@@ -68,8 +70,8 @@ impl DemoOperations {
             }
             "move_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
-                let sources = match self.wire_paths(&a.source_paths) {
-                    Ok(sources) => sources,
+                let (sources, dest_path) = match self.transfer_ends(&a).await {
+                    Ok(ends) => ends,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
                 answer(
@@ -78,32 +80,9 @@ impl DemoOperations {
                         a.source_volume_id,
                         sources,
                         a.dest_volume_id,
-                        a.dest_path,
+                        dest_path,
                         a.config.unwrap_or_default(),
                         a.initiator,
-                        None,
-                    )
-                    .await,
-                )
-            }
-            // The desktop's same-`root` move. With no local disk the engine runs it
-            // as a volume move on `root`, carrying the dialog's `previewId` along.
-            "move_files" => {
-                let a: MoveFilesArgs = parse(command, args)?;
-                let (sources, destination) = match (self.wire_paths(&a.sources), self.wire_path(&a.destination)) {
-                    (Ok(sources), Ok(destination)) => (sources, destination),
-                    (Err(refused), _) | (_, Err(refused)) => return answer(Err::<(), _>(refused)),
-                };
-                answer(
-                    e.move_files_start(
-                        self.op_sink(),
-                        sources,
-                        destination,
-                        a.config.unwrap_or_default(),
-                        vec![],
-                        None,
-                        a.initiator,
-                        None,
                         None,
                     )
                     .await,
@@ -166,20 +145,21 @@ impl DemoOperations {
             "start_scan_preview" => {
                 let a: ScanPreviewArgs = parse(command, args)?;
                 let volume_id = a.source_volume_id.unwrap_or_else(|| self.volume_id.clone());
-                // `None` asks the engine for the volume its id names.
-                answer(e.start_scan_preview(
-                    Arc::new(DemoScanPreviewSink {
-                        sink: Arc::clone(&self.sink),
-                    }),
-                    a.preview_id,
-                    // A row the page can't have sent has nothing to preview; the start refuses it.
-                    a.sources.iter().filter_map(|text| self.wire_path(text).ok()).collect(),
-                    None,
-                    volume_id,
-                    a.progress_interval_ms.unwrap_or(500),
-                    a.purpose,
-                    a.os_junk_files,
-                ))
+                answer(
+                    e.start_scan_preview(
+                        Arc::new(DemoScanPreviewSink {
+                            sink: Arc::clone(&self.sink),
+                        }),
+                        a.preview_id,
+                        // A row the page can't have sent has nothing to preview; the start refuses it.
+                        a.sources.iter().filter_map(|text| self.wire_path(text).ok()).collect(),
+                        volume_id,
+                        a.progress_interval_ms.unwrap_or(500),
+                        a.purpose,
+                        a.os_junk_files,
+                    )
+                    .await,
+                )
             }
             "cancel_scan_preview" => {
                 let a: PreviewIdArgs = parse(command, args)?;
@@ -193,13 +173,22 @@ impl DemoOperations {
             }
             "scan_volume_for_conflicts" => {
                 let a: ConflictScanArgs = parse(command, args)?;
+                let dest_path = match self.box_destination(&a.volume_id, &a.dest_path).await {
+                    Ok(Some(resolved)) => resolved.wire().into_owned(),
+                    Ok(None) => a.dest_path,
+                    Err(_) => {
+                        return answer(Err::<(), _>(VolumeScanError::Volume {
+                            error: VolumeError::NotFound(a.dest_path),
+                        }));
+                    }
+                };
                 answer(
                     e.scan_volume_for_conflicts_within(
                         Deadline::new(CONFLICT_CHECK_BUDGET),
                         a.check_id,
                         a.volume_id,
                         a.source_items,
-                        a.dest_path,
+                        dest_path,
                         a.source_volume_id,
                         a.source_paths.and_then(|texts| self.wire_paths(&texts).ok()),
                     )
@@ -225,14 +214,19 @@ impl DemoOperations {
             }
             "destination_write_access" => {
                 let a: DestArgs = parse(command, args)?;
-                if a.dest_volume_id != self.volume_id {
+                let Some(volume) = self.volumes.get(&a.dest_volume_id) else {
                     return ok(WriteAccess::Unknown);
-                }
-                // The desktop's `resolve_dest_path` with no `~` to expand (the volume has no
-                // local path); a box naming no place on the volume has no known access.
-                match anchor_at_root(self.volume.root(), &a.dest_path) {
-                    Ok(dest) => ok(self.volume.write_access_at(&dest).await),
-                    Err(_) => ok(WriteAccess::Unknown),
+                };
+                // With no `..`, the desktop's `resolve_dest_path` with no `~` to expand (the volume
+                // has no local path); a box naming no place on the volume has no known access.
+                let dest = match self.box_destination(&a.dest_volume_id, &a.dest_path).await {
+                    Ok(Some(resolved)) => Some(resolved),
+                    Ok(None) => anchor_at_root(volume.root(), &a.dest_path).ok(),
+                    Err(_) => None,
+                };
+                match dest {
+                    Some(dest) => ok(volume.write_access_at(&dest).await),
+                    None => ok(WriteAccess::Unknown),
                 }
             }
             "resolve_write_conflict" => {
@@ -257,6 +251,12 @@ impl DemoOperations {
                     e.answer_locked_sources(&OperationId::from_wire(a.operation_id), a.answer);
                 ok(outcome)
             }
+            "answer_unopenable_archive" => {
+                let a: UnopenableArchiveArgs = parse(command, args)?;
+                let outcome: UnopenableArchiveAnswerOutcome =
+                    e.answer_unopenable_archive(&OperationId::from_wire(a.operation_id), a.answer);
+                ok(outcome)
+            }
             // The page has one volume, so every path's space is its space.
             "get_volume_space" => {
                 let _: PathArgs = parse(command, args)?;
@@ -269,6 +269,14 @@ impl DemoOperations {
             other => Err(Value::String(format!("the demo doesn't answer `{other}`"))),
         }
     }
+
+    /// A copy or move's two ends as the engine takes them: the sources as the rows they are, and
+    /// the destination box with a typed `..` resolved.
+    async fn transfer_ends(&self, args: &TransferArgs) -> Result<(Vec<AppPathBuf>, String), WriteOperationError> {
+        let sources = self.wire_paths(&args.source_paths)?;
+        let dest_path = self.transfer_destination(&args.dest_volume_id, &args.dest_path).await?;
+        Ok((sources, dest_path))
+    }
 }
 
 #[derive(Deserialize)]
@@ -279,15 +287,6 @@ struct TransferArgs {
     dest_volume_id: String,
     dest_path: String,
     config: Option<VolumeCopyConfig>,
-    initiator: Initiator,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MoveFilesArgs {
-    sources: Vec<String>,
-    destination: String,
-    config: Option<WriteOperationConfig>,
     initiator: Initiator,
 }
 
@@ -388,6 +387,13 @@ struct ResolveConflictArgs {
 struct LockedArgs {
     operation_id: String,
     answer: LockedSourcesAnswer,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UnopenableArchiveArgs {
+    operation_id: String,
+    answer: UnopenableArchiveAnswer,
 }
 
 #[derive(Deserialize)]

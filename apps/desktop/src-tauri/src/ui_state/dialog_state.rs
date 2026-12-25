@@ -5,7 +5,7 @@
 //! in `resources/mod.rs`; no manual tracking needed for those.
 //!
 //! The frontend registers all known soft dialog IDs at startup via
-//! `register_known_dialogs`, so the MCP "available dialogs" resource
+//! `register_known_dialogs` (`commands/known_dialogs.rs`), so the MCP "available dialogs" resource
 //! stays in sync with the actual Svelte components automatically.
 
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -38,8 +38,8 @@ pub struct KnownDialog {
 pub struct SoftDialogTracker {
     open: RwLock<Vec<String>>,
     known: RwLock<Vec<KnownDialog>>,
-    /// Whether the main window's frontend has registered since launch: a one-way latch, so a
-    /// reload (which registers again) never reads as "not mounted".
+    /// Whether the main window's frontend has registered: a latch a reload never resets (it
+    /// registers again), reset only when the window is destroyed in the background.
     registered: AtomicBool,
 }
 
@@ -98,6 +98,16 @@ impl SoftDialogTracker {
         self.registered.load(Ordering::SeqCst)
     }
 
+    /// The main window went away whole while Cmdr keeps running (`background/`): nothing is on
+    /// screen, and nothing listens until a rebuilt window's frontend registers again, so a
+    /// question asked meanwhile answers `noWindow` at once.
+    pub fn forget_frontend(&self) {
+        #[cfg(test)]
+        crate::test_support::note_effect("dialogs forgotten");
+        self.forget_open();
+        self.registered.store(false, Ordering::SeqCst);
+    }
+
     pub fn get_known_dialogs(&self) -> Vec<KnownDialog> {
         self.known.read_ignore_poison().clone()
     }
@@ -121,27 +131,6 @@ pub fn notify_dialog_closed(app: AppHandle, dialog_type: String) {
     }
 }
 
-/// Tauri command: frontend registers all known soft dialog types at startup.
-#[tauri::command]
-#[specta::specta]
-pub fn register_known_dialogs(app: AppHandle, dialogs: Vec<KnownDialog>) {
-    if let Some(tracker) = app.try_state::<SoftDialogTracker>() {
-        // Startup means nothing is on screen yet. Clearing here is what stops a
-        // reloaded webview's orphaned entry from blocking file operations forever.
-        tracker.forget_open();
-        tracker.register_known(dialogs);
-    }
-    // The archive-password mirror is the same shape of orphan: a reload never
-    // fires the dismiss half, and a stale prompt would let `unlock`
-    // answer a question nobody is asking.
-    if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
-        store.clear();
-    }
-    // The question that window showed can't be answered now, and its wait would otherwise run out
-    // the whole expiry.
-    crate::tools::ask::window_reloaded(&app);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +150,22 @@ mod tests {
         tracker.close("about");
         assert_eq!(tracker.get_open_types().len(), 1);
         assert!(tracker.get_open_types().contains(&"transfer-confirmation".to_string()));
+    }
+
+    /// Background mode destroyed the main window: nothing is on screen, and a question asked
+    /// before a rebuilt window registers must answer `noWindow` at once.
+    #[test]
+    fn forgetting_the_frontend_clears_dialogs_and_the_registered_latch() {
+        let tracker = SoftDialogTracker::new();
+        tracker.register_known(Vec::new());
+        tracker.open("transfer-progress".to_string());
+
+        tracker.forget_frontend();
+
+        assert!(tracker.get_open_types().is_empty());
+        assert!(!tracker.frontend_registered());
+        tracker.register_known(Vec::new());
+        assert!(tracker.frontend_registered(), "a rebuilt window registers again");
     }
 
     #[test]

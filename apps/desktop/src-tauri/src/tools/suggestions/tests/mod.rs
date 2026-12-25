@@ -18,6 +18,7 @@ mod propose;
 mod read;
 mod server;
 
+use cmdr_operation_log::types::Initiator;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -145,7 +146,7 @@ fn apply_over(
     facts: &VolumeFacts,
 ) -> Result<super::propose::ProposeReport, ApplyRefusal> {
     let planned = plan_sweep(call, NOW, facts).expect("the call is valid");
-    apply_planned_sweep(conn, index, planned, None, NOW)
+    apply_planned_sweep(conn, index, planned, None, Initiator::Agent, NOW)
 }
 
 /// The boot disk, live: where every path the shape tests use resolves.
@@ -153,6 +154,16 @@ fn local_facts() -> VolumeFacts {
     VolumeFacts {
         volumes: vec![volume("root", VolumeKind::Local, "/", true)],
         mount_areas: vec!["/Volumes".to_string()],
+    }
+}
+
+/// [`local_facts`] with the boot disk where this machine's is (`C:/` on Windows), for a call
+/// naming the real home folder (`~`).
+fn boot_disk_facts() -> VolumeFacts {
+    let root = cmdr_fs::mount_layout::boot_volume_root();
+    VolumeFacts {
+        volumes: vec![volume("root", VolumeKind::Local, &root, true)],
+        ..local_facts()
     }
 }
 

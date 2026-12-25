@@ -4,6 +4,7 @@
 //! async streaming is in streaming.rs.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -13,6 +14,8 @@ use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
 use crate::Inner;
 use crate::cached_listing::CachedListing;
+use crate::listing_id::ListingId;
+use crate::lookup_error::ListingLookupError;
 use crate::pane_selection::PaneSelection;
 use crate::selection_remap::{carry_names, land_names, remap_across_views};
 use crate::visible_rows::VisibleRows;
@@ -27,7 +30,7 @@ use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 impl Inner {
     /// Ends a directory listing: the cache entry and its pending diffs, then
     /// every observer (the change watch among them).
-    pub(crate) fn list_directory_end(&self, listing_id: &str) {
+    pub(crate) fn list_directory_end(&self, listing_id: &ListingId) {
         // Remove and discard publication under the mutation lock (cache then queue).
         self.write_cache().remove(listing_id);
 
@@ -36,7 +39,24 @@ impl Inner {
         // is still there lets a racing arm re-take what this just gave back. The
         // change watch disarms here too, so an event landing in the gap finds no
         // listing to patch.
-        self.listing_closed(&super::listing_id::ListingId::new(listing_id));
+        self.listing_closed(listing_id);
+    }
+
+    /// Ends every listing at once, for a frontend that went away whole (the main window
+    /// destroyed while Cmdr keeps running): no pane will ever send their `list_directory_end`,
+    /// and their watchers would keep re-reading folders nobody shows. Every read still in
+    /// flight is cancelled first, so none lands a listing after the sweep, then each cached
+    /// listing ends the way a pane's close ends it. Returns how many listings it ended.
+    pub(crate) fn end_all_listings(&self) -> usize {
+        let in_flight: Vec<ListingId> = self.streaming.read_ignore_poison().keys().cloned().collect();
+        for listing_id in &in_flight {
+            self.cancel_listing(listing_id);
+        }
+        let cached: Vec<ListingId> = self.cache.read_ignore_poison().keys().cloned().collect();
+        for listing_id in &cached {
+            self.list_directory_end(listing_id);
+        }
+        cached.len()
     }
 
     /// Commits visibility and remaps the cursor and selection under one lock.
@@ -46,7 +66,7 @@ impl Inner {
     /// range plus its exceptions comes back as one (`selection_remap.rs`).
     pub(crate) fn set_listing_include_hidden(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         expected_sequence: Option<u64>,
         cursor_filename: Option<&str>,
@@ -91,42 +111,6 @@ impl Inner {
 // On-demand virtual scrolling API (cache accessors)
 // ============================================================================
 
-/// Why a listing accessor couldn't answer: gone, or a guarded row space changed.
-///
-/// Typed so the frontend can tell a pane whose listing went away (and re-list it)
-/// from stale row indices, without reading a message. The cache lock recovers
-/// from poison rather than refusing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type, thiserror::Error)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum ListingLookupError {
-    /// Ended by its pane, never started, or reclaimed by the orphan reaper.
-    #[error("listing {listing_id} isn't cached")]
-    Gone {
-        /// The listing the caller asked for.
-        listing_id: String,
-    },
-    /// The supplied row space is not the committed listing state.
-    #[error("listing {listing_id} changed")]
-    Changed {
-        /// The listing whose rows changed.
-        listing_id: String,
-    },
-}
-
-impl ListingLookupError {
-    pub(crate) fn changed(listing_id: &str) -> Self {
-        Self::Changed {
-            listing_id: listing_id.to_string(),
-        }
-    }
-
-    pub(crate) fn gone(listing_id: &str) -> Self {
-        Self::Gone {
-            listing_id: listing_id.to_string(),
-        }
-    }
-}
-
 impl Inner {
     /// Runs `f` against a cached listing, or reports that it's gone.
     ///
@@ -135,7 +119,7 @@ impl Inner {
     /// still behind it.
     pub(crate) fn with_listing<R>(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         f: impl FnOnce(&CachedListing) -> R,
     ) -> Result<R, ListingLookupError> {
         let cache = self.reconciled_cache(&[listing_id]);
@@ -156,11 +140,11 @@ impl Inner {
     /// here well inside `ORPHAN_IDLE_WINDOW`; a listing whose pane leaked stops being
     /// named and is reaped as before. A returned id is a pane showing rows the backend
     /// can't serve, which the frontend answers by re-listing that folder.
-    pub(crate) fn keep_listings_alive(&self, listing_ids: &[String]) -> Vec<String> {
+    pub(crate) fn keep_listings_alive(&self, listing_ids: &[ListingId]) -> Vec<ListingId> {
         let cache = self.cache.read_ignore_poison();
         listing_ids
             .iter()
-            .filter(|id| match cache.get(id.as_str()) {
+            .filter(|id| match cache.get(id) {
                 Some(listing) => {
                     listing.touch();
                     false
@@ -174,7 +158,7 @@ impl Inner {
     /// Gets a range of entries from a cached listing.
     pub(crate) fn get_file_range(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         span: RowSpan,
         include_hidden: bool,
     ) -> Result<Vec<FileEntry>, ListingLookupError> {
@@ -189,7 +173,11 @@ impl Inner {
 
     /// Gets total count of entries in a cached listing.
     #[cfg(test)]
-    pub(crate) fn get_total_count(&self, listing_id: &str, include_hidden: bool) -> Result<usize, ListingLookupError> {
+    pub(crate) fn get_total_count(
+        &self,
+        listing_id: &ListingId,
+        include_hidden: bool,
+    ) -> Result<usize, ListingLookupError> {
         self.with_listing(listing_id, |listing| listing.rows(include_hidden).len())
     }
 
@@ -200,7 +188,7 @@ impl Inner {
     /// so a unique look-alike answers when the exact name doesn't (`row_of_any_spelling`).
     pub(crate) fn find_file_index(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         name: &str,
         include_hidden: bool,
     ) -> Result<Option<usize>, ListingLookupError> {
@@ -232,7 +220,7 @@ impl Inner {
     /// index they hold does not.
     pub(crate) fn get_file_beside(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         name: &str,
         side: RowBeside,
         include_hidden: bool,
@@ -254,7 +242,7 @@ impl Inner {
     /// Single pass over the listing's rows, O(rows + names). Returns only found names as keys.
     pub(crate) fn find_file_indices(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         names: &[String],
         include_hidden: bool,
     ) -> Result<HashMap<String, usize>, ListingLookupError> {
@@ -275,7 +263,7 @@ impl Inner {
     /// Gets a single file at the given index.
     pub(crate) fn get_file_at(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         index: usize,
         include_hidden: bool,
     ) -> Result<Option<FileEntry>, ListingLookupError> {
@@ -361,7 +349,7 @@ impl Inner {
     )]
     pub(crate) fn resort_listing(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         sort_by: SortColumn,
         sort_order: SortOrder,
         dir_sort_mode: DirectorySortMode,
@@ -426,7 +414,7 @@ impl Inner {
 }
 
 pub(super) fn check_expected(
-    listing_id: &str,
+    listing_id: &ListingId,
     listing: &CachedListing,
     expected: Option<u64>,
 ) -> Result<(), ListingLookupError> {
@@ -500,7 +488,7 @@ impl Inner {
     /// watcher insert renumbers rows and the old row numbers would name other files.
     fn with_guarded_pane_rows<R>(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         expected_sequence: u64,
         read: impl FnOnce(&VisibleRows<'_>) -> Result<R, ListingLookupError>,
@@ -521,7 +509,7 @@ impl Inner {
     /// The entries on the selected rows, in selection order. A row past the end
     /// refuses the whole read: it can only mean the rows moved under the caller.
     fn guarded_selected_rows<'a>(
-        listing_id: &str,
+        listing_id: &ListingId,
         rows: &VisibleRows<'a>,
         selected: &[usize],
     ) -> Result<Vec<&'a FileEntry>, ListingLookupError> {
@@ -533,7 +521,7 @@ impl Inner {
 
     pub(crate) fn get_selection_snapshot(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected_indices: &[usize],
         expected_sequence: u64,
@@ -556,7 +544,7 @@ impl Inner {
     /// [`get_selection_snapshot`](Self::get_selection_snapshot).
     pub(crate) fn get_selection_entries(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected_indices: &[usize],
         expected_sequence: u64,
@@ -576,7 +564,7 @@ impl Inner {
     /// so a 200k selection no longer clones and ships 200k entries (#1965).
     pub(crate) fn get_delete_selection(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected_indices: &[usize],
         expected_sequence: u64,
@@ -592,7 +580,7 @@ impl Inner {
     /// pane's rows are the committed ones: the multi-rename sheet's input.
     pub(crate) fn get_selection_names(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         include_hidden: bool,
         selected: Option<&[usize]>,
         expected_sequence: u64,
@@ -613,15 +601,15 @@ impl Inner {
     /// What a device backend asks when its event names an object the protocol alone
     /// can't place: "which of my storages is a pane showing?" Ids only, so nothing
     /// clones an open directory's entries to answer it.
-    pub(crate) fn volume_ids_with_listings(&self, prefix: &str) -> Vec<String> {
+    pub(crate) fn volume_ids_with_listings(&self, prefix: &str) -> Vec<VolumeId> {
         // Recover rather than answer empty: an empty answer reads as "no pane is
         // showing anything", which sends a device backend down the blanket-refresh
         // path for as long as the process lives.
         let cache = self.cache.read_ignore_poison();
 
-        let mut ids: Vec<String> = cache
+        let mut ids: Vec<VolumeId> = cache
             .values()
-            .filter(|listing| listing.volume_id.starts_with(prefix))
+            .filter(|listing| listing.volume_id.as_str().starts_with(prefix))
             .map(|listing| listing.volume_id.clone())
             .collect();
         ids.sort_unstable();
@@ -635,14 +623,14 @@ impl Inner {
     /// What a backend with nothing to subscribe to polls: one question per
     /// directory a pane shows. Paths only, so nothing clones an open
     /// directory's entries to answer it.
-    pub(crate) fn listing_paths_on_volume(&self, volume_id: &str) -> Vec<AppPathBuf> {
+    pub(crate) fn listing_paths_on_volume(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
         // Recover rather than answer empty, for the reason above: an empty
         // answer reads as "nothing is shown", which stops the poller.
         let cache = self.cache.read_ignore_poison();
 
         let mut paths: Vec<AppPathBuf> = cache
             .values()
-            .filter(|listing| listing.volume_id == volume_id)
+            .filter(|listing| listing.volume_id == *volume_id)
             .map(|listing| listing.path.as_path().to_owned())
             .collect();
         paths.sort_unstable();

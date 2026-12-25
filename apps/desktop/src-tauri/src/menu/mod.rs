@@ -17,7 +17,7 @@
 //!   `same_kind_menu_label`, `undo_trash_menu_label`), and `detach_word_for_volume_id`.
 //! - `menu_structure.rs` (macOS): the viewer window's native menu bar. Elsewhere the viewer page
 //!   draws its own (`get_viewer_menu_bar`).
-//! - `date_sort_menu.rs`: the header Sort by popup's pick event (`DateSortMenuPick`).
+//! - `header_sort_menu.rs`: the header popup's pick events (`DateSortMenuPick`, `FullColumnsPick`).
 //! - `item_states.rs`: `apply_menu_item_states` (the single writer of every main-menu item's
 //!   enabled state, over `cmdr_menu::enabled`), `set_menu_context`, and the macOS app-menu-bar swap
 //!   between main and viewer.
@@ -61,13 +61,14 @@ mod context_menu_live;
 #[cfg(target_os = "macos")]
 mod context_menu_slots;
 mod context_rows;
-mod date_sort_menu;
 #[cfg(target_os = "macos")]
 mod display_accelerators;
 mod file_context_menu;
 #[cfg(target_os = "macos")]
 mod file_provider_items;
 mod focused_field_edit;
+mod header_sort_menu;
+mod hidden_files;
 pub mod install;
 mod item_states;
 // `pub(crate)` for one helper: `dock::menu` builds its own `NSMenu` by hand (Tauri
@@ -111,11 +112,12 @@ use cmdr_menu::spec as menu_spec;
 
 use self::menu_spec::{Platform, display_accelerator_label};
 use crate::ignore_poison::IgnorePoison as _;
+use cmdr_menu::columns::{FullColumn, FullColumnSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU8};
+use std::sync::{Mutex, OnceLock};
 use tauri::{
-    Runtime,
+    AppHandle, Runtime,
     menu::{CheckMenuItem, Menu, MenuItem, Submenu},
 };
 
@@ -137,11 +139,12 @@ pub use context_menu_icons::lend_context_menu_icons;
 #[cfg(target_os = "macos")]
 pub use context_menu_live::{late_sink, lend_live_menu, next_generation};
 pub use context_rows::build_popup;
-pub use date_sort_menu::{DateSortMenuPick, PaneSide};
+pub use header_sort_menu::{DateSortMenuPick, FullColumnsPick, HeaderColumns, PaneSide};
 // On macOS the command builds its `FileContextInfo` through `context_menu_facts`, never by name.
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
 pub use file_context_menu::{build_context_menu, menu_label_name};
+pub(crate) use hidden_files::toggle_hidden_files;
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
@@ -170,7 +173,7 @@ pub use view_mode_items::{rebuild_view_mode_items, sync_view_mode_check_states};
 /// files") flipped a setting from the native menu. The menu click is the
 /// authoritative state change (see `menu/CLAUDE.md`), so the FE writes the new
 /// value into `listing.showHiddenFiles` rather than re-toggling. Also emitted
-/// from `commands/menu.rs` when the `toggle_hidden_files` IPC (the MCP
+/// from `menu/hidden_files.rs` when the `toggle_hidden_files` IPC (the MCP
 /// `toggle_hidden` tool) flips the same item.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
@@ -265,17 +268,18 @@ pub struct MenuContext {
     /// The focused pane's `listing_id` at the time the menu was shown, so a
     /// `tag-color:N` click can refresh that listing's cache after writing tags, and
     /// an "Open with" click can ask the listing's volume whether other apps can open
-    /// its paths. Empty when the caller has no listing (the tag still writes to disk,
+    /// its paths. `None` when the caller has no listing (the tag still writes to disk,
     /// and the launch goes ahead).
-    pub listing_id: String,
+    pub listing_id: Option<cmdr_listing::ListingId>,
 }
 
 /// The breadcrumb menu's Eject target (stored so on_menu_event can emit it): the volume's id +
-/// name. Populated by `show_breadcrumb_context_menu`.
+/// name, and the root the pane showed it at. Populated by `show_breadcrumb_context_menu`.
 #[derive(Clone, Default)]
 pub struct VolumeRowMenuContext {
     pub volume_id: String,
     pub volume_name: String,
+    pub volume_root: Option<String>,
 }
 
 /// A tracked menu-bar item: a command item, or a check item that also takes a custom shortcut
@@ -340,8 +344,14 @@ pub struct MenuItemEntry<R: Runtime> {
     pub label: String,
 }
 
+/// Puts the live words on the "Install “cmdr” command" item, which every bar build starts on its
+/// install wording. Returns at once; the filesystem is read elsewhere.
+pub(crate) type CommandLabelRefresh<R> = fn(&AppHandle<R>);
+
 /// Stores references to menu items and current context.
 pub struct MenuState<R: Runtime> {
+    /// Handed over by `install::at_startup` where a native bar is built.
+    pub(crate) command_label_refresh: OnceLock<CommandLabelRefresh<R>>,
     pub show_hidden_files: Mutex<Option<CheckMenuItem<R>>>,
     /// Per-pane view mode CheckMenuItems. Both pairs always exist; only the active
     /// pane's pair carries keyboard accelerators. See `rebuild_view_mode_items`.
@@ -423,6 +433,14 @@ pub struct MenuState<R: Runtime> {
     /// View > Show menu bar's check (Windows and Linux, which a page draws), as `sync_menu_show_menu_bar`
     /// last pushed the `appearance.menuBar` setting. No native item: only a page bar draws it.
     pub show_menu_bar_checked: AtomicBool,
+    /// View > Automatic column widths' check: whether the focused pane's tab is in auto, as
+    /// `update_auto_column_widths_menu` last pushed it. The page bar reads it; the native item
+    /// (a tracked row in `items`) is set from it by `sync_auto_column_widths_check`.
+    pub auto_column_widths_checked: AtomicBool,
+    /// View > Columns' checks: the focused pane's tab's visible Full-view columns, a
+    /// `FullColumnSet`'s bits, as `update_visible_columns_menu` last pushed them. The page bar reads
+    /// it; the native items (tracked rows in `items`) are set from it by `sync_visible_columns_checks`.
+    pub visible_columns: AtomicU8,
     /// Every shortcut `update_menu_accelerator` pushed onto a bar row, by menu id, as pushed (the
     /// frontend's spelling, `""` for unbound): what the page bar reads its rebinds from, through
     /// the same `rebound_row_key` door the native rebind takes.
@@ -523,6 +541,7 @@ pub struct ViewerHistoryAvailability {
 impl<R: Runtime> Default for MenuState<R> {
     fn default() -> Self {
         Self {
+            command_label_refresh: OnceLock::new(),
             show_hidden_files: Mutex::new(None),
             view_mode_full_left: Mutex::new(None),
             view_mode_brief_left: Mutex::new(None),
@@ -553,6 +572,8 @@ impl<R: Runtime> Default for MenuState<R> {
             pin_tab_pinned: AtomicBool::new(false),
             show_hidden_checked: AtomicBool::new(false),
             show_menu_bar_checked: AtomicBool::new(true),
+            auto_column_widths_checked: AtomicBool::new(true),
+            visible_columns: AtomicU8::new(FullColumnSet::DEFAULT.bits()),
             pushed_shortcuts: Mutex::new(HashMap::new()),
             page_bar: Mutex::new(page_bar::BarFeed::default()),
             page_context: Mutex::new(page_context::OpenPageMenu::default()),
@@ -675,6 +696,13 @@ impl<R: Runtime> MenuState<R> {
     pub fn has_native_bar(&self) -> bool {
         self.show_hidden_files.lock_ignore_poison().is_some()
     }
+
+    /// Runs the [`CommandLabelRefresh`] the startup build was handed.
+    fn refresh_command_label(&self, app: &AppHandle<R>) {
+        if let Some(refresh) = self.command_label_refresh.get() {
+            refresh(app);
+        }
+    }
 }
 
 /// A clone of the menu handle stored in `slot`, with the lock already released.
@@ -712,4 +740,51 @@ pub struct MenuItems<R: Runtime> {
     pub untracked_items: Vec<(&'static str, MenuItem<R>)>,
     /// Sort by submenu (disabled when not in explorer context)
     pub sort_submenu: Submenu<R>,
+}
+
+/// Sets View > Automatic column widths' native check from `MenuState.auto_column_widths_checked`.
+/// Found by id among the tracked items at call time, so a rebind's replacement is the one reached.
+/// Also what undoes muda's own toggle on a click: the check moves when the frontend's push lands.
+pub(crate) fn sync_auto_column_widths_check<R: Runtime>(menu_state: &MenuState<R>) {
+    let checked = menu_state
+        .auto_column_widths_checked
+        .load(std::sync::atomic::Ordering::Relaxed);
+    // A handle, so no lock is held across `set_checked`, which waits on the main thread.
+    let item = menu_state
+        .items
+        .lock_ignore_poison()
+        .get(AUTO_COLUMN_WIDTHS_ID)
+        .map(|entry| entry.item.clone());
+    let Some(TrackedItem::Check(item)) = item else {
+        return;
+    };
+    if let Err(e) = item.set_checked(checked) {
+        log::warn!(target: "menu", "Couldn't set the Automatic column widths check: {e}");
+    }
+}
+
+/// The focused tab's visible columns as `update_visible_columns_menu` last pushed them.
+pub(crate) fn visible_columns<R: Runtime>(menu_state: &MenuState<R>) -> FullColumnSet {
+    FullColumnSet::from_bits(menu_state.visible_columns.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Sets View > Columns' native checks from `MenuState.visible_columns`, the same way
+/// [`sync_auto_column_widths_check`] sets its one: found by id at call time, and what undoes muda's
+/// own toggle on a click.
+pub(crate) fn sync_visible_columns_checks<R: Runtime>(menu_state: &MenuState<R>) {
+    let visible = visible_columns(menu_state);
+    for column in FullColumn::ALL {
+        // A handle, so no lock is held across `set_checked`, which waits on the main thread.
+        let item = menu_state
+            .items
+            .lock_ignore_poison()
+            .get(column.menu_id())
+            .map(|entry| entry.item.clone());
+        let Some(TrackedItem::Check(item)) = item else {
+            continue;
+        };
+        if let Err(e) = item.set_checked(visible.contains(column)) {
+            log::warn!(target: "menu", "Couldn't set the {} column's check: {e}", column.word());
+        }
+    }
 }

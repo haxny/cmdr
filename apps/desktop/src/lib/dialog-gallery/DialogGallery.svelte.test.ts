@@ -35,7 +35,14 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(() => Promise.resolve(
 vi.mock('#lib/tauri-commands/index.js', () => ({
   DEFAULT_VOLUME_ID: 'root',
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
+  // Rename tag's live count and its suggestions.
+  countTagRename: vi.fn(() =>
+    Promise.resolve({ status: 'ok', data: { carrying: 0, carryingTarget: 0, mergeColor: null } }),
+  ),
+  cancelTagRenameCount: vi.fn(() => Promise.resolve()),
+  getTagSuggestions: vi.fn(() => Promise.resolve([])),
   // The disk-backed dialogs: scan preview, space, conflict lookups, suggestions.
+  checkHiddenLinks: vi.fn(() => Promise.resolve(null)),
   startScanPreview: vi.fn(() => Promise.resolve({ previewId: 'gallery-scan', cached: false })),
   cancelScanPreview: vi.fn(() => Promise.resolve()),
   // Change attributes' read, cancelled when its "Still reading" state closes.
@@ -49,6 +56,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onDirectoryDiff: vi.fn(() => Promise.resolve(() => {})),
   getVolumeSpace: vi.fn(() => Promise.resolve(null)),
   listSavedServers: vi.fn(() => Promise.resolve([])),
+  listSshConfigHosts: vi.fn(() => Promise.resolve([])),
   findFileIndex: vi.fn(() => Promise.resolve(null)),
   getFileAt: vi.fn(() => Promise.resolve(null)),
   getAiStatus: vi.fn(() => Promise.resolve('unavailable')),

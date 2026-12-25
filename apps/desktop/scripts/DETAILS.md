@@ -26,8 +26,11 @@ For `pnpm dev` launches the wrapper exports `CMDR_MCP_ENABLED=1` unless the env 
 silently dead across dev sessions: the FE persists `developer.mcpEnabled: false` (the registry default) as an explicit
 saved value on first run, and that saved `false` then beats the debug-build-on default (`cfg!(debug_assertions)` in
 `mcp/config.rs`) at every later launch. `mcp/config.rs::from_settings_and_env` reads `CMDR_MCP_ENABLED` ahead of the
-setting, so the export wins; `CMDR_MCP_ENABLED=0` still exercises the off path. The deeper fix — not persisting registry
-defaults as explicit choices — is a known settings-store follow-up (see `src-tauri/src/settings/DETAILS.md`).
+setting, so the export wins; `CMDR_MCP_ENABLED=0` still exercises the off path, and `CMDR_MCP_ENABLED=` (set, empty)
+skips the export and lets the stored `agents.enabled` and `developer.mcpEnabled` decide, to try the switches themselves.
+Release builds ignore the variable entirely (`src-tauri/src/settings/agent_access.rs`, one rule over `E2E_HONORED`). The
+deeper fix — not persisting registry defaults as explicit choices — is a known settings-store follow-up (see
+`src-tauri/src/settings/DETAILS.md`).
 
 ### Dev answers the terminal question for the app (`CLICOLOR_FORCE=1`)
 
@@ -41,6 +44,26 @@ out, so `pnpm dev > log.txt` keeps its colors while `pnpm dev 2> log.txt` doesn'
 The same move happens one layer down: the Tauri CLI hands cargo `--color always`. Dev only, because a build launches no
 app, and forcing color on the tools a build runs would put escape sequences into a captured `pnpm build > build.log`.
 How the app reads it (and `NO_COLOR` outranking it): `src-tauri/src/logging/DETAILS.md` § "Terminal target column".
+
+### A local release build signs like a release when it can
+
+For a macOS `tauri build` that bundles, the wrapper reads `security find-identity -v -p codesigning` and the
+`signingIdentity` in `src-tauri/tauri.macos.conf.json`, asks `local-release-signing.ts`, and passes what it returns as
+one more `-c` overlay (Tauri merges `-c` files in order, so it lands after the caller's):
+
+- **The Developer ID identity is in the keychain**: `Entitlements.release.plist` plus `macos/embedded.provisionprofile`
+  as `Contents/embedded.provisionprofile`, the same pair the release pipeline's `sign` job adds. So a locally built
+  release uses the real keychain grant store, the one users get (`docs/specs/agent-grants-plan.md` § 7).
+- **It isn't**: `signingIdentity` becomes "Cmdr Dev" (ad hoc when that's missing too) with the empty
+  `Entitlements.plist`, and one line says the build has no agent grant store. Why not the keys anyway: AMFI kills at
+  launch a bundle that claims them without a profile listing its signing certificate (exit 137).
+- **Untouched**: `--no-bundle` (CI's compile job and every E2E build sign nothing here), `CMDR_E2E_BUILD`, non-macOS,
+  and an `APPLE_SIGNING_IDENTITY` naming another identity (Tauri honors that env over the config).
+
+Proved on 2026-12-20 (macOS 27.2.1, Tauri CLI 2.13.1): `pnpm tauri build --target aarch64-apple-darwin --bundles app` on
+a Mac with the Developer ID identity printed the signing line, and the bundle held exactly the three release keys and
+the profile. How the signing and the profile fit together: `docs/guides/apple-signing-and-notarization.md` § "Notarizing
+a local build".
 
 ## The llama-server fetch
 
@@ -68,6 +91,9 @@ the Playwright lane's stamped binary when it matches the tree, builds it otherwi
 command and the fingerprint inputs stay in Go (`scripts/check/checks/e2e-build.go`), so the capture and the lane can't
 disagree about staleness, and no entry point (`i18n:shots`, `i18n:shots:no-couple`, `i18n:shots:overflow`,
 `marketing:shots`) can launch an old binary.
+
+The Linux capture (`pnpm i18n:shots:linux`) follows the same rule on its own lane: `e2e-linux.sh` builds the Linux
+lane's binary in Docker, always, and hands it over in `TAURI_BINARY`. `capture-host.ts` is where the two systems part.
 
 One binary serves both runs. Every E2E build carries the capture instrumentation inert, and the launch turns it into a
 capture with `CMDR_I18N_CAPTURE=1` beside `CMDR_E2E_MODE=1` (`src/lib/app-mode.ts`). The lane also runs the capture's
@@ -165,6 +191,20 @@ Four things about it are load-bearing:
 
 The two locale generators emit `#[rustfmt::skip]`, so they own their layout and need no Rust toolchain.
 
+## Setting link names
+
+`gen-setting-links.ts` writes `apps/website/src/lib/setting-links.generated.json`: every setting with a row in the
+Settings window, by section, with its English label. The website's page for setting links shows them
+(`apps/website/DETAILS.md` § Links to a setting).
+
+- It parses the registry through the defaults manifest's helpers, for the same reason, and throws on an entry it can't
+  read, so a setting never drops off the page unnoticed.
+- "Has a row" means not `hidden`, and not behind a capability only debug builds have (`DEV_BUILD_CAPABILITIES`). A
+  setting that only some OSes show is in.
+- A label with a `{platform, select}` block keeps an OS's own wording only where it differs.
+- A section name that matches no `settings.section.*` title is an error: the registry holds the name as an id, and the
+  page shows it as the title.
+
 ## The frontend SBOM plugin
 
 `vite-frontend-sbom.ts` is a Vite plugin `vite.config.js` loads only under `CMDR_FRONTEND_SBOM=1`, in the client build
@@ -217,9 +257,12 @@ modules). Flags and output: `docs/i18n/termbase.md` § Tooling; the translator-f
 Decision: `i18n:apply` takes several locales (`--lang a,b` / `all`) but writes all or none. **Why:** one translator
 working a 13-locale batch needed 13 calls (the worktree guard refuses a shell loop), while a fan-out's parallel
 translators still each pass only their own tag, so they can't race; all-or-none keeps a multi-locale run from landing
-half. Decision: a per-OS entry may omit branches, which keep what that OS reads now. **Why:** the `macos` branch stays
-as it is unless it's wrong (`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each
-retyped it, or rebuilt it from helpers, to change the other two.
+half. An overlay in the same call as its base (`es-419` with `es`) is planned after it, against the base's planned text,
+in whichever order they're named: checked against the text on disk, a fresh fork got the old `sourceHash` and read as
+stale, and the identical-to-its-base rule judged the wrong words. Decision: a per-OS entry may omit branches, which keep
+what that OS reads now. **Why:** the `macos` branch stays as it is unless it's wrong
+(`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each retyped it, or rebuilt it from
+helpers, to change the other two.
 
 Two i18n checks read a reasoned allowlist JSON beside them: `i18n-term-consistency-allowlist.json` (accepted splits) and
 `i18n-quoted-labels-allowlist.json` (a quote naming another app's control on one OS branch,

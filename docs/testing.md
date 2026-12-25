@@ -123,14 +123,16 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
   resolution): a Kani proof over every input up to a bound, when the decision is allocation-free over enums, integers,
   or short byte strings. See `tooling/testing.md` § "Kani proofs". Unicode, I/O, and big parsers stay with proptest and
   fuzzing
-- **A property that must be able to fail** (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test): a
-  failing mutant on record beside it (`*.mutants.json`), enforced by `mutant-records` and `property-mutants`. See
-  `scripts/check/checks/DETAILS.md` § "Property mutants". Example tests stay with `cargo mutants` triage
+- **A property that must be able to fail** (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test, a
+  replayed seed list's judge): a failing mutant on record beside it (`*.mutants.json`), enforced by `mutant-records` and
+  `property-mutants`. See `scripts/check/checks/DETAILS.md` § "Property mutants". Example tests stay with
+  `cargo mutants` triage
 - **An ordering of write operations nobody wrote** (a fault, cancel, or dropped session at one exact call, across a
   backend pair, zips included): the generated-sequences fuzz target, `write_sequences`. It covers the volume engine on
-  `InMemoryVolume` doubles, ❌ not real backend bytes (Docker suites, hardware) or the local-disk engine (the grids). A
-  finding comes back as a shrunk program that becomes a seed plus a plain test beside the code:
-  `crates/cmdr-operations/src/fuzzing/DETAILS.md` § "A finding, start to end"
+  `InMemoryVolume` doubles, ❌ not real backend bytes (Docker suites, hardware). Copies, moves, and their undo on the
+  local disk have generated programs of their own, whose seeds replay on every land and whose hunt runs by hand
+  (`crates/cmdr-operations/src/fuzzing/local/DETAILS.md`). A finding comes back as a shrunk program that becomes a seed
+  plus a plain test beside the code: `crates/cmdr-operations/src/fuzzing/DETAILS.md` § "A finding, start to end"
 - **A race between threads** (cancel versus finish, a flush versus its writer): a Shuttle test (`shuttle_*`), see
   `docs/tooling/testing.md` § "Shuttle". Ordinary tests only see the interleavings the machine happens to produce
 - **State machine transition**: Rust unit test, **drive via the public interface**, not by setting the atomic directly
@@ -201,10 +203,11 @@ with its neighbors.
 
 Every store that resolves its data dir without an `AppHandle` (favorites, the icon disk cache, install ids, settings
 early-loads, the pane-state read) goes through `config::standalone_app_data_dir()`. Under `cfg(test)`, with
-`CMDR_DATA_DIR` unset, that's a per-process scratch dir under `$TMPDIR/cmdr-unit-test-data/`, so no test can read or
-write the developer's real one. ❌ Never resolve `dirs::data_dir()` plus the bundle id at a call site: `volumes::tests`
-once seeded the real `favorites.json` through `list_locations()` that way. A test that asserts on a store's contents
-still isolates it with its own `TestDir`; the scratch dir is a floor, not a fixture.
+`CMDR_DATA_DIR` unset, that's a folder in the test process's own scratch root (`config::temp_root()`, removed when the
+process exits), so no test can read or write the developer's real one. ❌ Never resolve `dirs::data_dir()` plus the
+bundle id at a call site: `volumes::tests` once seeded the real `favorites.json` through `list_locations()` that way. A
+test that asserts on a store's contents still isolates it with its own `TestDir`; the scratch dir is a floor, not a
+fixture.
 
 ## Secret-store isolation (Rust)
 
@@ -251,6 +254,15 @@ let volume = LocalPosixVolume::new("Test", &dir);
   immediately and takes the directory with it. A helper that builds a file inside one has to hand the `TestDir` back
   alongside the path (`error_reporter/tail_walker.rs::write_tmp` returns `(TestDir, PathBuf)`), or a struct fixture has
   to hold it in a `_dir` field (`archive/volume_test.rs::TestArchive`).
+- **A handle that never drops never cleans up.** A `Box::leak`, a `mem::forget`, or a `static` holding one leaves its
+  directory on every run: put the owner in the fixture struct instead. Two quieter ways to the same leak: a detached
+  thread that recreates the folder after the drop, and a drop that can't remove it (an open-file limit still cut, a
+  folder left unwritable), which says nothing.
+- **App code that writes to `config::temp_root()`** (a fallback folder no test pointed elsewhere) lands in the test
+  process's own scratch root, which goes when the process exits. ❌ Don't reach for `std::env::temp_dir()` there.
+- **CI warns about every `cmdr-*` and `cmdr_*` a passing run left** in the temp folder
+  (`scripts/check/checks/temp-leftovers.go`), in `rust-tests` and `svelte-tests`, on GitHub's own machines. A test that
+  returns early as root hides its leak from Linux as root, so look at a Mac's or a normal user's temp folder too.
 - **`label` is cosmetic**: it names the directory readably in `/tmp` while it lives. Don't add a PID, a UUID, or a
   thread id to it; the random suffix already covers uniqueness, and a hand-rolled one only makes the name longer.
 - It derefs to `Path` **and** implements `AsRef<Path>`, so `dir.join(…)`, `dir.to_string_lossy()`, and a generic
@@ -887,7 +899,9 @@ entry needs a real "we can't make this faster" justification, not convenience.
 These modules have invested test infrastructure. New code here must keep that bar:
 
 - **`crates/cmdr-operations/src/`**: `state_tests.rs` has 30+ tests pinning every state-machine transition. Pattern:
-  `cancel_write_operation` through the public interface, never via direct atomic mutation.
+  `cancel_write_operation` through the public interface, never via direct atomic mutation. A transfer cell against a
+  live server goes in its own target, `crates/cmdr-operations/tests/backend_suites/`, unless it needs the app
+  (`crates/cmdr-operations/DETAILS.md` § "The backend suites").
 - **`crates/cmdr-index/src/indexing/`**: `IndexPhase` lifecycle tests in indexing/mod.rs require a real `IndexStore`
   (use `tempdir`-backed) and a dedicated test mutex (INDEXING is global).
 - **`apps/desktop/src-tauri/src/file_viewer/`**: `SearchStatus` transitions through `search_cancel` are subtle (the
@@ -901,18 +915,18 @@ E2E test hooks split along two axes:
 
 - **Hard hooks** (binary shape) live behind Cargo features:
   - `playwright-e2e`: feature-gated Tauri commands (`inject_listing_error`, `set_test_throttle`,
-    `set_test_rollback_throttle`, `set_test_scan_preview_delay`, `flush_file_watcher`, `force_agent_wake`,
-    `stage_agent_rollup`) and the tauri-plugin-playwright socket bridge. `force_agent_wake` is the worked example of why
-    the split exists: it REPLACES the proactive loop's timer, which a soft hook may never do. It also narrows the wake
-    to the folder it staged, so the indexer's own rollups can't join the digest; `stage_agent_rollup` stages one without
-    waking, which is how a spec proves that. Its `quiet` argument picks which script the wake's fake assistant plays
-    (the ordinary reply, or the `nothing_to_suggest` call that makes a wake delete its own thread); the flag is sticky,
-    so a spec wanting an ordinary wake afterwards passes it explicitly. It also forwards `cmdr-nfs/playwright-e2e`,
-    under which `CMDR_NFS_PORTMAP_PORT` moves where every `NfsServer::new` asks the portmapper (the NFS Docker fixture's
-    `rpcbind` is on 15480, and 111 on a Mac takes root); `crates/cmdr-nfs/DETAILS.md` § "The E2E portmapper override".
-    And `cmdr-index/playwright-e2e`, under which the media index runs on `FakeVisionBackend` off macOS, so the
-    image-indexing specs keep running on Linux, where a shipped build has no image engine
-    (`media_index/scheduler/lifecycle.rs::platform_backends`).
+    `set_test_rollback_throttle`, `set_test_scan_preview_delay`, `set_test_tag_read_delay`, `flush_file_watcher`,
+    `force_agent_wake`, `stage_agent_rollup`) and the tauri-plugin-playwright socket bridge. `force_agent_wake` is the
+    worked example of why the split exists: it REPLACES the proactive loop's timer, which a soft hook may never do. It
+    also narrows the wake to the folder it staged, so the indexer's own rollups can't join the digest;
+    `stage_agent_rollup` stages one without waking, which is how a spec proves that. Its `quiet` argument picks which
+    script the wake's fake assistant plays (the ordinary reply, or the `nothing_to_suggest` call that makes a wake
+    delete its own thread); the flag is sticky, so a spec wanting an ordinary wake afterwards passes it explicitly. It
+    also forwards `cmdr-nfs/playwright-e2e`, under which `CMDR_NFS_PORTMAP_PORT` moves where every `NfsServer::new` asks
+    the portmapper (the NFS Docker fixture's `rpcbind` is on 15480, and 111 on a Mac takes root);
+    `crates/cmdr-nfs/DETAILS.md` § "The E2E portmapper override". And `cmdr-index/playwright-e2e`, under which the media
+    index runs on `FakeVisionBackend` off macOS, so the image-indexing specs keep running on Linux, where a shipped
+    build has no image engine (`media_index/scheduler/lifecycle.rs::platform_backends`).
   - `virtual-mtp`: virtual MTP device with deterministic fixtures.
   - `smb-e2e`: virtual SMB hosts injected into mDNS discovery.
 
@@ -971,6 +985,12 @@ E2E test hooks split along two axes:
   transfer is still counting (`background-while-scanning.spec.ts`). Fixture trees are tiny and `data-scan-state` signals
   "counting done", the opposite of what such a test needs. `set_test_scan_preview_delay` overrides it per test, which is
   what the spec uses; the var is the process-wide fallback.
+- **`CMDR_E2E_TAG_READ_DELAY_MS`** (honored by dev and `playwright-e2e` builds only, no E2E-mode gate, so
+  `CMDR_E2E_TAG_READ_DELAY_MS=1000 pnpm dev` works; a shipped release build never reads it): a sleep before each 500-row
+  chunk of a listing's whole-folder tag read (the sweep and a Tags sort's hold, both through `AppTags::read_tags`), so
+  "Reading tags…" stays on screen long enough to look at and to press Escape in
+  (`apps/desktop/src-tauri/src/test_mode/tag_read_delay.rs`). The visible-range read and the watcher are never slowed.
+  Read once per process; `set_test_tag_read_delay` overrides it per test.
 - **`CMDR_E2E_WALK_THROTTLE_MS`** (no E2E-mode gate; the variable alone is enough): Per-directory sleep before a
   search's COVER walk reads one, so a spec has a window in which to watch a live search still running
   (`search-walk-handoff.spec.ts`). Background scans are never throttled. Read in
@@ -1002,6 +1022,8 @@ E2E test hooks split along two axes:
 - **`set_test_throttle(ms)`**: Mid-run override of `CMDR_E2E_COPY_THROTTLE_MS`, so it paces copies and archive edits
   alike; clears with `null`.
 - **`set_test_rollback_throttle(ms)`**: Mid-run override of `CMDR_E2E_ROLLBACK_THROTTLE_MS`; clears with `null`.
+- **`set_test_tag_read_delay(ms)`**: Mid-run override of `CMDR_E2E_TAG_READ_DELAY_MS`; clears with `null`, `0` pins no
+  delay. Clear it in a `finally` (`column-tags-attributes.spec.ts`).
 - **`flush_file_watcher()`**: Synchronously re-reads every active watch, bypassing debouncer + FSEvents latency.
 - **`inject_listing_error()`**: Inject an IoError into a volume's next list_directory for retry coverage.
 - **`fail_next_brief_column_widths(count)`**: Fail the next `count` Brief column-width computations, so a spec can watch

@@ -31,13 +31,33 @@
   "@ui.loadingIcon.cancelHint": {
     "sourceHash": "d3b5941"
   },
+  "ui.toolAsk.pathWrite.trash.title": "{platform, select, windows {¿Mover a la Papelera de reciclaje?} other {¿Mover al basurero?}}",
+  "@ui.toolAsk.pathWrite.trash.title": {
+    "sourceHash": "b503510"
+  },
+  "ui.toolAsk.pathWrite.trash.body": "{platform, select, windows {Esto mueve {countText} {count, plural, one {elemento} many {elementos} other {elementos}} a la Papelera de reciclaje.} other {Esto mueve {countText} {count, plural, one {elemento} many {elementos} other {elementos}} al basurero.}}",
+  "@ui.toolAsk.pathWrite.trash.body": {
+    "sourceHash": "4221cdb"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} se queda donde está, y puede que haya más.} one {{first} y {moreText} más se quedan donde están, y puede que haya más.} many {{first} y {moreText} más se quedan donde están, y puede que haya más.} other {{first} y {moreText} más se quedan donde están, y puede que haya más.}} Cmdr no pudo comprobarlo todo de antemano. En un movimiento así, los datos privados, los enlaces y parte del código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "bce62c4"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Puede que algunos elementos se queden donde están. Cmdr no pudo comprobarlo todo de antemano, y en un movimiento así, los datos privados, los enlaces y parte del código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "0119f9d"
+  },
+  "ui.toolAsk.rollback.rest": "Una parte ya se revirtió, así que ahora se revierte el resto.",
+  "@ui.toolAsk.rollback.rest": {
+    "sourceHash": "9d83ffa"
+  },
   "ui.dialogBoundary.closedToast": "Ese diálogo tuvo un problema, así que lo cerramos. Inténtalo de nuevo.",
   "@ui.dialogBoundary.closedToast": {
     "sourceHash": "ec54fee"
   },
-  "ui.startedElsewhere.agent": "Ask Cmdr inició esto.",
+  "ui.startedElsewhere.agent": "Un agente inició esto.",
   "@ui.startedElsewhere.agent": {
-    "sourceHash": "0f61531"
+    "sourceHash": "3b3dfd0"
   },
   "ui.startedElsewhere.aiClient": "Un cliente de IA inició esto.",
   "@ui.startedElsewhere.aiClient": {

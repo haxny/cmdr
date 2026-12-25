@@ -12,16 +12,16 @@ import { listDirectoryStart } from '#lib/tauri-commands/file-listing' // wrong: 
 
 `index.ts` barrel-re-exports per-domain sub-files: `file-listing.ts`, `file-viewer.ts`, `file-actions.ts`,
 `favorites.ts`, `icons.ts`, `app-state.ts`, `write-operations.ts`, `rename.ts`, `storage.ts`, `networking.ts`, `mtp.ts`,
-`licensing.ts`, `settings.ts`, `logging.ts`, `tab.ts`, `date-sort-menu.ts`, `function-key-bar.ts`, `clipboard-files.ts`,
-`git.ts`, `go-to-path.ts`, `tags.ts`, `updates.ts`, `debug.ts`, `usage.ts`, `dock.ts`, `function-keys.ts`,
-`notifications.ts`, `crash-reporter.ts`, `managed-policy.ts`, `themes.ts`, `data-wipe.ts`, `cli-command.ts`,
-`in-page-menus.ts`, `open-rules.ts`, `attributes.ts`, plus mostly-event modules (some carry commands): `indexing.ts`,
-`ai.ts`, `appearance.ts`, `menu-events.ts`, `directory-watcher.ts`, `native-drag.ts`, `quick-look.ts`, `downloads.ts`,
-`reveal.ts`, `restricted-paths.ts`, `dialog-events.ts`, `security-notices.ts`, `state-recovery.ts`. `ipc-types.ts` holds
-`TimedOut<T>` and the last-resort `throwIpcError`. `listing-gone.ts` is the listing reads' typed `gone` / `changed`
-refusal (`asListingLookupError` reads it back); `onListingGone` lets the pane showing that listing re-list
-(`file-explorer/pane/listing/listing-liveness.ts`). DETAILS.md has the per-file contents and the "where to put a new
-command" routing map.
+`licensing.ts`, `settings.ts`, `logging.ts`, `tab.ts`, `header-sort-menu.ts`, `function-key-bar.ts`,
+`clipboard-files.ts`, `git.ts`, `go-to-path.ts`, `tags.ts`, `updates.ts`, `debug.ts`, `usage.ts`, `dock.ts`,
+`function-keys.ts`, `notifications.ts`, `crash-reporter.ts`, `managed-policy.ts`, `themes.ts`, `data-wipe.ts`,
+`cli-command.ts`, `in-page-menus.ts`, `open-rules.ts`, `attributes.ts`, plus mostly-event modules (some carry commands):
+`indexing.ts`, `ai.ts`, `appearance.ts`, `menu-events.ts`, `directory-watcher.ts`, `native-drag.ts`, `quick-look.ts`,
+`downloads.ts`, `reveal.ts`, `settings-link.ts`, `restricted-paths.ts`, `dialog-events.ts`, `security-notices.ts`,
+`state-recovery.ts`. `ipc-types.ts` holds `TimedOut<T>` and the last-resort `throwIpcError`. `listing-gone.ts` is the
+listing reads' typed `gone` / `changed` refusal (`asListingLookupError` reads it back); `onListingGone` lets the pane
+showing that listing re-list (`file-explorer/pane/listing/listing-liveness.ts`). DETAILS.md has the per-file contents
+and the "where to put a new command" routing map.
 
 ## Must-knows (invariants and guardrails)
 
@@ -44,7 +44,7 @@ command" routing map.
   ```
 
 - **macOS-only commands** (`quickLook`, `getInfo`, `showInFinder`, …) are wrapped in try/catch returning safe empty/null
-  fallbacks, so the same code runs on other platforms. ❌ Not the permission wrappers (`checkFullDiskAccess`,
+  fallbacks, so the same code runs elsewhere. ❌ Not the permission wrappers (`checkFullDiskAccess`,
   `openPrivacySettings`, …): every platform registers those, so a fallback there only hid a broken bridge or a System
   Settings that didn't open. They reject, and the caller decides.
 - **Timeout-aware return types distinguish "timed out" from "genuinely empty".** Don't collapse them.

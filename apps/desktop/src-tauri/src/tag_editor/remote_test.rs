@@ -288,8 +288,8 @@ fn only_a_volume_with_atomic_replace_is_writable() {
 use super::session::{close, open};
 use super::session_test::folder;
 use super::view::{EmptyReason, ReadOnlyReason};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::multi_rename::session::{close as close_rename, open as open_rename};
+use crate::volume_registry::get_volume_manager;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_over_a_remote_volume_lists_and_reads_its_tracks_read_only() {
@@ -303,7 +303,7 @@ async fn a_session_over_a_remote_volume_lists_and_reads_its_tracks_read_only() {
         .create_file(&app_path_of_native(&dir.join("01.mp3")), &tagged_mp3("Alpha"))
         .await
         .expect("file");
-    get_volume_manager().register_if_absent("tag-remote-share", volume);
+    get_volume_manager().register_if_absent(&cmdr_fs::volume::VolumeId::from_wire("tag-remote-share"), volume);
     let id = open_rename(listing.id(), true, None, 0).expect("opens").session_id;
     let view = {
         let id = id.clone();

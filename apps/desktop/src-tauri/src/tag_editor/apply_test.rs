@@ -15,13 +15,13 @@ use super::apply::{ApplyRequest, TagApplyReport, apply_with, apply_with_before_w
 use super::session::{TagEdit, TagEditorError, changes, close, edit, open, unchanged_on_disk};
 use super::session_test::{album, folder, on_disk, path_of, set_title, tag_file};
 use super::undo::undo_with;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::multi_rename::plan::MultiRenameSpec;
 use crate::multi_rename::session::{
     close as close_rename, media_progress, open as open_rename, preview_session, start_media,
 };
 use crate::multi_rename::transform::CaseChange;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::volume_registry::get_volume_manager;
 
 /// A fresh undo store in its own scratch dir.
 pub(super) fn store(tag: &str) -> (TestDir, UndoStore) {
@@ -511,7 +511,7 @@ fn a_read_only_session_refuses_to_apply() {
 
 fn ensure_root_volume() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::volume::VolumeId::from_wire("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",

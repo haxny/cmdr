@@ -30,7 +30,31 @@ pub fn fold_name(name: &str) -> Cow<'_, str> {
         }
         return Cow::Borrowed(name);
     }
-    Cow::Owned(name.nfc().flat_map(char::to_lowercase).collect())
+    let visible = name.chars().filter(|c| !hfs_ignores(*c));
+    let mut key = String::with_capacity(name.len());
+    for c in visible.collect::<String>().nfc().flat_map(char::to_lowercase) {
+        match c {
+            // The full case folds `to_lowercase` leaves apart, which APFS opens as one name (the long s,
+            // sharp s, final sigma, and the Latin ligatures: `.con\u{fb01}g` opens `.config`).
+            '\u{17f}' => key.push('s'),
+            '\u{df}' => key.push_str("ss"),
+            '\u{3c2}' => key.push('\u{3c3}'),
+            '\u{fb00}' => key.push_str("ff"),
+            '\u{fb01}' => key.push_str("fi"),
+            '\u{fb02}' => key.push_str("fl"),
+            '\u{fb03}' => key.push_str("ffi"),
+            '\u{fb04}' => key.push_str("ffl"),
+            '\u{fb05}' | '\u{fb06}' => key.push_str("st"),
+            c => key.push(c),
+        }
+    }
+    Cow::Owned(key)
+}
+
+/// The code points HFS+ ignores when it looks a name up (Apple TN1150's list): zero-width (non-)joiners and the
+/// direction marks, the embedding controls, the deprecated format characters, and the BOM.
+fn hfs_ignores(c: char) -> bool {
+    matches!(c, '\u{200C}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{206A}'..='\u{206F}' | '\u{FEFF}')
 }
 
 /// Whether `a` and `b` are two spellings of ONE name that differ only in Unicode
@@ -42,7 +66,25 @@ pub fn fold_name(name: &str) -> Cow<'_, str> {
 /// purpose. Two names that differ only in form are never a choice anybody made.
 pub fn differ_only_in_form(a: &str, b: &str) -> bool {
     // Pure ASCII has one form, so two ASCII names are equal or different names.
-    a != b && !(a.is_ascii() && b.is_ascii()) && a.nfc().eq(b.nfc())
+    a != b && !(a.is_ascii() && b.is_ascii()) && !part_on_ascii(a, b) && a.nfc().eq(b.nfc())
+}
+
+/// Whether the first place `a` and `b` differ already makes them two names, read off bytes
+/// so a walk over a big folder normalizes only names that could still be one: both go on
+/// with an ASCII character there (a starter that is its own decomposition, so what follows
+/// can't join them again), or one of them ends.
+fn part_on_ascii(a: &str, b: &str) -> bool {
+    a.bytes()
+        .zip(b.bytes())
+        .find(|(a, b)| a != b)
+        .is_none_or(|(a, b)| a.is_ascii() && b.is_ascii())
+}
+
+/// Whether some other spelling can [`differ_only_in_form`] from `name`: it holds a non-ASCII
+/// character, or one of the three ASCII ones that a character outside ASCII composes to
+/// (`K` from the Kelvin sign, `;` from the Greek question mark, `` ` `` from the varia).
+pub fn has_other_forms(name: &str) -> bool {
+    name.bytes().any(|b| !b.is_ascii() || matches!(b, b'K' | b';' | b'`'))
 }
 
 /// `name` in composed form (NFC), the spelling a NEW name takes on a volume that
@@ -113,6 +155,50 @@ fn loose_key(name: &str) -> String {
     key
 }
 
+/// How a volume compares two names: what "the same place" means on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Folding {
+    /// Case and Unicode form don't tell two names apart ([`fold_name`]'s key): APFS and NTFS by default,
+    /// and SMB shares.
+    Folded,
+    /// Names are their exact bytes: a case-sensitive volume (ext4, a case-sensitive APFS).
+    Exact,
+}
+
+impl Folding {
+    /// Whether `a` and `b` are one name on a volume that compares this way.
+    pub fn same_name(self, a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+        a == b || (self == Folding::Folded && fold_name(&a.to_string_lossy()) == fold_name(&b.to_string_lossy()))
+    }
+}
+
+/// `path` below `base`, component by component with `folding`'s idea of one name: what remains (empty when
+/// they're the same place), or `None` when `path` isn't below `base`.
+///
+/// A root `/a/b` doesn't hold `/a/bc`: the comparison is per component, ❌ never a text prefix.
+pub fn strip_folded(path: &std::path::Path, base: &std::path::Path, folding: Folding) -> Option<std::path::PathBuf> {
+    let mut rest = path.components();
+    for part in base.components() {
+        if !folding.same_name(rest.next()?.as_os_str(), part.as_os_str()) {
+            return None;
+        }
+    }
+    Some(rest.as_path().to_path_buf())
+}
+
+/// `path` with a leading `/System/Volumes/Data` (the Data volume's own spelling of `/`) removed, and a
+/// leading `volumes` in any case spelled `Volumes`. Always compares folded: those two names are macOS's.
+pub fn without_data_volume(path: &std::path::Path) -> std::path::PathBuf {
+    let root = std::path::Path::new("/");
+    if let Some(rest) = strip_folded(path, std::path::Path::new("/System/Volumes/Data"), Folding::Folded) {
+        return root.join(rest);
+    }
+    if let Some(rest) = strip_folded(path, std::path::Path::new("/Volumes"), Folding::Folded) {
+        return std::path::Path::new("/Volumes").join(rest);
+    }
+    path.to_path_buf()
+}
+
 mod platform;
 
 /// A string folded the way THIS machine's local filesystem compares names: the
@@ -138,6 +224,73 @@ pub fn compare_for_comparison(a: &str, b: &str) -> std::cmp::Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_spellings_apfs_opens_as_one_name_share_a_key() {
+        // (verified on APFS, `mkdir` then `test -e`, 2026-12-20): each of these opens the plain name.
+        for (spelled, plain) in [
+            ("Document\u{17f}", "Documents"),
+            ("DOCUMENT\u{17f}", "documents"),
+            (".\u{df}h", ".ssh"),
+            (".\u{17f}sh", ".ssh"),
+            (".\u{17f}\u{17f}h", ".ssh"),
+            ("\u{3c2}x", "\u{3c3}x"),
+            // The ligatures (verified on macOS 27.0.1, APFS, every code point tried between two letters,
+            // 2026-12-24): these seven are all it folds to ASCII beside the ones above.
+            ("sta\u{fb00}", "staff"),
+            (".con\u{fb01}g", ".config"),
+            ("\u{fb02}ow", "flow"),
+            ("o\u{fb03}ce", "office"),
+            ("ba\u{fb04}e", "baffle"),
+            ("te\u{fb05}", "test"),
+            ("te\u{fb06}", "test"),
+        ] {
+            assert_eq!(fold_name(spelled), fold_name(plain), "{spelled:?}");
+        }
+    }
+
+    #[test]
+    fn code_points_hfs_plus_ignores_never_split_a_name() {
+        // `.g\u{200C}it` opens `.git` on HFS+ (CVE-2014-9390).
+        assert_eq!(fold_name(".g\u{200C}it"), fold_name(".git"));
+        assert_eq!(fold_name("a\u{feff}b"), fold_name("ab"));
+    }
+
+    #[test]
+    fn a_root_holds_its_children_by_component_and_never_by_text_prefix() {
+        use std::path::{Path, PathBuf};
+        let strip = |p: &str, b: &str, f| strip_folded(Path::new(p), Path::new(b), f);
+        assert_eq!(strip("/a/b/c", "/a/b", Folding::Folded), Some(PathBuf::from("c")));
+        assert_eq!(strip("/a/b", "/a/b", Folding::Folded), Some(PathBuf::new()));
+        assert_eq!(strip("/a/bc", "/a/b", Folding::Folded), None);
+        assert_eq!(strip("/a", "/a/b", Folding::Folded), None);
+    }
+
+    #[test]
+    fn folding_decides_whether_case_and_unicode_form_tell_names_apart() {
+        use std::path::Path;
+        let composed = Path::new("/h/Caf\u{e9}/x");
+        let decomposed = Path::new("/h/cafe\u{301}");
+        assert!(strip_folded(composed, decomposed, Folding::Folded).is_some());
+        assert!(strip_folded(composed, decomposed, Folding::Exact).is_none());
+        assert!(strip_folded(Path::new("/A/b"), Path::new("/a"), Folding::Folded).is_some());
+        assert!(strip_folded(Path::new("/A/b"), Path::new("/a"), Folding::Exact).is_none());
+        assert!(strip_folded(Path::new("/a/b"), Path::new("/a"), Folding::Exact).is_some());
+    }
+
+    #[test]
+    fn the_data_volume_and_a_lowercase_volumes_read_as_the_plain_spelling() {
+        use std::path::{Path, PathBuf};
+        assert_eq!(
+            without_data_volume(Path::new("/system/volumes/DATA/Users/test_user_1")),
+            PathBuf::from("/Users/test_user_1")
+        );
+        assert_eq!(
+            without_data_volume(Path::new("/volumes/Share/a")),
+            PathBuf::from("/Volumes/Share/a")
+        );
+        assert_eq!(without_data_volume(Path::new("/tmp/a")), PathBuf::from("/tmp/a"));
+    }
 
     #[test]
     fn lowercase_ascii_is_its_own_key() {
@@ -166,6 +319,59 @@ mod tests {
             "and so does case plus form"
         );
         assert!(!differ_only_in_form("a.txt", "b.txt"));
+    }
+
+    #[test]
+    fn a_pair_that_parts_early_still_compares_as_the_normalizer_does() {
+        let names = [
+            "a",
+            "ab",
+            "caf\u{e9}",
+            "cafe\u{301}",
+            "cafe",
+            "cafe\u{301}s",
+            "caf\u{e9}s",
+            "\u{1ead}",
+            "a\u{302}\u{323}",
+            "a\u{323}\u{302}",
+            "K",
+            "\u{212a}",
+            "\u{37e}",
+            ";",
+            "\u{ac00}",
+            "\u{1100}\u{1161}",
+            "\u{304c}",
+            "\u{304b}\u{3099}",
+            "\u{304b}",
+            "=\u{338}",
+            "\u{2260}",
+            "=",
+            "x\u{301}",
+            "\u{301}",
+            "",
+        ];
+        for a in names {
+            for b in names {
+                let whole = a != b && a.nfc().eq(b.nfc());
+                assert_eq!(differ_only_in_form(a, b), whole, "{a:?} vs {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_three_ascii_characters_have_a_form_outside_ascii() {
+        for c in '\u{80}'..=char::MAX {
+            let mut buffer = [0; 4];
+            let composed: String = c.encode_utf8(&mut buffer).nfc().collect();
+            for ascii in composed.chars().filter(char::is_ascii) {
+                // A character that decomposes to ASCII plus marks isn't composed ASCII alone.
+                if composed.is_ascii() {
+                    assert!(has_other_forms(&ascii.to_string()), "{c:?} composes to {ascii:?}");
+                }
+            }
+        }
+        assert!(has_other_forms("caf\u{e9}") && has_other_forms("cafe\u{301}"));
+        assert!(!has_other_forms("Report 2026.txt"));
     }
 
     #[test]

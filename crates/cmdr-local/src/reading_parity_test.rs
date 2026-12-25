@@ -23,6 +23,8 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use cmdr_fs::entry::{FileEntry, get_group_name, get_owner_name};
+#[cfg(target_os = "macos")]
+use cmdr_fs::metadata::{ListedFlags, UserFlags};
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::host::VolumeHost;
 
@@ -97,7 +99,8 @@ fn assert_listing_matches_restat(lister: Lister, dir: &Path, is_volume_root: boo
             .wire()
             .into_owned();
         let entry = entry_named(&listed, &name);
-        let mut restat = get_single_entry(&raw_path).unwrap_or_else(|e| panic!("re-stat {}: {e}", raw_path.display()));
+        let mut restat = get_single_entry(&raw_path, VolumeHost::detached().listings())
+            .unwrap_or_else(|e| panic!("re-stat {}: {e}", raw_path.display()));
         if dot_hidden.contains(&name) {
             assert!(entry.is_hidden, "{name} is in /.hidden, so the root listing hides it");
             assert!(
@@ -155,7 +158,7 @@ impl Fixture {
             "folder.zip",
         ];
         if cfg!(target_os = "macos") {
-            names.extend(["flag_hidden.txt", "compressed.txt"]);
+            names.extend(["flag_hidden.txt", "flag_nodump.txt", "compressed.txt"]);
         }
         names
     }
@@ -184,6 +187,8 @@ impl Fixture {
         {
             fs::write(root.join("flag_hidden.txt"), b"x").expect("flag_hidden.txt");
             chflags(&root.join("flag_hidden.txt"), libc::UF_HIDDEN);
+            fs::write(root.join("flag_nodump.txt"), b"x").expect("flag_nodump.txt");
+            chflags(&root.join("flag_nodump.txt"), libc::UF_NODUMP);
             write_compressed(&root.join("compressed.txt"));
         }
 
@@ -421,6 +426,42 @@ fn check_hidden(fx: &Fixture, lister: Lister) {
     );
 }
 
+/// A row carries the BSD user flags its listing read (macOS), `None` when it wears none; `SF_*`
+/// and `UF_COMPRESSED` never show. Linux lists no flags.
+fn check_listed_flags(fx: &Fixture, lister: Lister) {
+    let listed = fx.list(lister);
+    assert_eq!(
+        entry_named(&listed, "plain.txt").listed_flags,
+        None,
+        "{lister:?}: no flags"
+    );
+    assert_eq!(
+        entry_named(&listed, "folder").listed_flags,
+        None,
+        "{lister:?}: a folder with none"
+    );
+    #[cfg(target_os = "macos")]
+    {
+        let hidden = Some(ListedFlags::User(UserFlags::HIDDEN));
+        assert_eq!(
+            entry_named(&listed, "flag_hidden.txt").listed_flags,
+            hidden,
+            "{lister:?}: hidden"
+        );
+        let no_dump = Some(ListedFlags::User(UserFlags::NO_DUMP));
+        assert_eq!(
+            entry_named(&listed, "flag_nodump.txt").listed_flags,
+            no_dump,
+            "{lister:?}: nodump"
+        );
+        assert_eq!(
+            entry_named(&listed, "compressed.txt").listed_flags,
+            None,
+            "{lister:?}: UF_COMPRESSED isn't a user flag a person sets"
+        );
+    }
+}
+
 /// `physical_size` is `st_blocks * 512`, which a sparse or compressed file puts
 /// below its length.
 fn check_physical_size(fx: &Fixture, lister: Lister) {
@@ -581,6 +622,7 @@ fn check_every_category(fx: &Fixture, lister: Lister) {
     check_inode(fx, lister);
     check_symlinks(fx, lister);
     check_hidden(fx, lister);
+    check_listed_flags(fx, lister);
     check_physical_size(fx, lister);
     check_dates(fx, lister);
     check_permissions(fx, lister);
@@ -632,6 +674,38 @@ fn a_link_takes_its_folderness_from_the_target_and_the_rest_from_itself() {
 #[test]
 fn dot_names_and_the_hidden_flag_hide_an_entry() {
     on_fixture("parity_hidden", check_hidden);
+}
+
+#[test]
+fn user_flags_ride_the_listing_on_every_lister() {
+    on_fixture("parity_flags", check_listed_flags);
+}
+
+/// `uchg` (Locked) refuses an unlink, so the flags come off before the folder is removed.
+#[cfg(target_os = "macos")]
+struct ClearFlagsOnDrop(PathBuf);
+
+#[cfg(target_os = "macos")]
+impl Drop for ClearFlagsOnDrop {
+    fn drop(&mut self) {
+        chflags(&self.0, 0);
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_locked_hidden_file_lists_with_both_flags_and_survives_a_restat() {
+    let dir = TestDir::new("parity_locked");
+    let path = dir.join("locked.txt");
+    fs::write(&path, b"x").expect("locked.txt");
+    chflags(&path, libc::UF_IMMUTABLE | libc::UF_HIDDEN);
+    let _clear = ClearFlagsOnDrop(path.clone());
+    for &lister in LISTERS {
+        let listed = list(lister, &dir, false);
+        let want = Some(ListedFlags::User(UserFlags::LOCKED | UserFlags::HIDDEN));
+        assert_eq!(entry_named(&listed, "locked.txt").listed_flags, want, "{lister:?}");
+        assert_listing_matches_restat(lister, &dir, false);
+    }
 }
 
 #[test]
@@ -712,7 +786,9 @@ fn dot_hidden_applies_only_to_a_volume_root_listing() {
         assert_listing_matches_restat(lister, &dir, false);
     }
     assert!(
-        !get_single_entry(&hidden_path).expect("re-stat").is_hidden,
+        !get_single_entry(&hidden_path, VolumeHost::detached().listings())
+            .expect("re-stat")
+            .is_hidden,
         "the re-stat never applies /.hidden"
     );
 }
@@ -755,7 +831,9 @@ fn a_move_into_another_folder_renews_the_added_date() {
                 assert_eq!(new.modified_at, old.modified_at, "{lister:?}: a move leaves the mtime");
             }
             assert_eq!(
-                get_single_entry(&to.join(name)).expect("re-stat").added_at,
+                get_single_entry(&to.join(name), VolumeHost::detached().listings())
+                    .expect("re-stat")
+                    .added_at,
                 Some(new_added),
                 "{lister:?}: the re-stat carries the listing's added date for {name}"
             );
@@ -888,7 +966,7 @@ fn an_unsearchable_folder_lists_every_name_as_the_minimal_row() {
         );
     }
     assert!(
-        get_single_entry(&locked.join("child.txt")).is_err(),
+        get_single_entry(&locked.join("child.txt"), VolumeHost::detached().listings()).is_err(),
         "a child of an unsearchable folder can't be re-stat'ed"
     );
 }

@@ -51,12 +51,13 @@ Umbrella-level files:
   asks when some of its sources left while it waited (§ "Sources that left while an operation queued").
 - `locked-sources.svelte.ts` + `LockedSourcesPrompt.svelte` + `LockedSourcesDialog.svelte`: the question a move asks,
   before any byte moves, when some of what it moves is Locked (§ "Locked items in a move").
-- `parked-question.svelte.ts`: what both of those hosts build on: one question per operation, one on screen at a time,
+- `unopenable-archive.svelte.ts` + `UnopenableArchivePrompt.svelte` + `UnopenableArchiveDialog.svelte`: the question a
+  compress asks, before it packs anything, when Cmdr couldn't open its archive (§ "An archive Cmdr couldn't open").
+- `parked-question.svelte.ts`: what those three hosts build on: one question per operation, one on screen at a time,
   held while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
 - `RollbackConfirmDialog.svelte` + `reversal-wording.ts`: the question every Rollback goes through, the typed variant
   that decides what it says, and the same variant's catalog keys for the running bar (§ below).
-- `ToolRollbackDialog.svelte` + `tool-rollback.svelte.ts`: that question when a tool asks for it, and
-  `rollback-confirmers.ts`: what `dialog_confirm` presses (§ "Rollback asks first").
+- `rollback-confirmers.ts`: what `dialog_confirm` presses on the question (§ "Rollback asks first").
 - `mutation-error.ts` + `mutation-error-messages.ts`: the rename / New Folder / New File refusal path (§ below).
 - `NewEntryNameField.svelte` + `new-entry-name-check.svelte.ts`: the "Create <kind> in <dir>" subtitle and name field
   the New folder and New file dialogs share, and the rune-backed check behind it (sync validators, then the debounced
@@ -78,8 +79,12 @@ Umbrella-level files:
   shows its letter through `Button`'s `keyHint`) (§ "Letter keys on decision prompts"). `test-button-label.ts` is the
   tests' way to read such a button's label without its chip.
 - `leftover-notice-bridge.ts`: words the engine-wide `leftovers-kept` event, one toast per kind (a move's staging folder
-  kept on a drive, an unfinished landing kept under a ` (recovered)` name). BE: `crates/cmdr-operations/DETAILS.md` §
-  "What the sweep does with each kind".
+  kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid,
+  an original kept under a ` (recovered)` name because something else has its own). BE:
+  `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
+- `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
+  hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
+  until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
 
 ## S3 cost line
 
@@ -157,19 +162,16 @@ technical detail beside it there.)
 Copy/move/delete/mkdir/mkfile targeting a path INSIDE a zip run the backend's managed archive-edit op (a temp+rename
 rewrite), surfaced through the same transfer/queue UI as any write:
 
-- **Routing.** Copy always goes through `copyBetweenVolumes` (backend resolves the archive dest), so it needs no
-  special-casing. Move has a local same-FS fast-path (`moveFiles`) that would reject an archive-inner path, so
-  `transfer/transfer-dispatch.ts`'s `isVolumeMove` forces the cross-volume route for a move INTO or OUT of a zip —
-  source and dest can share the parent drive's `volumeId`, so the id comparison alone misses it.
-- **❗ The destination and the sources ask DIFFERENT archive questions.** `pathCrossesArchiveBoundary(destinationPath)`
-  (wide: at-or-inside) OR `sourcePaths.some(pathInsideArchive)` (narrow: strictly inside). A destination names a
-  container to write INTO, and that container can BE the `.zip` itself — F6 with the destination pane sitting at
+- **Routing.** Copy goes through `copyBetweenVolumes` and move through `moveBetweenVolumes`, whatever the volumes and
+  paths: the frontend picks no engine. The backend's `start_volume_move` asks "inside an archive?" and "both local?"
+  itself (a zip move runs the archive-edit flow, a local one the local engine), so source and dest sharing the parent
+  drive's `volumeId` needs no special-casing here.
+- **❗ The destination and the sources ask DIFFERENT archive questions, in the backend.** A destination names a
+  container to write INTO, and that container can BE the `.zip` itself: F6 with the destination pane sitting at
   `/a/foo.zip` is the ordinary way to move something into an archive. A source is a thing being operated ON, and moving
-  the `.zip` FILE is an ordinary move that must keep the fast path. Narrowing the destination to match the source breaks
-  F6-into-an-open-zip with a backend "Destination must be a directory", while copy, move-out, and moves into a SUBfolder
-  all keep working — a gap quiet enough that only the archive-root destination case catches it. Same asymmetry as the
-  backend's `create` vs delete/move-source split; full rationale in `file-explorer/pane/DETAILS.md` § "Destination wide,
-  source narrow".
+  the `.zip` FILE is an ordinary move. `start_volume_move` asks each its own question (the same asymmetry as the
+  backend's `create` vs delete/move-source split); full rationale in `file-explorer/pane/DETAILS.md` § "Destination
+  wide, source narrow".
 - **Op handle, not a path.** `create_directory`/`create_file` on an archive target return an operation id, and an in-zip
   rename starts an async op — the FE never treats these as a landed cursor target. The cursor lands via the durable
   `pendingCursorName` channel when the backing `.zip`'s live-watch refresh diff arrives (see the pane DETAILS). The
@@ -183,9 +185,10 @@ rewrite), surfaced through the same transfer/queue UI as any write:
   the two upload phases also end any edit of a zip on a remote volume (a copy, move, or delete inside it uploads the
   rewritten archive under the op's own type). When the backend numbers the phase (`WriteProgressEvent.step`, set only
   when a compress zips locally and then uploads), the label takes its `*Step` variant, "Step 1 of 2: Compressing"; the
-  frontend never decides the step itself. It has no scan-title arm. `Compressing` shows source-byte bars, `Transferring`
-  shows completed-archive output bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate.
-  `isIndeterminateProgressPhase` is the one classifier shared by dialog, queue, and corner.
+  frontend never decides the step itself. A mutation's scan title (`scanTitleArchiveEdit`) names no verb, since the wire
+  type doesn't say which edit it is. `Compressing` shows source-byte bars, `Transferring` shows completed-archive output
+  bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate. `isIndeterminateProgressPhase` is the one
+  classifier shared by dialog, queue, and corner.
 
 ## `TransferProgressReadout.svelte`
 
@@ -215,6 +218,12 @@ catalog keys.
   and the percentage until a real total lands — the same answer `hasBytesRow` gives the size axis, and the same one the
   corner chip gives a scanning operation. Both callers gate the whole readout on the phase anyway; this is here so a
   third surface that forgets can't invent "(0%)" over an operation that's moving.
+- **100% means finished.** Both bars, and their percentages, stop at 99% while bytes OR files are left
+  (`progress-readout.ts::shownFraction`): one big file landing early leaves 99.8% of the bytes done with most of the
+  files to come, and rounding that to a full bar reads as finished or stuck. The corner chip measures through the same
+  function. The dialog's done view passes `finished`, which lifts the cap: a skipped file can stay uncounted for good.
+  Work that outgrew the scan's count (`outgrewTotals`) holds at 99% too: its totals are raised to what's done, so they
+  match while more may come, and a full bar would contradict the "Found more than first counted" beside it.
 - **A size estimate shows the bytes WRITTEN, and says it's an estimate.** A transfer holding a file whose length shows
   only at its end (a single `.gz`) carries `sizeEstimate` on its progress: the bar and the time left then run on the
   compressed bytes read (`bytesDone` / `bytesTotal`), and the size cell shows `sizeEstimate.bytesWritten` against its
@@ -248,9 +257,14 @@ catalog keys.
 - **A speed describes a transfer that's moving; a time left describes the work that's left**, and the OPERATION'S
   SESSION decides both (`operation-session/DETAILS.md` § "Read surface"): a caller feeds the readout
   `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`. The two rates go `null` while a person is
-  deciding (a pause, an unanswered clash) and those cells empty rather than freezing a stale number; the ETA stays,
-  because the backend keeps human-wait time out of its rate window. ❌ Don't reinstate the judgement per surface: the
-  dialog once counted down "58s left" over a paused copy whose queue row showed nothing.
+  deciding (a pause, an unanswered clash) or a dropped server is on its way back, and those cells empty rather than
+  freezing a stale number; the ETA stays, because the backend keeps human-wait time out of its rate window. ❌ Don't
+  reinstate the judgement per surface: the dialog once counted down "58s left" over a paused copy whose queue row showed
+  nothing.
+- **At a standstill the speed and the time left fade out in place** (`faded`, the session's `fadedNumbers`), and back in
+  with fresh numbers. The faded text stays in the markup at zero opacity, so no column gives way, and under
+  `aria-hidden`, so a screen reader doesn't find an old speed. A notice in the time left's place never fades. The rule:
+  `operation-session/DETAILS.md` § "Read surface".
 - **A compression phase boundary starts a new estimate.** Source compression and remote transfer have unrelated byte
   totals, and finalization has no denominator. The operation session resets its smoother on every phase change;
   finishing phases render a spinner plus phase copy and retain neither bars nor a stale ETA.
@@ -444,6 +458,26 @@ half (what counts, when it asks, what each answer does): `crates/cmdr-operations
 
 Pinned by `locked-sources.svelte.test.ts` and `LockedSourcesDialog.svelte.test.ts`.
 
+## An archive Cmdr couldn't open
+
+`unopenable-archive.svelte.ts` is the main window's host for `write-unopenable-archive` (#2306): a person's compress
+would run past a limit of Cmdr's own archive reader, and waits before it packs anything. Backend half (the limits, what
+each answer does, why the originals stay): `crates/cmdr-operations/src/archive_edit/DETAILS.md` § "An archive Cmdr
+couldn't open".
+
+- **The question** says that Cmdr couldn't open the archive though other apps may, which limit it is, as a round number
+  in the person's units (`formatWholeByteSize`), and with "Move into the archive" on, that the originals stay. Make it
+  anyway and Make a zip (only when `canMakeZip`) go through `answerUnopenableArchive`; Cancel, the ×, and Escape are the
+  ordinary `cancelOperation`.
+- **The safe answer is the default button**: Make a zip where it's offered (Cmdr can open it, and it replaces nothing),
+  else Cancel. Unlike the Locked question it may take Return and Escape: neither can cost a file, since nothing was
+  packed yet. It does open on its own, so it passes `opensOnItsOwn`.
+- **When it asks** is the Locked question's rule: behind any dialog but the compress's own progress dialog.
+- **The end says it again** (`transfer/asked-about-archive.ts`, off `askedAboutArchive` on `write-complete`): the
+  completion toast and the done state, and a compress that ran in the background too, which is otherwise quiet.
+
+Pinned by `unopenable-archive.svelte.test.ts` and `UnopenableArchiveDialog.svelte.test.ts`.
+
 ## Letter keys on decision prompts
 
 Total Commander gives every button of its overwrite and error prompts a letter, and the most frequent decision in a long
@@ -455,6 +489,7 @@ letters live in `decision-keys.ts` (`CONFLICT_KEYS`, `ERROR_KEYS`):
   all older, Escape Cancel, B Rollback. Enter = Skip (this file): the safe default, never an overwrite. Cancel is
   Escape, not a letter, because Escape is what stops a transfer everywhere else (the progress dialog's own Escape is its
   Cancel too), and its chip reads "Esc".
+- Also on a clash, V Show differences, which answers nothing (`transfer/DETAILS.md` § "What helps decide a clash").
 - Error: R Retry, A Copy anyway, C Close. Enter = Close, as before.
 - The operation queue's row buttons read their letters the same way (`QUEUE_ROW_KEYS`: S Show, P Pause / Resume, C
   Cancel, B Rollback), on the row under the queue's cursor and without an arming delay (`queue/DETAILS.md` § Keyboard).
@@ -484,9 +519,10 @@ itself for a background clash, and an error dialog opens the moment an operation
    so only a keypress inside THAT dialog answers. ❌ Never a window or document listener: a background clash's prompt
    can stack over a progress dialog showing its own clash, and both would answer one keypress. The stacked
    `RollbackConfirmDialog` is a separate overlay, so its keys stop there too.
-2. **Armed after `DECISION_KEYS_ARM_MS` (400 ms) on screen**, per clash: each new `conflictId` re-arms. No one reads a
-   new question and answers it faster, so a deliberate answer never meets the delay, and a letter already on its way (or
-   a double-tap of S across two prompts) lands on nothing. The repeat guard covers a held key.
+2. **Armed after `DECISION_KEYS_ARM_MS` (400 ms) on screen**, per clash: each one re-arms, told apart by operation id
+   AND `conflictId`, which starts over in each operation. No one reads a new question and answers it faster, so a
+   deliberate answer never meets the delay, and a letter already on its way (or a double-tap of S across two prompts)
+   lands on nothing. The repeat guard covers a held key.
 3. **The keyboard goes quiet first, for a prompt that opens on its own.** The main window's clash prompt, the Locked
    question, and the error dialog pass `ModalDialog`'s `opensOnItsOwn`, whoever started the operation: someone typing
    into the rail types straight through a 400 ms delay, and "a" there is Overwrite all. The clash prompt and the error
@@ -564,8 +600,10 @@ snapshot's `WriteOperationType` — so `op-kind.ts` maps both onto `OpKind`, the
 and set-asides, `crates/cmdr-operations/DETAILS.md` § "Synchronize"), so `op-kind.ts` maps it to `copy` for the one
 question asked of the run itself, how its progress counts. Its reversal is never asked: `rollbackSupport: 'synchronize'`
 makes `liveRollbackBlock` answer `cantReverse`, and the disabled button's tooltip says Cancel keeps what's done and the
-undoable parts undo from the operation history. The queue row wears `refresh-cw`; the progress dialog titles it
-"Synchronizing" from the same `{type}` selects as the other verbs.
+undoable parts undo from the operation history. ❗ Its `rolling_back` phase isn't a rollback: a stopped run is carrying
+a replaced folder's files back, so the dialog titles it by `windDownVariant`, ❌ never by the kind, which would say a
+copy is removing files. The queue row wears `refresh-cw`; the progress dialog titles it "Synchronizing" from the same
+`{type}` selects as the other verbs.
 
 **Two more axes, orthogonal to `variant`: `rest` and `subset`.** An operation that's already PARTLY rolled back offers
 to roll back the rest rather than start a fresh reversal, so the dialog swaps its title
@@ -586,26 +624,19 @@ ones anybody rolls back. The undo variants say nothing about a count either, and
 this app spends that colour on operations that take something away. The safe answer holds focus in every variant, so a
 reflex Enter never reverses anything.
 
-**Raised by the surface, not the session.** Five hosts hold the pending question in their own `$state`
-(`TransferProgressDialog`, `OperationConflictDialog`, `QueueRow`, `#lib/operation-log/OperationLogDialog.svelte`, and
-`ToolRollbackDialog`), the first four stacking the dialog over themselves; the progress dialog asks it twice, for its
-in-flight Rollback and for its done state's Undo of the finished operation (`transfer/DETAILS.md` § "The done state");
-the session stays a command surface with no view in it. In the first two the question stacks over a dialog from the same
-subtree, which is what DOM order and the trap stack already handle (`#lib/ui/DETAILS.md` § ModalDialog). The queue
-window raises its own copy — a soft dialog, ❌ never a native `ask`, which would need a capability the queue window
-deliberately drops and would be undriveable from the E2E suite.
+**Raised by the surface, not the session.** Four hosts hold the pending question in their own `$state`
+(`TransferProgressDialog`, `OperationConflictDialog`, `QueueRow`, and `#lib/operation-log/OperationLogDialog.svelte`),
+each stacking the dialog over itself; the progress dialog asks it twice, for its in-flight Rollback and for its done
+state's Undo of the finished operation (`transfer/DETAILS.md` § "The done state"); the session stays a command surface
+with no view in it. In the first two the question stacks over a dialog from the same subtree, which is what DOM order
+and the trap stack already handle (`#lib/ui/DETAILS.md` § ModalDialog). The queue window raises its own copy — a soft
+dialog, ❌ never a native `ask`, which would need a capability the queue window deliberately drops and would be
+undriveable from the E2E suite.
 
-**A question a tool asked for** (`operations_rollback`, `tool-rollback.svelte.ts`) ❌ never stacks. A running operation
-with its progress dialog up asks through that dialog's own `rollback.request`, so a second tool call lands on the one
-question already up, and the dialog's withdrawal rules hold. Otherwise any other modal refuses, typed, and the question
-stands alone in `ToolRollbackDialog`, mounted by the main page. There a running operation's question comes down on
-`liveRollbackBlock` (`reversal-wording.ts`), the verdict `QueueRow`'s button reads too. A finished operation's stays up:
-its yes runs the journal's gate and toasts a refusal, the same words the history dialog gives it.
-
-**Who asked rides through to the log.** The question's `initiator` goes to `rollback_operation`, so what a person
-confirms from a tool's question records that tool on the inverse row. Its `guard` arms the dialog (`#lib/ui/DETAILS.md`
-§ The started-elsewhere guard), and through a progress dialog too (`askRollbackFromTool` hands it `startedBy`). That
-dialog's own Rollback button is a person's press: it clears it.
+**A tool never raises this question.** `operations_rollback` asks through the generic tool-ask question
+(`AskFacts::Rollback`, `#lib/tool-ask/`) and runs the engine's undo itself (`crates/cmdr-agent-tools/DETAILS.md` §
+`operations_rollback`); a running operation refuses `stillRunning`. Every press of this dialog is a person's, so what it
+records is `user`.
 
 **A running operation's cancel-with-rollback records nothing new, and has nowhere to.** `cancel_write_operation` flips
 the operation's intent, so the reversal runs inside the operation it stops, on that operation's row, which already names
@@ -632,10 +663,15 @@ hadn't, so the two could contradict each other two seconds apart.
 - `rollbackConfirmVariant(kind)`: `OpKind` → `RollbackConfirmVariant`, mirroring `inverse_kind`. Moved here from
   `#lib/operation-log/operation-log-labels.ts` so `queue/` and `#lib/status-corner/` can reach it without depending on
   the operation-log module (which depends on this one).
-- `reversalLabelKey(variant)`: the count-free name, for the queue row's label and the corner chip's action word. Both
-  sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
-- `reversalTitleKey(variant)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm for
-  the frames before the journal count lands, so it never reads "0 files".
+- `reversalLabelKey(variant, phase)`: the count-free name, for the queue row's label and the corner chip's action word.
+  Both sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
+- `reversalTitleKey(variant, phase)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm
+  for the frames before the journal count lands, so it never reads "0 files".
+
+Both take the `phase`, for the one step that isn't the reversal itself: undoing a compress first checks that everything
+it packed is still there (`checking_originals`), and "Deleting…" over a check that can take minutes named a delete that
+hadn't started. The phase wins over the variant, and its title has no count: the bar counts the originals there. ❗ Ask
+`isReversalPhase` (`progress-readout.ts`), ❌ never `phase === 'rolling_back'`, whether an operation is reversing.
 
 Because the confirmation body and both progress keys are picked from ONE variant, the only way they can disagree is a
 copy edit to one of them, which `reversal-wording.test.ts` asserts against per `OpKind`.
@@ -692,10 +728,12 @@ resets cleanly between scans.
 The progress rule for every wait (umbrella #1946): always a running count and a rate; a bar and an ETA only when the
 total is honestly known, ❌ never a fake bar. `scanFileTotal` is the ONE place that decides the denominator: the index's
 `expectedFilesTotal` (covers folders, `None` unless every source is fully indexed), else the selection's top-level file
-count when it holds no folders (each source is then exactly one file the walk will count), else `null`. `scanProgress`
-turns it into a capped fraction and a whole-second ETA at the `ScanThroughput` rate, dropping the ETA once the walk
-passes the total (junk files or a changed folder can push it over). `ScanPhaseBody` renders both (progress dialog, queue
-row); the setup dialogs feed their own tallies through the same two functions.
+count when it holds no folders (each source is then exactly one file the walk will count), else `null`. On an event with
+`countedBefore` (a compress reading its selection again), `expectedFilesTotal` is what the dialog counted, and
+`checkingFilesText` words it, "Checking the files: 120,000 of 600,000": the progress dialog's banner, and the queue row
+in place of its tallies. `scanProgress` turns it into a capped fraction and a whole-second ETA at the `ScanThroughput`
+rate, dropping the ETA once the walk passes the total (junk files or a changed folder can push it over). `ScanPhaseBody`
+renders both (progress dialog, queue row); the setup dialogs feed their own tallies through the same two functions.
 
 ## A dialog's async start can outlive it
 

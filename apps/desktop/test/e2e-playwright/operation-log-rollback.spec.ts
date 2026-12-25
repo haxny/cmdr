@@ -21,12 +21,12 @@
  * drift while every mock-backed test stays green.
  *
  * **Operations are staged over IPC; only the reversal is driven through the UI.**
- * `copy_between_volumes` and `move_files` are exactly what the F5 and F6 dialogs
- * dispatch for a local transfer (`transfer-dispatch.ts`: copy always goes through
- * `copyBetweenVolumes`, while a local→local move takes the `moveFiles` fast path and
- * NOT `moveBetweenVolumes`), so the journal rows these tests reverse are the rows a
- * user's own transfer writes. Going through the dialogs too would re-test what
- * `file-operations.spec.ts` already covers, at a modal round trip per test.
+ * `copy_between_volumes` and `move_between_volumes` are exactly what the F5 and F6
+ * dialogs dispatch for every transfer (`transfer-dispatch.ts`: the backend picks the
+ * engine, so a local move runs the local engine through the same command), so the
+ * journal rows these tests reverse are the rows a user's own transfer writes. Going through
+ * the dialogs too would re-test what `file-operations.spec.ts` already covers, at a modal
+ * round trip per test.
  *
  * **Timing comes from `set_test_rollback_throttle`, never from a sleep.** Reversing
  * six 1 KB files is over in single-digit milliseconds, so a test about a reversal IN
@@ -127,9 +127,8 @@ async function stageTransfer(
   const src = JSON.stringify(path.join(fixtureRoot, 'left', name))
   const destDir = JSON.stringify(path.join(fixtureRoot, 'right'))
   // Two different commands, because that's what the transfer dialog does: a copy is
-  // always `copyBetweenVolumes`, and a local→local move takes the `moveFiles` fast
-  // path. Staging a local move through `move_between_volumes` would journal it via
-  // the volume mover instead, and reverse a code path no user reaches here.
+  // `copyBetweenVolumes` and a move is `moveBetweenVolumes`, each running the local
+  // engine for a local transfer.
   const invocation =
     kind === 'copy'
       ? `window.__TAURI_INTERNALS__.invoke('copy_between_volumes', {
@@ -137,8 +136,8 @@ async function stageTransfer(
           config: { conflictResolution: 'rename', progressIntervalMs: 100, maxConflictsToShow: 10, previewId: null, preKnownConflicts: [] },
     initiator: 'user'
         })`
-      : `window.__TAURI_INTERNALS__.invoke('move_files', {
-          sources: [${src}], destination: ${destDir},
+      : `window.__TAURI_INTERNALS__.invoke('move_between_volumes', {
+          sourceVolumeId: 'root', sourcePaths: [${src}], destVolumeId: 'root', destPath: ${destDir},
           config: { conflictResolution: 'rename', progressIntervalMs: 100, maxConflictsToShow: 10, previewId: null, preKnownConflicts: [] },
           initiator: 'user'
         })`
@@ -348,11 +347,6 @@ function detailText(page: TauriPage, opId: string, selector: string): Promise<st
 /** The shown operation's rollback-state badge ("Can roll back", "Rolling back", …). */
 function rollbackBadge(page: TauriPage, opId: string): Promise<string> {
   return detailText(page, opId, '.op-badge-rollback')
-}
-
-/** The refusal line the shown operation's last press earned, or `''`. */
-function refusalNotice(page: TauriPage, opId: string): Promise<string> {
-  return detailText(page, opId, '.op-refusal')
 }
 
 /** The sentence the shown operation carries on sight (what became of its files, or why it can't be rolled back). */
@@ -758,35 +752,33 @@ test.describe('Rolling an operation back from the history dialog', () => {
 
   // ── The refusals ───────────────────────────────────────────────────────────
 
-  test('an operation that went stale under the dialog refuses, and says why', async ({ tauriPage }) => {
+  test('a reversal started elsewhere shows in the open dialog, and takes its question down', async ({ tauriPage }) => {
     const page = tauriPage as TauriPage
     const fixtureRoot = getFixtureRoot()
-    makeSourceDir(fixtureRoot, 'rb-stale', 2)
+    makeSourceDir(fixtureRoot, 'rb-elsewhere', 2)
     const label = 'Roll back selected (2)'
 
-    const opId = await stageTransfer(page, 'copy', fixtureRoot, 'rb-stale')
+    const opId = await stageTransfer(page, 'copy', fixtureRoot, 'rb-elsewhere')
     await openOperationLog(page)
-    await showOperation(page, opId)
-    await expect.poll(() => controlLabels(page, opId), { timeout: waitBudget(5000) }).toContain(label)
+    await pressRollBack(page, opId, label)
 
     // Reverse it from somewhere else entirely (what an MCP client or Ask Cmdr does)
-    // while the dialog holds its cached header. The bar on screen still offers a
-    // press for an operation that has already been undone — the precise race the
-    // refusal notice exists for, and the only one reachable from this dialog.
+    // while the question is up. Paced, because the dialog follows the queue's
+    // snapshots, and a reversal that's over at once can end before the first one
+    // (`src/lib/operation-log/DETAILS.md` § "Caching and staleness").
+    await setRollbackThrottle(page, ROLLBACK_THROTTLE_MS)
     expect((await dispatchRollback(page, opId)).ok).toBe(true)
+
+    // There's nothing left to answer, so the question goes, and the row says how it
+    // ended without a reopen, with no press left that could only be refused.
+    await expect.poll(() => page.count(CONFIRM_DIALOG), { timeout: waitBudget(5000) }).toBe(0)
     expect(await settledRollbackState(page, opId)).toBe('rolledBack')
+    await expect.poll(() => rollbackBadge(page, opId), { timeout: waitBudget(5000) }).toBe('Rolled back')
+    await expect.poll(() => controlLabels(page, opId), { timeout: waitBudget(5000) }).toEqual([])
 
-    await pressRollBack(page, opId, label)
-    await confirmRollBack(page)
-
-    // Typed all the way: the backend answered `alreadyRolledBack`, and the detail
-    // words that reason specifically rather than showing a generic apology or,
-    // worse, letting the press look like it did nothing.
-    await expect
-      .poll(() => refusalNotice(page, opId), { timeout: waitBudget(5000) })
-      .toBe('This one is already back the way it was.')
-    // The button stays: every refusal here is a race the user can respond to.
-    expect(await controlLabels(page, opId)).toContain(label)
+    // A press that still loses this race is refused with its own reason
+    // (`operation-log-labels.test.ts` has the words).
+    expect((await dispatchRollback(page, opId)).refusal).toBe('alreadyRolledBack')
   })
 
   test('the backend refuses an unknown, an already-rolling, and a never-rollbackable operation, each typed', async ({

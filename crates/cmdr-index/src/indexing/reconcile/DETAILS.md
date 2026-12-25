@@ -277,6 +277,21 @@ The presence read answers two different "don't knows" differently, and the split
 trait-scanned `network_scanner::reconcile_volume_via_trait` passes `MissingRows::Delete` explicitly and keeps today's
 behavior: SMB and MTP deletes come from their own protocols, and that walk's listing is whole or it errored.
 
+**The event senders ask one more thing: is the volume still at its root?** (`deletes::send_event_batch`, the ONE gate
+the live loop's `EventReconciler::flush_deletes` and the cold-start replay share.) Renaming a drive moves its mount
+point and leaves its filesystem mounted, so the presence read says "still here" while every path under the old root
+stats as "not found": the root's own event took the whole index with it, and every other event its row (#553). So once
+per batch, after the events were stat'd and after the presence read, the gate stats the root itself. ❗ Only a definite
+"not found" drops the batch; any other answer is no answer, and a real removal must still land. ❌ A dropped batch marks
+nothing for a rebuild: no row was lost, and the restart at the new root (`../lifecycle/DETAILS.md` § "A drive whose
+mount point moved") lists every folder anyway. The listing-based gates don't need the question, since a root that's gone
+doesn't list. A real volume rename does reach the old watch: FSEvents delivers the old mount point's own path twice,
+first as a renamed folder and then with no item flags, and nothing under the new name. The old mount point is already
+"not found" when `diskutil rename` returns, so both events find the root gone (verified on macOS 27.0.1, APFS and HFS+
+disk images, `cold_drive_tests::moves::real_journal::a_renamed_apfs_volume_leaves_nothing_at_its_old_mount_point` and
+its HFS+ twin, 2026-12-23). ⚠️ The question is about the PATH: another drive mounted at the old name before the batch
+goes out answers "still here".
+
 **Why the walks take `VolumeWork` and not a bare token.** `reconcile_subtree`, `run_local_reconcile`, and
 `stitch::{down_to, directory}` take the work itself, which carries both the stop signal and the gate's answer — so
 drive-reading work cannot be written that holds the drive without being gatable, or vice versa.
@@ -338,7 +353,7 @@ trees nobody anticipated — `Library/Caches/go-build/*`, Slack's `Cache_Data`, 
 `.Trash`, Xcode SDK framework dirs.)
 
 **The metric: read LATENCY, never cumulative read time.** Every read gets an allowance of `SLOW_READ_FIXED_ALLOWANCE`
-(20 ms) plus `SLOW_READ_PER_ENTRY_ALLOWANCE` (100 µs) per entry it returned. A read that costs more than its allowance
+(250 ms) plus `SLOW_READ_PER_ENTRY_ALLOWANCE` (100 µs) per entry it returned. A read that costs more than its allowance
 is _slow_, and ONLY slow reads' time is charged to anything. Fast reads are free however many there are, so a subtree
 can grow without limit and never be refused for its size.
 
@@ -394,6 +409,21 @@ measured: it puts the anchor at app/project granularity where the measured offen
 (`CostBudget::production()` is a plain struct literal). One clock: `GuardedReader::read` returns the read's duration
 alongside the listing; timed-out reads are charged their full 15 s against the fixed allowance alone.
 
+**One retry, at the end of the walk.** The verdict can come from a busy machine, so the first one only postpones. A
+subtree over budget has the rest of its directories put off, and so does a directory whose read hit the 15 s timeout.
+When everything else is walked, each postponed subtree gets its whole budget back (`CostBudget::renew`) and one more go;
+a second verdict is final. Of the 713 slow directories in the subtrees a loaded walk refused, 7 were slow on a quiet
+machine and 42 of 644 under a different load (`docs/notes/reconcile-load-test-2026-12-21.md`). The price is that a truly
+pathological subtree costs its trip twice. An unlistable directory (permissions, gone) isn't retried.
+
+- **Decision: the 15 s timeout stays as it is.** It has fired on a healthy disk (a 200,000-entry folder under load), but
+  a longer cap makes every dead mount cost more. The retry covers the passing case.
+- **Decision: an absolute allowance, not one relative to the walk's own baseline.** A baseline absorbs CPU starvation,
+  which slows every read. It misses disk contention: only cache-missing reads pay, the median barely moves, and the
+  subtrees they cluster in still stand out. The replay in the same note has the counts.
+- **Gotcha: refill the queue only where it runs dry**, at the top of the loop. A level can end on a directory the loop
+  body skips, and a refill at the bottom would then never run, leaving that level's new directories undescended.
+
 **❌ Two hard rules for the skip. Both are traps this subsystem has already paid for.**
 
 - **A skipped directory is one we never listed, NEVER one we listed and found empty.** `diff_dir_against_db` reaps DB
@@ -413,11 +443,28 @@ Pinned by `cost_budget::tests` (four run the SHIPPED thresholds against the meas
 `local_reconcile/tests.rs` (`a_budget_skipped_subtree_keeps_every_row_and_its_sizes`,
 `a_budget_skipped_subtree_leaves_its_epoch_and_every_ancestor_epoch_untouched`).
 
-**Observability.** A trip logs one `warn` naming the subtree, what it lost, and how many slow reads, and bumps
-`reconcileBudgetSubtrees`; each undescended directory bumps `reconcileBudgetSkippedDirs`. Both ride the debug surface
-(`cmdr://indexing?volume=<id>`) next to `verifyDeclinedDirs` / `verifyTruncatedDirs`. **Not in scope:** the fresh
-scanner's 32-consecutive-failure guard is untouched (it's a parallel rayon walk with no BFS ancestor chain to charge, so
-it needs its own design).
+**Observability.** A first trip logs one `info` naming the subtree, what it lost, and how many slow reads. A trip on the
+retry logs a `warn` and bumps `reconcileBudgetSubtrees`; each directory then left undescended bumps
+`reconcileBudgetSkippedDirs`. Both ride the debug surface (`cmdr://indexing?volume=<id>`) next to `verifyDeclinedDirs` /
+`verifyTruncatedDirs`. **Not in scope:** the fresh scanner's 32-consecutive-failure guard is untouched (it's a parallel
+rayon walk with no BFS ancestor chain to charge, so it needs its own design).
+
+**⚠️ Read latency is load-sensitive, so calibrate the allowance under load** (issue #1894). With a 20 ms allowance,
+healthy local subtrees tripped on a loaded Mac: under 48 busy loops a `Utility` walk read the same 47k directories 17×
+slower than a `UserInitiated` one (reader on-CPU only ~4% of its read time: scheduling, not work), and a disk-write
+flood slowed both classes, `Utility` about 2× more (verified on macOS 27.2.1, M3 Max with 12P+4E cores,
+`CMDR_RECONCILE_QOS` A/B, 2026-12-22; `docs/notes/reconcile-load-test-2026-12-21.md`).
+
+**Measurement switches** (all off by default):
+
+- `CMDR_RECONCILE_LATENCY_SPIKE=1`: per-read latency rollups on target `indexing::reconcile_latency`, including a
+  `real_pct` line (p50/p90/p99/p99.9/max of non-synthetic reads). How to collect:
+  `docs/notes/reconcile-latency-spike.md`.
+- `CMDR_RECONCILE_LATENCY_SPIKE_DUMP=<file>`: with the spike on, one tab-separated line per read (ms since the walk
+  started, µs, entries, timed out, path). The walk is BFS in a stable order, so two runs' dumps join by path to compare
+  the SAME directories, even when one run was stopped early.
+- `CMDR_RECONCILE_QOS=user-initiated`: dev builds only (`debug_assertions`), read once per process. Runs the walk and
+  reader threads at `QosClass::UserInitiated` to A/B the class under the same load. Release builds ignore it.
 
 ## Bounding verification cost (the two teeth)
 

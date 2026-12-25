@@ -11,10 +11,12 @@ use super::file::{
 };
 use super::image_index::ImageIndexMenuState;
 use super::popups::{
-    BreadcrumbVolume, DetachWord, PaneSide, QueueRowMenuAction, QueueRowMenuEntry, breadcrumb_menu, date_sort_menu,
-    date_sort_pick, function_key_bar_menu, parent_row_menu, queue_row_menu, tab_menu, viewer_text_menu,
+    BreadcrumbVolume, DetachWord, HeaderColumnPick, HeaderColumns, PaneSide, QueueRowMenuAction, QueueRowMenuEntry,
+    breadcrumb_menu, date_sort_pick, function_key_bar_menu, header_column_pick, header_sort_menu, parent_row_menu,
+    queue_row_menu, tab_menu, viewer_text_menu,
 };
 use super::{ContextLabel, ContextMenuShortcuts, ContextRow, Shortcut, Slot, truncate_for_menu_label};
+use crate::columns::{FullColumn, FullColumnSet};
 use crate::ids::{
     CONTEXT_MENU_TARGET_ID, FAVORITES_ADD_CONTEXT_ID, FILE_COPY_ID, FILE_VIEW_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID,
     SORT_BY_MODIFIED_ID, TOGGLE_SELECTION_ID, menu_id_to_command,
@@ -37,7 +39,9 @@ fn label(label: &ContextLabel) -> String {
 fn shortcut(shortcut: Shortcut, id: &str) -> String {
     match shortcut {
         Shortcut::None => String::new(),
-        Shortcut::OfMenuId(own) if own == id => " [own]".to_string(),
+        Shortcut::OfMenuId(own) if own == id.strip_prefix(crate::ids::CONTEXT_ROW_PREFIX).unwrap_or(id) => {
+            " [own]".to_string()
+        }
         Shortcut::OfMenuId(other) => format!(" [of {other}]"),
         Shortcut::OfCommand(command) => format!(" [command {command}]"),
         Shortcut::Fixed(accelerator) => format!(" [{accelerator}]"),
@@ -117,50 +121,52 @@ fn facts<'a>(filename: &'a str, is_directory: bool, pane: PaneFacts) -> FileMenu
 const MAC_FILE_ROW: &str = "\
 header \"photo.jpg · 2.1 MB\"
 separator
-item open menu.file.open
+item ctx:open menu.file.open
 slot OpenWith
-item file_view menu.file.view [own]
-item edit menu.context.edit [own]
+item ctx:file_view menu.file.view [own]
+item ctx:edit menu.context.edit [own]
 separator
 submenu - menu.context.selection
-  item toggle_selection menu.context.toggleSelection [own]
-  item select_all_files menu.select.all [own]
-  item deselect_all menu.select.deselectAll [own]
-  item select_same_kind menu.select.sameExtension(extension=jpg) [own]
-  item invert_selection menu.select.invert [own]
+  item ctx:toggle_selection menu.context.toggleSelection [own]
+  item ctx:select_all_files menu.select.all [own]
+  item ctx:deselect_all menu.select.deselectAll [own]
+  item ctx:select_same_kind menu.select.sameExtension(extension=jpg) [own]
+  item ctx:invert_selection menu.select.invert [own]
   separator
-  item select_files menu.select.files [own]
-  item deselect_files menu.select.deselectFiles [own]
+  item ctx:select_files menu.select.files [own]
+  item ctx:deselect_files menu.select.deselectFiles [own]
 separator
 slot TagColors
-item file_copy menu.file.copy [own]
-item file_move menu.file.move [own]
-item file_duplicate menu.file.duplicate [own]
-item file_compress menu.file.compress [own]
-item rename menu.file.rename [own]
-item change_attributes menu.file.changeAttributes [own]
+item ctx:tags_edit menu.file.tags [own]
 separator
-item file_new_folder menu.file.newFolder [own]
-item file_new_file menu.file.newFile [own]
+item ctx:file_copy menu.file.copy [own]
+item ctx:file_move menu.file.move [own]
+item ctx:file_duplicate menu.file.duplicate [own]
+item ctx:file_compress menu.file.compress [own]
+item ctx:rename menu.file.rename [own]
+item ctx:change_attributes menu.file.changeAttributes [own]
 separator
-item file_delete menu.file.delete [own]
+item ctx:file_new_folder menu.file.newFolder [own]
+item ctx:file_new_file menu.file.newFile [own]
 separator
-item show_in_finder menu.file.showInFileManager [own]
-item open_terminal_here menu.file.openTerminalHere [own]
+item ctx:file_delete menu.file.delete [own]
+separator
+item ctx:show_in_finder menu.file.showInFileManager [own]
+item ctx:open_terminal_here menu.file.openTerminalHere [own]
 slot Share
-item copy_filename menu.context.copyNamed(name=photo.jpg) [own]
-item copy_path menu.edit.copyPath [own]
+item ctx:copy_filename menu.context.copyNamed(name=photo.jpg) [own]
+item ctx:copy_path menu.edit.copyPath [own]
 submenu share_link_submenu menu.context.copyShareLink
-  item share_link_seven_days menu.context.shareLinkSevenDays [own]
-  item share_link_one_day menu.context.shareLinkOneDay [own]
-  item share_link_one_hour menu.context.shareLinkOneHour [own]
+  item ctx:share_link_seven_days menu.context.shareLinkSevenDays [own]
+  item ctx:share_link_one_day menu.context.shareLinkOneDay [own]
+  item ctx:share_link_one_hour menu.context.shareLinkOneHour [own]
 slot GoogleDrive
 slot ICloudEviction
 slot FileProvider
 separator
-item get_info menu.file.getInfo [own]
-item tell_me_about_context menu.file.tellMeAbout [of tell_me_about]
-item quick_look menu.file.quickLook
+item ctx:get_info menu.file.getInfo [own]
+item ctx:tell_me_about menu.file.tellMeAbout [own]
+item ctx:quick_look menu.file.quickLook
 slot Services
 ";
 
@@ -187,9 +193,9 @@ fn an_archive_row_offers_browse_inside_and_open_in_default_app_under_open() {
     let rendered = render(&file_menu(&archive, Platform::MacOs));
     assert!(
         rendered.contains(
-            "item open menu.file.open\n\
-             item browse_inside menu.context.browseInside [own]\n\
-             item open_in_default_app menu.context.openInDefaultApp [own]\n\
+            "item ctx:open menu.file.open\n\
+             item ctx:browse_inside menu.context.browseInside [own]\n\
+             item ctx:open_in_default_app menu.context.openInDefaultApp [own]\n\
              slot OpenWith\n"
         ),
         "{rendered}"
@@ -221,7 +227,7 @@ fn an_archive_a_rule_covers_names_the_rule_app_on_open_in_default_app() {
     };
     let rendered = render(&file_menu(&archive, Platform::MacOs));
     assert!(
-        rendered.contains("item open_in_default_app menu.context.openInRuleApp(appName=Comic Reader) [own]\n"),
+        rendered.contains("item ctx:open_in_default_app menu.context.openInRuleApp(appName=Comic Reader) [own]\n"),
         "{rendered}"
     );
 
@@ -236,39 +242,39 @@ fn an_archive_a_rule_covers_names_the_rule_app_on_open_in_default_app() {
 const WINDOWS_AND_LINUX_FOLDER_ROW: &str = "\
 header \"Photos\"
 separator
-item open_in_new_tab menu.context.openInNewTab [own]
+item ctx:open_in_new_tab menu.context.openInNewTab [own]
 submenu - menu.context.selection
-  item toggle_selection menu.context.toggleSelection [own]
-  item select_all_files menu.select.all [own]
-  item deselect_all menu.select.deselectAll [own]
-  item select_same_kind menu.select.sameKind [own]
-  item invert_selection menu.select.invert [own]
+  item ctx:toggle_selection menu.context.toggleSelection [own]
+  item ctx:select_all_files menu.select.all [own]
+  item ctx:deselect_all menu.select.deselectAll [own]
+  item ctx:select_same_kind menu.select.sameKind [own]
+  item ctx:invert_selection menu.select.invert [own]
   separator
-  item select_files menu.select.files [own]
-  item deselect_files menu.select.deselectFiles [own]
+  item ctx:select_files menu.select.files [own]
+  item ctx:deselect_files menu.select.deselectFiles [own]
 separator
-item file_copy menu.file.copy [own]
-item file_move menu.file.move [own]
-item file_duplicate menu.file.duplicate [own]
-item file_compress menu.file.compress [own]
-item rename menu.file.rename [own]
-item change_attributes menu.file.changeAttributes [own]
+item ctx:file_copy menu.file.copy [own]
+item ctx:file_move menu.file.move [own]
+item ctx:file_duplicate menu.file.duplicate [own]
+item ctx:file_compress menu.file.compress [own]
+item ctx:rename menu.file.rename [own]
+item ctx:change_attributes menu.file.changeAttributes [own]
 separator
-item file_new_folder menu.file.newFolder [own]
-item file_new_file menu.file.newFile [own]
+item ctx:file_new_folder menu.file.newFolder [own]
+item ctx:file_new_file menu.file.newFile [own]
 separator
-item file_delete menu.file.delete [own]
+item ctx:file_delete menu.file.delete [own]
 separator
-item show_in_finder menu.file.showInFileManager [own]
-item copy_filename menu.context.copyNamed(name=Photos) [own]
-item copy_path menu.edit.copyPath [own]
+item ctx:show_in_finder menu.file.showInFileManager [own]
+item ctx:copy_filename menu.context.copyNamed(name=Photos) [own]
+item ctx:copy_path menu.edit.copyPath [own]
 separator
 item favorites_add_context menu.context.addToFavorites
 separator
 item media_index_add_folder menu.mediaIndex.addFolder
 item media_index_exclude_folder menu.mediaIndex.excludeFolder
 separator
-item tell_me_about_context menu.file.tellMeAbout [of tell_me_about]
+item ctx:tell_me_about menu.file.tellMeAbout [own]
 ";
 
 /// Windows and Linux have none of the macOS rows and no slot (no OS hook to fill one); a folder
@@ -316,7 +322,7 @@ fn a_search_result_row_drops_the_destination_actions() {
         assert!(!rendered.contains(absent), "{absent} in\n{rendered}");
     }
     assert!(rendered.contains("item show_search_result_in_folder menu.context.showInFolder [of go_parent]\n"));
-    assert!(rendered.contains("item open_terminal_here menu.file.openTerminalHere [own] disabled\n"));
+    assert!(rendered.contains("item ctx:open_terminal_here menu.file.openTerminalHere [own] disabled\n"));
     assert!(rendered.contains("slot Share\n") && rendered.contains("slot Services\n"));
 }
 
@@ -327,6 +333,7 @@ fn the_default_pane_offers_nothing_gated() {
     let rendered = render(&rows);
     for absent in [
         "slot TagColors",
+        "tags_edit",
         "slot Share",
         "slot Services",
         "favorites_add_context",
@@ -402,7 +409,11 @@ fn every_menu() -> Vec<Vec<ContextRow>> {
     })));
     menus.push(tab_menu(false, true, true));
     for pane in [PaneSide::Left, PaneSide::Right] {
-        menus.push(date_sort_menu(pane, None));
+        menus.push(header_sort_menu(
+            pane,
+            None,
+            Some(full_columns(true, FullColumnSet::DEFAULT)),
+        ));
     }
     menus.push(queue_row_menu(
         &QueueRowMenuAction::ALL.map(|action| QueueRowMenuEntry::Item { action, enabled: true }),
@@ -520,26 +531,18 @@ fn the_special_lanes_read_off_their_ids() {
             column: SortColumn::Added
         })
     );
-    assert!(matches!(
-        context_click(FILE_COPY_ID),
-        Some(ContextClick::Command {
-            command_id: "file.copy",
-            ..
-        })
-    ));
-    // The file menu's own "Tell me about this" row says it came from a right-click; the bar's
-    // shared id stays a plain command.
+    // A command row carries the right-click prefix and says so; the bar's bare id is no
+    // context row, so a pick of it can't pass for a right-click.
     assert_eq!(
-        context_click("tell_me_about_context"),
+        context_click("ctx:tell_me_about"),
         Some(ContextClick::RowCommand {
             command_id: "file.tellMeAbout",
             scope: crate::ids::CommandScope::FileScoped,
         })
     );
-    assert!(matches!(
-        context_click("tell_me_about"),
-        Some(ContextClick::Command { .. })
-    ));
+    assert_eq!(context_click(FILE_COPY_ID), None);
+    // A row with its own lane keeps its bare id: the prefix is for command rows only.
+    assert_eq!(context_click("ctx:tab_pin"), None);
     // A slot's rows are the host's: they never classify here.
     assert_eq!(context_click("tag-color:1"), None);
     assert_eq!(context_click("open-with:com.apple.Preview"), None);
@@ -621,7 +624,7 @@ fn the_small_menus_read_top_to_bottom() {
             offer_eject_all: true,
         }))),
         "\
-item copy_current_dir_path menu.breadcrumb.copyPath [own]
+item ctx:copy_current_dir_path menu.breadcrumb.copyPath [own]
 item eject_volume menu.volume.ejectBusy(name=Backup) disabled
 item eject_all_volumes menu.volume.ejectAllBusy disabled
 "
@@ -634,7 +637,7 @@ item eject_all_volumes menu.volume.ejectAllBusy disabled
             offer_eject_all: false,
         }))),
         "\
-item copy_current_dir_path menu.breadcrumb.copyPath [own]
+item ctx:copy_current_dir_path menu.breadcrumb.copyPath [own]
 item eject_volume menu.network.disconnect
 "
     );
@@ -677,7 +680,7 @@ item viewer_context_select_all menu.select.all [Ctrl+A]
 #[test]
 fn the_date_popup_checks_the_requested_date_only() {
     assert_eq!(
-        render(&date_sort_menu(PaneSide::Right, Some(SortColumn::Created))),
+        render(&header_sort_menu(PaneSide::Right, Some(SortColumn::Created), None)),
         "\
 check date_sort_menu_right_modified menu.sort.dateModified
 check date_sort_menu_right_created menu.sort.dateCreated checked
@@ -686,7 +689,7 @@ check date_sort_menu_right_added menu.sort.dateAdded
     );
     // A Name sort, or a search pane in its ranked order, asked for no date.
     for requested in [Some(SortColumn::Name), Some(SortColumn::Size), None] {
-        assert!(!render(&date_sort_menu(PaneSide::Left, requested)).contains("checked"));
+        assert!(!render(&header_sort_menu(PaneSide::Left, requested, None)).contains("checked"));
     }
 }
 
@@ -696,7 +699,7 @@ check date_sort_menu_right_added menu.sort.dateAdded
 fn every_date_id_reads_back_as_its_pane_and_never_a_bar_id() {
     for pane in [PaneSide::Left, PaneSide::Right] {
         let mut ids = Vec::new();
-        item_ids(&date_sort_menu(pane, None), &mut ids);
+        item_ids(&header_sort_menu(pane, None, None), &mut ids);
         for id in ids {
             assert!(![SORT_BY_MODIFIED_ID, SORT_BY_CREATED_ID, SORT_BY_ADDED_ID].contains(&id.as_str()));
             assert_eq!(menu_id_to_command(&id), None, "{id}");
@@ -705,6 +708,86 @@ fn every_date_id_reads_back_as_its_pane_and_never_a_bar_id() {
     }
     assert_eq!(date_sort_pick("sort_by_added"), None);
     assert_eq!(date_sort_pick("date_sort_menu_left_name"), None);
+}
+
+fn full_columns(auto_widths: bool, visible: FullColumnSet) -> HeaderColumns {
+    HeaderColumns { auto_widths, visible }
+}
+
+/// A Full file pane's popup adds the four column checks and "Automatic column widths" below the
+/// dates, checked by the pane's tab; Brief and search results (`None`) leave them out.
+#[test]
+fn the_header_popup_carries_the_column_rows_where_asked() {
+    let visible: FullColumnSet = [FullColumn::Tags, FullColumn::Date].into_iter().collect();
+    assert_eq!(
+        render(&header_sort_menu(
+            PaneSide::Left,
+            None,
+            Some(full_columns(true, visible))
+        )),
+        "\
+check date_sort_menu_left_modified menu.sort.dateModified
+check date_sort_menu_left_created menu.sort.dateCreated
+check date_sort_menu_left_added menu.sort.dateAdded
+separator
+check header_column_tags_left menu.view.column.tags checked
+check header_column_size_left menu.view.column.size
+check header_column_date_left menu.view.column.date checked
+check header_column_attributes_left menu.view.column.attributes
+separator
+check auto_column_widths_left menu.view.autoColumnWidths checked
+"
+    );
+    let manual = render(&header_sort_menu(
+        PaneSide::Left,
+        None,
+        Some(full_columns(false, visible)),
+    ));
+    assert!(!manual.contains("autoColumnWidths checked"));
+    let brief = render(&header_sort_menu(PaneSide::Left, None, None));
+    assert!(!brief.contains("auto_column_widths") && !brief.contains("header_column"));
+}
+
+/// Every column row's pick names the popup's pane and what it does, and none runs a bar command
+/// (which would act on the focused pane instead).
+#[test]
+fn every_header_column_row_picks_its_pane_and_action() {
+    for pane in [PaneSide::Left, PaneSide::Right] {
+        let rows = header_sort_menu(pane, None, Some(full_columns(true, FullColumnSet::DEFAULT)));
+        let mut ids = Vec::new();
+        item_ids(&rows, &mut ids);
+        let picks: Vec<_> = ids.iter().filter_map(|id| header_column_pick(id)).collect();
+        let expected: Vec<_> = FullColumn::ALL
+            .into_iter()
+            .map(|column| (pane, HeaderColumnPick::Toggle { column }))
+            .chain([(pane, HeaderColumnPick::AutoWidths)])
+            .collect();
+        assert_eq!(picks, expected);
+        for id in ids.iter().filter(|id| header_column_pick(id).is_some()) {
+            assert_eq!(menu_id_to_command(id), None, "{id}");
+            let (pane, pick) = header_column_pick(id).unwrap();
+            assert_eq!(context_click(id), Some(ContextClick::FullColumns { pane, pick }));
+        }
+    }
+    assert_eq!(header_column_pick("column_tags"), None);
+}
+
+/// The pick crosses IPC as a tagged union the frontend switches on.
+#[test]
+fn a_header_column_pick_crosses_the_wire_tagged() {
+    let toggle = HeaderColumnPick::Toggle {
+        column: FullColumn::Attributes,
+    };
+    assert_eq!(
+        serde_json::to_string(&toggle).unwrap(),
+        r#"{"kind":"toggle","column":"attributes"}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&HeaderColumnPick::AutoWidths).unwrap(),
+        r#"{"kind":"autoWidths"}"#
+    );
+    let columns: HeaderColumns = serde_json::from_str(r#"{"autoWidths":false,"visible":["size"]}"#).unwrap();
+    assert_eq!(columns, full_columns(false, [FullColumn::Size].into_iter().collect()));
 }
 
 #[test]
@@ -781,7 +864,7 @@ fn a_folder_offers_open_with_on_macos_only() {
         rendered.starts_with(
             "header \"Photos · 2.1 MB\"\n\
              separator\n\
-             item open_in_new_tab menu.context.openInNewTab [own]\n\
+             item ctx:open_in_new_tab menu.context.openInNewTab [own]\n\
              slot OpenWith\n\
              submenu - menu.context.selection\n"
         ),
@@ -976,7 +1059,7 @@ fn truncate_handles_a_budget_smaller_than_the_extension() {
 fn a_folder_row_opens_in_a_new_tab() {
     let folder = render(&file_menu(&facts("Photos", true, EVERY_PANE_FACT), Platform::Linux));
     assert!(
-        folder.contains("separator\nitem open_in_new_tab menu.context.openInNewTab [own]\nsubmenu"),
+        folder.contains("separator\nitem ctx:open_in_new_tab menu.context.openInNewTab [own]\nsubmenu"),
         "{folder}"
     );
     let file = render(&file_menu(&facts("a.txt", false, EVERY_PANE_FACT), Platform::Linux));
@@ -993,7 +1076,9 @@ fn a_folder_row_opens_in_a_new_tab() {
 fn change_attributes_shows_only_where_the_volume_can() {
     let can = render(&file_menu(&facts("a.txt", false, EVERY_PANE_FACT), Platform::Linux));
     assert!(
-        can.contains("item rename menu.file.rename [own]\nitem change_attributes menu.file.changeAttributes [own]\n"),
+        can.contains(
+            "item ctx:rename menu.file.rename [own]\nitem ctx:change_attributes menu.file.changeAttributes [own]\n"
+        ),
         "{can}"
     );
     let cannot = PaneFacts {

@@ -3,7 +3,7 @@
 use cmdr_listing::host::ScratchVisibility;
 use tauri::{AppHandle, Manager};
 
-use crate::file_system::{set_direct_smb_enabled, set_smb_concurrency, update_debounce_ms};
+use crate::file_system::{set_smb_concurrency, update_debounce_ms};
 use crate::ignore_poison::IgnorePoison;
 use crate::menu::{
     MenuState, command_id_to_menu_id, frontend_shortcut_to_accelerator, rebound_bar_key, rebuild_view_mode_items,
@@ -97,12 +97,13 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
     update_resolve_timeout(timeout_ms);
 }
 
-/// Enable or disable automatic upgrade of SMB mounts to direct smb2 connections.
-/// Pushed live from the frontend whenever `network.directSmbConnection` changes.
+/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also closes the ones
+/// there are, whatever is running on them. Pushed live from the frontend whenever
+/// `network.directSmbConnection` changes.
 #[tauri::command]
 #[specta::specta]
 pub fn set_direct_smb_connection(enabled: bool) {
-    set_direct_smb_enabled(enabled);
+    crate::network::smb_direct_switch::set_direct_connections_enabled(enabled);
 }
 
 /// Show or hide other apps' macOS safe-save scratch (`*.sb-*`) on every drive
@@ -154,6 +155,16 @@ pub fn set_network_timeout(timeout_ms: u64) {
 #[specta::specta]
 pub fn set_share_cache_duration(duration_ms: u64) {
     crate::network::smb_client::set_share_cache_ttl_ms(duration_ms);
+}
+
+/// The person's "Keep SMB shares inside Cmdr only" switch
+/// (`network.smbInAppOnly`), pushed live from the frontend whenever it
+/// changes. It reaches connects Cmdr starts from then on; shares already
+/// connected keep the mount they have.
+#[tauri::command]
+#[specta::specta]
+pub fn set_smb_in_app_only(enabled: bool) {
+    crate::file_system::set_smb_in_app_only(enabled);
 }
 
 /// The person's "Always require SMB encryption" switch, pushed live from the frontend
@@ -389,6 +400,28 @@ pub fn persist_restricted_window_setting(
 pub async fn set_show_virtual_git_portal(enabled: bool) {
     crate::file_system::git::wiring::set_virtual_portal_enabled(enabled);
     crate::file_system::git::wiring::refresh_all_virtual_listings_after_toggle();
+}
+
+/// Puts the person's archive extensions in force (Settings › Opening files, the three
+/// rows folded as `settings/archive_extensions.rs` folds them). Pushed live from the
+/// frontend whenever a row changes; the startup seed comes from the loader.
+///
+/// When the table changed: archive volumes whose name no longer admits their format
+/// are unregistered (no route keeps serving a removed `.cbr` as a folder), then every
+/// open listing is re-read, so `is_archive` and the panes inside an archive catch up
+/// at once. A pane inside an archive that's a plain file now re-reads as gone and
+/// lands on the folder holding it (`watcher::reread_every_listing`). A listing still
+/// streaming re-reads itself once it lands (`cmdr-listing`'s streaming read). `async`
+/// keeps the fan-out off the IPC main thread, as for [`set_show_virtual_git_portal`].
+#[tauri::command]
+#[specta::specta]
+pub async fn set_archive_extensions(overrides: cmdr_fs::archive_format::ArchiveExtensionOverrides) {
+    if !cmdr_fs::archive_format::set_archive_extensions(&overrides) {
+        return;
+    }
+    // The roots it drops are re-read with every other listing just below.
+    let _dropped = crate::volume_registry::get_volume_manager().unregister_archives_no_longer_named();
+    crate::file_system::watcher::reread_every_listing().await;
 }
 
 /// Update menu accelerator for a command.

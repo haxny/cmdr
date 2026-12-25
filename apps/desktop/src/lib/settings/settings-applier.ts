@@ -8,8 +8,6 @@ import {
   onSettingChange,
   initializeSettings,
   type UiDensity,
-  type SizeColorsPalette,
-  type DateColorsPalette,
   type ThemeMode,
   type FileSizeFormat,
 } from '#lib/settings/index.js'
@@ -31,6 +29,7 @@ import {
   setDiskSpaceSizeFormat,
   setIndexPauseFreeSpacePercent,
   setDirectSmbConnection,
+  setSmbInAppOnly,
   setShowSafeSaveFiles,
   setShowStagingTempFiles,
   setLogLlmCalls,
@@ -54,6 +53,7 @@ import { loadSystemLocales, pickUiLocale, watchSystemLocales } from '#lib/intl/o
 import { trackLanguageResolved } from '#lib/intl/language-analytics.js'
 import { refreshSystemStrings } from '#lib/system-strings.svelte.js'
 import { pushConfigToBackend } from './ai-config'
+import { pushArchiveExtensionsToBackend } from './archive-extensions-sync'
 import { noteSlotSettingChanged } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { pushLowDiskSpaceConfigToBackend } from '#lib/low-disk-space/notifications-mode.js'
 import { cancelScheduledAdbConfigPush, pushAdbConfigToBackend, scheduleAdbConfigPush } from '#lib/adb/adb-settings.js'
@@ -68,24 +68,6 @@ let initialized = false
 let unsubscribe: (() => void) | undefined
 let unlistenOsLocale: (() => void) | undefined
 let unlistenThemePainted: (() => void) | undefined
-
-/**
- * Applies the size-tier color palette by setting `data-size-colors` on the
- * root element. App.css scopes alternative palettes to this attribute.
- */
-function applySizeColors(palette: SizeColorsPalette): void {
-  document.documentElement.dataset.sizeColors = palette
-  log.debug('Applied size colors palette: {palette}', { palette })
-}
-
-/**
- * Applies the modified-date age color palette by setting `data-date-colors`
- * on the root element. App.css scopes alternative palettes to this attribute.
- */
-function applyDateColors(palette: DateColorsPalette): void {
-  document.documentElement.dataset.dateColors = palette
-  log.debug('Applied date colors palette: {palette}', { palette })
-}
 
 /**
  * Density currently has no CSS-side effect: `--spacing-icon-size` is owned
@@ -151,9 +133,15 @@ async function applyBackendSettings(): Promise<void> {
   // "Always require SMB encryption": read at startup too, before any SMB session is built.
   await setRequireSmbEncryption(getSetting('network.requireSmbEncryption'))
 
+  // "Keep SMB shares inside Cmdr only": read at startup too, before any connect.
+  await setSmbInAppOnly(getSetting('network.smbInAppOnly'))
+
   // Virtual `.git` portal toggle. Same rationale as above: backend reads at startup,
   // but a re-push keeps dev/hot-reload aligned with whatever the user persisted.
   await setShowVirtualGitPortal(getSetting('fileExplorer.git.showVirtualGitPortal'))
+
+  // The person's archive extension lists. Same rationale: the loader seeds them, re-pushed here.
+  await pushArchiveExtensionsToBackend()
 
   // Disk-space poller's rounding base. Same rationale: read at startup, re-pushed here.
   await setDiskSpaceSizeFormat(getSetting('appearance.fileSizeFormat'))
@@ -202,12 +190,6 @@ function applyAllSettings(): void {
   // UI Density
   const density = getSetting('appearance.uiDensity')
   applyDensity(density)
-
-  // Size-tier color palette
-  applySizeColors(getSetting('appearance.sizeColors'))
-
-  // Date age color palette
-  applyDateColors(getSetting('appearance.dateColors'))
 
   // Appearance (light / dark / system). Must run at startup or windows that open
   // before the user touches Settings will flash the wrong appearance.
@@ -274,6 +256,7 @@ const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => voi
   // the backend starts checked, and GNOME's default is off.
   'appearance.menuBar': (v) => void syncMenuShowMenuBar(menuBarShown(v as MenuBarChoice, platformConventions())),
   'network.directSmbConnection': (v) => void setDirectSmbConnection(v as boolean),
+  'network.smbInAppOnly': (v) => void setSmbInAppOnly(v as boolean),
   'advanced.showSafeSaveFiles': (v) => void setShowSafeSaveFiles(v as boolean),
   'advanced.showStagingTempFiles': (v) => void setShowStagingTempFiles(v as boolean),
   'advanced.logLlmCalls': (v) => void setLogLlmCalls(v as boolean),
@@ -285,6 +268,11 @@ const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => voi
   'updates.errorReports': (v) => void setErrorReportsEnabled(v as boolean),
   'securityLog.enabled': (v) => void setSecurityLogEnabled(v as boolean),
   'fileExplorer.git.showVirtualGitPortal': (v) => void setShowVirtualGitPortal(v as boolean),
+  // Either archive row's list: the helper re-reads all three, since the fold spans rows
+  // (moving `.cbz` between rows is a `-` in one and a `+` in the other). The bundle row is
+  // frontend-only, so it pushes nothing.
+  'behavior.archiveExtensions.zip': () => void pushArchiveExtensionsToBackend(),
+  'behavior.archiveExtensions.ooxml': () => void pushArchiveExtensionsToBackend(),
   'network.enabled': (v) => void setNetworkEnabled(v as boolean),
   'search.recentSearches.maxCount': (v) => void applyRecentSearchesMaxCount(v as number),
   'selection.recentSelections.maxCount': (v) => void applyRecentSelectionsMaxCount(v as number),
@@ -356,14 +344,6 @@ function handleSettingChange(id: string, value: unknown): void {
   }
   if (id === 'appearance.uiDensity') {
     applyDensity(value as UiDensity)
-    return
-  }
-  if (id === 'appearance.sizeColors') {
-    applySizeColors(value as SizeColorsPalette)
-    return
-  }
-  if (id === 'appearance.dateColors') {
-    applyDateColors(value as DateColorsPalette)
     return
   }
   if (id === 'theme.mode') {

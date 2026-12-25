@@ -1,9 +1,9 @@
 //! The `find` ask: which lines of a text file match a query, found with the viewer's own
-//! search. One `Matcher` per call (built at param time, so a bad regex is `INVALID_PARAMS`
-//! before any file is opened), `backend.search` streaming the file under the path's cancel
-//! flag, then the matches grouped by line, capped at [`MAX_FIND_LINES`], each carried
-//! line fetched by the byte offset the scan reported and cut to a snippet around its
-//! first match. The UTF-16 column the scan hands back (the viewer's JS-facing unit) is
+//! search (an archive matches entry names instead: `archive_entries.rs`). One `Matcher` per
+//! call (built at param time, so a bad regex is `INVALID_PARAMS` before any file is opened),
+//! `backend.search` streaming the file under the path's cancel flag, then the matches grouped
+//! by line, capped at [`MAX_FIND_LINES`], each carried line fetched by the byte offset the
+//! scan reported and cut to a snippet around its first match. The UTF-16 column the scan hands back (the viewer's JS-facing unit) is
 //! turned into a byte index by `range_read::clamp_utf16_offset_to_byte`, the one such
 //! conversion in the tree.
 
@@ -42,7 +42,7 @@ pub(super) fn find_schema() -> Value {
         },
         "required": ["query"],
         "additionalProperties": false,
-        "description": "Search text files and PDFs; matching lines replace the window."
+        "description": "Search text files, PDFs, spreadsheets, and an archive's entry names at any depth (nameMatches); matches replace the window or listing."
     })
 }
 
@@ -83,6 +83,9 @@ pub struct FindLine {
     /// 1-based page, on a PDF row only: `line` then counts within that page's text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<usize>,
+    /// The sheet, on a spreadsheet row only: `line` is then its row number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sheet: Option<String>,
     /// 1-based, as the window's `startLine`, so "read around line 812" is `startLine: 812`.
     pub line: usize,
     /// Matches on this line.
@@ -92,7 +95,7 @@ pub struct FindLine {
 }
 
 /// What `find` found in one text file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FindHits {
     /// Every match the scan saw, on carried lines or not.
@@ -254,6 +257,7 @@ pub(super) fn find_hits_within(
         let line = raw.strip_suffix('\r').unwrap_or(raw);
         lines.push(FindLine {
             page: None,
+            sheet: None,
             line: group.line + 1,
             matches: group.matches,
             text: snippet_around(line, group.first_column, FIND_SNIPPET_CHARS),

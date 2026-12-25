@@ -27,7 +27,7 @@ use cmdr_fs::go_to_path::{FoundKind, GoToHost};
 use cmdr_fs::typed_path::{TypedBy, TypedPath, TypedPathHost, TypedPathRefusal, resolve_typed_with};
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
 
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 
 pub use complete::complete;
 
@@ -138,6 +138,32 @@ impl TypedPathHost for AppHost {
         let path = path.to_owned();
         self.within(async move { volume.parent_for_dot_dot(&path).await }).await
     }
+
+    /// `typed` with a Windows 8.3 short name (`LONGNA~1`) in its existing part spelled long,
+    /// as listings name it (#1337), within what's left of the deadline. Only a local path
+    /// holding a `~` is asked: `GetLongPathNameW` reads every folder on the way, so it can
+    /// wait out a dead share. Any miss (the deadline, a name that isn't Unicode) keeps the
+    /// typed spelling, which still opens the same folder.
+    async fn spelled_as_listed(&self, typed: TypedPath) -> TypedPath {
+        if PathFlavor::HOST != PathFlavor::Windows || !typed.path.wire().contains('~') {
+            return typed;
+        }
+        let Ok(native) = typed.path.to_native_plain() else {
+            return typed;
+        };
+        let long = self
+            .within(async move {
+                let spelled = tokio::task::spawn_blocking(move || {
+                    long_names::long_spelling(&native, cmdr_fs::app_path::expand_short_names)
+                });
+                Ok(spelled.await.ok().flatten())
+            })
+            .await;
+        match long.ok().flatten().map(|long| AppPathBuf::from_native(&long)) {
+            Some(Ok(path)) => TypedPath { path, ..typed },
+            _ => typed,
+        }
+    }
 }
 
 impl GoToHost for AppHost {
@@ -188,9 +214,9 @@ impl GoToHost for AppHost {
         // Split as an app path, crossing to the OS only for the archive file: the
         // `std::path` form splits at `/` only, so a Windows native path never entered.
         let path = path.to_owned();
+        let confirmer = get_volume_manager().archive_confirmer();
         let check = self.within(async move {
-            let crosses =
-                tokio::task::spawn_blocking(move || cmdr_archive::confirm_archive_boundary_at(&path).is_some());
+            let crosses = tokio::task::spawn_blocking(move || confirmer.confirm_on_disk(&path).is_some());
             Ok(crosses.await.unwrap_or(false))
         });
         matches!(check.await, Ok(true))
@@ -213,34 +239,7 @@ impl AppHost {
         base: Option<&AppPath>,
         by: TypedBy,
     ) -> Result<TypedPath, TypedPathRefusal> {
-        let typed = resolve_typed_with(text, base, by, self).await?;
-        Ok(self.spelled_long(typed).await)
-    }
-
-    /// `typed` with a Windows 8.3 short name (`LONGNA~1`) in its existing part spelled long,
-    /// as listings name it (#1337), within what's left of the deadline. Only a local path
-    /// holding a `~` is asked: `GetLongPathNameW` reads every folder on the way, so it can
-    /// wait out a dead share. Any miss (the deadline, a name that isn't Unicode) keeps the
-    /// typed spelling, which still opens the same folder.
-    async fn spelled_long(&self, typed: TypedPath) -> TypedPath {
-        if PathFlavor::HOST != PathFlavor::Windows || !typed.path.wire().contains('~') {
-            return typed;
-        }
-        let Ok(native) = typed.path.to_native_plain() else {
-            return typed;
-        };
-        let long = self
-            .within(async move {
-                let spelled = tokio::task::spawn_blocking(move || {
-                    long_names::long_spelling(&native, cmdr_fs::app_path::expand_short_names)
-                });
-                Ok(spelled.await.ok().flatten())
-            })
-            .await;
-        match long.ok().flatten().map(|long| AppPathBuf::from_native(&long)) {
-            Some(Ok(path)) => TypedPath { path, ..typed },
-            _ => typed,
-        }
+        resolve_typed_with(text, base, by, self).await
     }
 }
 

@@ -206,10 +206,11 @@ fn fill_slot<R: Runtime>(
     Ok(())
 }
 
-/// A plain item from a crate table row, `(id, catalog key)`.
+/// A plain item from a crate table row, `(id, catalog key)`, with the id a context row gets
+/// (`row_id`: a bar command's row says it came from a right-click).
 #[cfg(target_os = "macos")]
 fn item<R: Runtime>(app: &AppHandle<R>, (id, key): (&str, &str)) -> tauri::Result<MenuItem<R>> {
-    MenuItem::with_id(app, id, menu_t(key), true, None::<&str>)
+    MenuItem::with_id(app, cmdr_menu::context::row_id(id), menu_t(key), true, None::<&str>)
 }
 
 /// Appends a separator and every item of a group whose fact is still out, for the live menu
@@ -226,7 +227,8 @@ fn append_slots<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>, table: &[(&str, 
     Ok(SlotGroup::new(items))
 }
 
-/// Appends the seven Finder-tag color items (macOS) plus a trailing separator.
+/// Appends the seven Finder-tag color items (macOS). The "Tags…" row and the separator under
+/// them are `cmdr-menu`'s rows (`context/file.rs`).
 ///
 /// Each item is a plain item whose color circle `context_menu_icons.rs` puts on it once the
 /// menu tracks; the "applied" colors (every selected file already carries them) get the
@@ -246,6 +248,5 @@ fn append_tag_color_group<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>) -> tau
         menu.append(&item)?;
         items.push(item);
     }
-    menu.append(&PredefinedMenuItem::separator(app)?)?;
     Ok(items)
 }

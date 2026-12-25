@@ -107,6 +107,10 @@
   "@commands.tagsToggleRed.description": {
     "sourceHash": "15b46ec"
   },
+  "commands.tagsEdit.description": "Agrega, quita o renombra etiquetas del Finder en los archivos seleccionados",
+  "@commands.tagsEdit.description": {
+    "sourceHash": "5537bb4"
+  },
   "commands.tagsToggleOrange.description": "Agrega o quita la etiqueta Naranja del Finder en los archivos seleccionados",
   "@commands.tagsToggleOrange.description": {
     "sourceHash": "a1f22bf"
@@ -186,6 +190,10 @@
   "commands.suggestedOpsShow.description": "Muestra las operaciones de archivos que sugirió la IA, para que decidas qué se ejecuta",
   "@commands.suggestedOpsShow.description": {
     "sourceHash": "121ceeb"
+  },
+  "commands.activityShow.description": "Muestra lo que Ask Cmdr y otras apps de IA leyeron, sugirieron y cambiaron",
+  "@commands.activityShow.description": {
+    "sourceHash": "15a6cd4"
   },
   "commands.handler.viewDebugLog.disabled": "{platform, select, windows {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configuración > Avanzado y reinicia Cmdr para ver el registro de depuración.} linuxGnome {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Preferencias > Avanzado y reinicia Cmdr para ver el registro de depuración.} linuxKde {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configurar Cmdr > Avanzado y reinicia Cmdr para ver el registro de depuración.} other {El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Configuración > Avanzado y reinicia Cmdr para ver el registro de depuración.}}",
   "@commands.handler.viewDebugLog.disabled": {

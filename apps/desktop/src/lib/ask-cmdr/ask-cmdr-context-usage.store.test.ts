@@ -89,7 +89,8 @@ describe('the context gauge state', () => {
       lastContextUsage: { estimatedTokens: 44_000, budgetTokens: 60_000 },
       turnInFlightSinceSeq: null,
       turnInFlightRun: null,
-      spendPausedMicros: null,
+      spendQuestion: null,
+      unsentCard: null,
     })
 
     await switchToThread(7)
@@ -120,7 +121,8 @@ describe('the context gauge state', () => {
       lastContextUsage: null,
       turnInFlightSinceSeq: null,
       turnInFlightRun: null,
-      spendPausedMicros: null,
+      spendQuestion: null,
+      unsentCard: null,
     })
 
     await switchToThread(8)

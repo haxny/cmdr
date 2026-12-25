@@ -190,7 +190,7 @@ export const FIXED_KEY_COMMAND_IDS = [
   'queue.close',
   'tags.close',
   'tags.switchPane',
-  'tags.edit',
+  'tags.editValue',
   'tags.editNumber',
   'tags.play',
   'tags.openInPlayer',

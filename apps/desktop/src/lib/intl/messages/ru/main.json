@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr не подключился, потому что не может использовать адрес прокси-сервера из переменной окружения {variable}. Облачный ИИ, обновления и серверы WebDAV и S3 могут не работать, пока вы не исправите или не удалите эту переменную и не перезапустите Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr не подключился, потому что не может использовать прокси-сервер, заданный в разделе {systemSettings} > Сеть. Облачный ИИ, обновления и серверы WebDAV и S3 могут не работать, пока вы не исправите или не удалите этот прокси-сервер.} windows {Cmdr не подключился, потому что не может использовать прокси-сервер, заданный в разделе Параметры > Сеть и Интернет. Облачный ИИ, обновления и серверы WebDAV и S3 могут не работать, пока вы не исправите или не удалите этот прокси-сервер.} other {Cmdr не подключился, потому что не может использовать прокси-сервер, заданный в сетевых настройках системы. Облачный ИИ, обновления и серверы WebDAV и S3 могут не работать, пока вы не исправите или не удалите этот прокси-сервер.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "Открыто: {opened, plural, one {# папка} few {# папки} many {# папок} other {# папки}}. Не поместилось: {dropped}, потому что вкладок на одной панели может быть не больше {limit}.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"
@@ -282,5 +290,25 @@
   "main.cliCommand.adminPromptUninstall": "Cmdr хочет удалить команду «cmdr» из папки /usr/local/bin.",
   "@main.cliCommand.adminPromptUninstall": {
     "sourceHash": "df420ea"
+  },
+  "main.backgroundClose.title": "{platform, select, macos {Cmdr продолжает работать в строке меню} windows {Cmdr продолжает работать в области уведомлений} other {Cmdr продолжает работать в системном лотке}}",
+  "@main.backgroundClose.title": {
+    "sourceHash": "392c177"
+  },
+  "main.backgroundClose.body": "{platform, select, macos {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr».} other {Передачи файлов и индексация продолжаются. Чтобы снова открыть Cmdr, нажмите его значок в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr».}}",
+  "@main.backgroundClose.body": {
+    "sourceHash": "77e1ed1"
+  },
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr продолжает работать, чтобы агенты могли к нему подключаться, а передачи файлов и индексация не прерываются. Чтобы снова открыть Cmdr, нажмите его значок в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Cmdr продолжает работать, чтобы агенты могли к нему подключаться, а передачи файлов и индексация не прерываются. Чтобы снова открыть Cmdr, нажмите его значок в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr».} other {Cmdr продолжает работать, чтобы агенты могли к нему подключаться, а передачи файлов и индексация не прерываются. Чтобы снова открыть Cmdr, нажмите его значок в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr».}}",
+  "@main.backgroundClose.bodyAgents": {
+    "sourceHash": "5b78706"
+  },
+  "main.backgroundClose.gotIt": "Понятно",
+  "@main.backgroundClose.gotIt": {
+    "sourceHash": "5ad3dbd"
+  },
+  "main.backgroundClose.quit": "{platform, select, windows {Выйти из Cmdr} other {Завершить Cmdr}}",
+  "@main.backgroundClose.quit": {
+    "sourceHash": "af7cf85"
   }
 }

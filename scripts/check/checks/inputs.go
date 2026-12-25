@@ -62,14 +62,17 @@ var agentDocExclusions = []string{
 //     blocks, `fingerprint.go` + `cache.go` + `runner-sources.go` the cache
 //     itself, `common.go` the context and process handling every check runs
 //     through, and `test-log.go` the per-test record every lane records into.
-//     `procgroup_*.go` are common.go's per-OS process-group arms.
+//     `procgroup_*.go` are common.go's per-OS process-group arms, and `lane-cores.go`
+//     caps the heavy tools at their lane's cores.
 //     `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, `webdav_ports.go`,
 //     `s3_ports.go`, and `nfs_ports.go` are the fixture vocabulary and the port
 //     env the orchestrator applies before any lane runs.
-//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself, and
-//     `filelock/` is the lock the stats logs and the stack leases hold.
+//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself,
+//     `filelock/` is the lock the stats logs and the stack leases hold, and
+//     `targetprune/` clears `target/` before a lane compiles.
 //
-// `TestGlobalInputsCoverWhatNoCheckCanReach` and
+// `TestGlobalInputsCoverWhatNoCheckCanReach`,
+// `TestGlobalInputsCoverEveryPackageTheExecutorLinks`, and
 // `TestRunnerCoreCoversWhatTheExecutorReaches` prove nothing else in the runner
 // tree is left unattributed, in both directions.
 var GlobalInputs = []string{
@@ -81,12 +84,15 @@ var GlobalInputs = []string{
 	"scripts/check/stack-lease/**",
 	"scripts/check/stacklease/**",
 	"scripts/check/filelock/**",
+	"scripts/check/cpubudget/**",
+	"scripts/check/targetprune/**",
 	"scripts/check/checks/cache.go",
 	"scripts/check/checks/common.go",
 	"scripts/check/checks/procgroup_*.go",
 	"scripts/check/checks/fingerprint.go",
 	"scripts/check/checks/fixture-stacks.go",
 	"scripts/check/checks/inputs.go",
+	"scripts/check/checks/lane-cores.go",
 	"scripts/check/checks/nfs_ports.go",
 	"scripts/check/checks/registry.go",
 	"scripts/check/checks/runner-sources.go",
@@ -113,14 +119,18 @@ type rustMemberTree struct {
 var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr", Kind: KindApp, Glob: "apps/desktop/src-tauri/**"},
 	{Pkg: "cmdr-about", Kind: KindApp, Glob: "crates/cmdr-about/**"},
+	{Pkg: "cmdr-agent-tools", Kind: KindApp, Glob: "crates/cmdr-agent-tools/**"},
 	{Pkg: "cmdr-adb", Kind: KindApp, Glob: "crates/cmdr-adb/**"},
 	{Pkg: "cmdr-archive", Kind: KindApp, Glob: "crates/cmdr-archive/**"},
 	{Pkg: "cmdr-brief-columns", Kind: KindApp, Glob: "crates/cmdr-brief-columns/**"},
+	{Pkg: "cmdr-cli", Kind: KindApp, Glob: "crates/cmdr-cli/**"},
 	{Pkg: "cmdr-collation", Kind: KindApp, Glob: "crates/cmdr-collation/**"},
 	{Pkg: "cmdr-sync", Kind: KindApp, Glob: "crates/cmdr-sync/**"},
+	{Pkg: "cmdr-explorer-command", Kind: KindApp, Glob: "crates/cmdr-explorer-command/**"},
 	{Pkg: "cmdr-fs", Kind: KindApp, Glob: "crates/cmdr-fs/**"},
 	{Pkg: "cmdr-fsevent-stream", Kind: KindApp, Glob: "crates/fsevent-stream/**"},
 	{Pkg: "cmdr-git", Kind: KindApp, Glob: "crates/cmdr-git/**"},
+	{Pkg: "cmdr-grants", Kind: KindApp, Glob: "crates/cmdr-grants/**"},
 	{Pkg: "cmdr-http", Kind: KindApp, Glob: "crates/cmdr-http/**"},
 	{Pkg: "cmdr-image-formats", Kind: KindApp, Glob: "crates/cmdr-image-formats/**"},
 	{Pkg: "cmdr-index", Kind: KindApp, Glob: "crates/cmdr-index/**"},
@@ -139,6 +149,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-recents", Kind: KindApp, Glob: "crates/cmdr-recents/**"},
 	{Pkg: "cmdr-restic", Kind: KindApp, Glob: "crates/cmdr-restic/**"},
 	{Pkg: "cmdr-s3", Kind: KindApp, Glob: "crates/cmdr-s3/**"},
+	{Pkg: "cmdr-scope", Kind: KindApp, Glob: "crates/cmdr-scope/**"},
 	{Pkg: "cmdr-search", Kind: KindApp, Glob: "crates/cmdr-search/**"},
 	{Pkg: "cmdr-sftp", Kind: KindApp, Glob: "crates/cmdr-sftp/**"},
 	{Pkg: "cmdr-smb", Kind: KindApp, Glob: "crates/cmdr-smb/**"},
@@ -184,6 +195,7 @@ var rustWorkspaceConfigInputs = []string{
 	// Per-test caps and test-groups: change one and the test lanes enforce
 	// something different, so a cached pass from before the edit isn't one.
 	".config/nextest.toml",
+	".cargo/config.toml",
 }
 
 // rustEmbeddedInputs are the non-`.rs` files a member's sources pull into the
@@ -238,7 +250,9 @@ var rustEmbeddedInputs = []string{
 	"apps/desktop/src-tauri/tauri*.conf.json",
 	"apps/desktop/src-tauri/updater-backup.pub",
 	// `reveal/delivery_test.rs` embeds it to pin the `CFBundleDocumentTypes` claim sandboxed reveals need.
+	// So does `settings_link/claim_tests.rs`, with the release-only claims beside it.
 	"apps/desktop/src-tauri/Info.plist",
+	"apps/desktop/src-tauri/Info.release.plist",
 	"apps/website/public/mdm/**",
 	"apps/website/src/lib/trust-mdm.ts",
 	// `cmdr-update-manifest`'s tests and `updater/manifest.rs` read the release writer's own output
@@ -364,8 +378,15 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	"apps/desktop/eslint.config.js",
 	"apps/desktop/tsconfig.json",
 	"apps/desktop/tsconfig.lint-svelte.json",
+	"apps/desktop/tsconfig.svelte-check.json",
 	"apps/desktop/knip.json",
 	"apps/desktop/.stylelintrc.mjs",
+	// The type-aware lint's rules (`desktop-svelte-eslint-typecheck-typescript`).
+	"apps/desktop/oxlint.type-aware.config.js",
+	// JSON the frontend imports from outside its own tree.
+	"feature-status.json",
+	"apps/desktop/src-tauri/tauri.conf.json",
+	"apps/desktop/src-tauri/tauri.macos.conf.json",
 	"pnpm-lock.yaml",
 	// The mask grammars' shared vectors, which the `*-token.test.ts` files import.
 	"crates/cmdr-multi-rename/src/**/*_token_vectors.json",
@@ -379,6 +400,29 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	// The two Rust emit sites `rust-command-id-drift.test.ts` parses.
 	"crates/cmdr-menu/src/ids.rs",
 	"apps/desktop/src-tauri/src/dock/menu/rows.rs",
+	// Case files, lists, and images that live elsewhere and the frontend's tests, `type-drift`, or
+	// its sources read (`TestSvelteInputsCoverWhatTheFrontendReadsOutsideItsTree`).
+	"apps/desktop/src-tauri/capabilities/*.json",
+	"apps/desktop/src-tauri/src/commands/settings.rs",
+	"apps/desktop/src-tauri/src/network/known_shares.rs",
+	"apps/desktop/src-tauri/src/network/smb_client.rs",
+	"apps/desktop/src-tauri/src/os_app_dirs_cases.json",
+	"apps/desktop/src-tauri/src/settings/archive_extension_fold_cases.json",
+	"apps/desktop/src-tauri/src/settings/archive_extensions.rs",
+	"brand/screenshots/app-main-dark.webp",
+	"brand/screenshots/app-main-light.webp",
+	"brand/screenshots/chat-light.webp",
+	"brand/screenshots/search-dark.webp",
+	"crates/cmdr-fs/src/archive_continuation_cases.txt",
+	"crates/cmdr-fs/src/archive_format.rs",
+	"crates/cmdr-fs/src/file_extension_cases.json",
+	"crates/cmdr-fs/src/name_rules_cases.json",
+	"crates/cmdr-fs/src/volume/path_grammar_cases.json",
+	"crates/cmdr-image-formats/src/lib.rs",
+	"crates/cmdr-menu/src/page/bar_keys.tsv",
+	"crates/cmdr-operations/src/write_error_log_levels.json",
+	"docs/i18n/concepts.json",
+	"docs/i18n/en/mechanics.json",
 }, agentDocExclusions)
 
 // desktopAppInputs covers the whole desktop app (frontend + Rust workspace),
@@ -393,6 +437,7 @@ func desktopAppInputs() []string {
 			"Cargo.toml",
 			"Cargo.lock",
 			"rust-toolchain.toml",
+			".cargo/config.toml",
 			"pnpm-lock.yaml",
 		},
 	)
@@ -407,7 +452,35 @@ var websiteInputs = []string{
 	"feature-status.json",
 	"apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs",  // the language count (`src/lib/shipped-languages.ts`)
 	"apps/desktop/src-tauri/src/managed_policy/policies.json", // the policy names `/trust` lists (`src/lib/trust-mdm.ts`)
+	"apps/api-server/wrangler.toml",                           // the OSes the download buttons offer (`src/lib/download-platforms.ts`)
 	"pnpm-lock.yaml",
+}
+
+// websiteDockerSubject is what only the Docker build can break: the image's own files, the
+// install it does from scratch, and the nginx configs its probes test. The site's sources
+// aren't in it, since `website-build` builds those on every branch that touches them.
+var websiteDockerSubject = []string{
+	".dockerignore",
+	"package.json",
+	"pnpm-lock.yaml",
+	"pnpm-workspace.yaml",
+	"patches/**",
+	"apps/website/Dockerfile",
+	"apps/website/docker-compose.yml",
+	"apps/website/nginx*.conf",
+	"apps/website/package.json",
+	"apps/website/scripts/fetch-live-manifest.ts",
+	"apps/website/scripts/pnpm-bootstrap/**",
+	"apps/website/src/plugins/csp-hashes.ts",
+	"apps/website/src/plugins/demo.ts",
+	"scripts/check/checks/website-docker.go",
+}
+
+// lockfileInputs is every lockfile type osv-scanner reads, plus the per-directory ignore
+// files. A new lockfile type it learns to read waits for the daily run at worst.
+var lockfileInputs = []string{
+	"**/Cargo.lock", "**/pnpm-lock.yaml", "**/package-lock.json", "**/yarn.lock",
+	"**/go.mod", "**/go.sum", "**/requirements*.txt", "**/osv-scanner.toml",
 }
 
 // websiteDemoInputs are what the browser demo at /demo/ builds from (`pnpm build:demo`: the
@@ -443,6 +516,7 @@ var websiteDemoInputs = []string{
 	"crates/cmdr-sort/**",
 	"crates/cmdr-sync/**",
 	"crates/cmdr-search/**",
+	"crates/cmdr-scope/**",
 	"crates/cmdr-recents/**",
 	"crates/cmdr-presets/**",
 	"crates/cmdr-multi-rename/**",
@@ -579,8 +653,9 @@ var goTestsInputs = inputs(
 	rustEmbeddedInputs,
 	treeGlobs(frontendSourceRoots...),
 	// The workflows: `TestWebsiteDemoInputsMatchTheImageKey` reads ci.yml's `website` filter, and the
-	// `ci-coverage` rule tests read the lane files and the local actions they use.
-	[]string{"apps/desktop/package.json", ".github/workflows/**", ".github/actions/**", sftpComposeRel, sftpStartRel, sftpTestingRel, sftpEntrypointRel, webdavComposeRel, webdavStartRel, s3ComposeRel, s3StartRel, nfsComposeRel, nfsStartRel, smbComposeRel},
+	// `ci-coverage` rule tests read the lane files and the local actions they use. `.gitignore`:
+	// `TestTheBuiltRunnerIsNoChange`.
+	[]string{".gitignore", "apps/desktop/package.json", ".github/workflows/**", ".github/actions/**", sftpComposeRel, sftpStartRel, sftpTestingRel, sftpEntrypointRel, webdavComposeRel, webdavStartRel, s3ComposeRel, s3StartRel, nfsComposeRel, nfsStartRel, smbComposeRel},
 )
 
 // workflowsInputs covers the GitHub workflow files the workflow-scanning checks

@@ -82,7 +82,7 @@ describe('TagsFunctionKeyBar', () => {
     const { buttons, onCommand } = mountBar()
     for (const button of buttons()) button.click()
     expect(onCommand.mock.calls.map(([id]) => id)).toEqual([
-      'tags.edit',
+      'tags.editValue',
       'tags.play',
       'tags.replace',
       'tags.format',
@@ -121,14 +121,14 @@ describe('TagsFunctionKeyBar', () => {
   })
 
   it('a command that can’t act now is disabled', () => {
-    const { buttons } = mountBar(new Set<TagsBarCommandId>(['tags.edit', 'tags.write']))
+    const { buttons } = mountBar(new Set<TagsBarCommandId>(['tags.editValue', 'tags.write']))
     expect(buttons().map((b) => b.disabled)).toEqual([false, true, true, true, true, true, true, false])
   })
 
   it('every chip is its command’s binding as the shortcuts store has it, in both rows', async () => {
     const { buttons } = mountBar()
     const plain: TagsBarCommandId[] = [
-      'tags.edit',
+      'tags.editValue',
       'tags.play',
       'tags.replace',
       'tags.format',

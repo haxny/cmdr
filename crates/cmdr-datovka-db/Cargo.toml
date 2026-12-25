@@ -29,7 +29,7 @@ cmdr-zfo = { path = "../cmdr-zfo" }
 # The database itself. The SAME version and feature set as every other crate that
 # uses SQLite (`cmdr-fs`, `cmdr-index`, ...), so the one bundled `sqlite3.c` is
 # shared and no second copy enters the graph. `limits` caps one value's size.
-rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint", "limits"] }
+rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint", "limits"] }
 # The fallback attachments (rebuilt from the `files` rows) are base64. Same version
 # as `cmdr-zfo`.
 base64 = "0.23.0"

@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::WatchCoverage;
 use cmdr_fs::volume::path_grammar::{PathFlavor, app_spelling};
 use cmdr_fs::volume::windows_device_change::{self as change, DeviceChange, HandleEvent, LetGoCause, VolumeEvent};
+use cmdr_listing::ListingId;
+use cmdr_listing::testing::unique_listing_id;
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -22,9 +23,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use windows_sys::core::GUID;
 
 use super::{Announce, DriveWatch, Job, Lifecycle};
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::watcher::{coverage_for_listings, start_watching, stop_watching, watch_for_real};
 use crate::test_support::{TestDir, wait_until};
+use crate::volume_registry::get_volume_manager;
+use cmdr_fs::volume::windows_volume_ids::WindowsDrive;
 
 /// What the watcher announced, for a cell to wait on.
 #[derive(Clone, Default)]
@@ -41,11 +43,11 @@ impl Announce for Recorder {
             .push(root.to_owned());
     }
 
-    fn left(&self, root: &str) {
+    fn left(&self, drive: &WindowsDrive) {
         self.left
             .lock()
             .expect("a test's recorder lock isn't poisoned")
-            .push(root.to_owned());
+            .push(drive.root.clone());
     }
 }
 
@@ -230,7 +232,12 @@ fn an_announced_arrival_and_removal_register_and_unregister_the_volume() {
         "the arrival registers {id} at {root}"
     );
 
-    Lifecycle.left(&root);
+    let drive = WindowsDrive {
+        root: root.clone(),
+        id: id.clone(),
+        ..cmdr_fs::volume::windows_volume_ids::mapped_drive(&root, None, &cmdr_fs::mount_layout::boot_volume_root())
+    };
+    Lifecycle.left(&drive);
     assert!(get_volume_manager().get(&id).is_none(), "the removal unregisters {id}");
 }
 
@@ -368,7 +375,7 @@ fn a_drive_mapped_to_a_folder_arrives_and_leaves_as_its_own_share() {
         !status.enabled && status.freshness.is_none(),
         "nothing indexes a mapped share uninvited"
     );
-    Lifecycle.left(&root);
+    Lifecycle.left(&expected);
 
     drop(mapping);
     wait_until(Duration::from_secs(15), "the mapped drive's removal", || {
@@ -387,9 +394,9 @@ impl Announce for RecordedLifecycle {
         self.0.arrived(root);
     }
 
-    fn left(&self, root: &str) {
-        Lifecycle.left(root);
-        self.0.left(root);
+    fn left(&self, drive: &WindowsDrive) {
+        Lifecycle.left(drive);
+        self.0.left(drive);
     }
 }
 
@@ -475,15 +482,15 @@ impl Pinned {
 }
 
 /// A pane's real listing watch on `drive`, and the means to wait for it.
-fn watch_listing(drive: &std::path::Path, tag: &str) -> String {
-    let listing = unique_test_id(tag);
+fn watch_listing(drive: &std::path::Path, tag: &str) -> ListingId {
+    let listing = unique_listing_id(tag);
     watch_for_real(&listing);
     start_watching(&listing, drive).expect("arm a real watch");
     listing
 }
 
-fn rearmed(listing: &str) -> bool {
-    coverage_for_listings(&[listing.to_owned()]) == WatchCoverage::EveryWriter
+fn rearmed(listing: &ListingId) -> bool {
+    coverage_for_listings(std::slice::from_ref(listing)) == WatchCoverage::EveryWriter
 }
 
 /// #1363 part 2, #1340: a removal query, sent through the window as Windows sends it, closes

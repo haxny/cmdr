@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::is_cmdr_scratch_name;
@@ -20,9 +20,10 @@ use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_operation_log::types::Initiator;
 
-use super::interrupt::{Armed, Fired, Script, SideHooks};
+use super::interrupt::{Armed, Fired, Script, SideHooks, taken_name_bytes};
 use super::judge::{self, Tamper, Terminal};
-use super::personality::SideStack;
+use super::personality::{Backend, FROZEN_CLOCK, Pair, SideStack};
+use super::picks::{folders, pick_from, pick_sources, user_entries};
 use super::program::{InterruptKind, Preview, Program, Step, StepKind};
 use super::scripted_volume::{Call, CallHook, CallTrace, Side, Turnstile};
 use super::sink::{EventLog, StepSink};
@@ -31,7 +32,7 @@ use crate::host::OperationEventSink;
 use crate::scan_cache::CachedScanResult;
 use crate::testing::TestOperations;
 use crate::transfer::volume::messages::NEVER_SETTLED;
-use crate::transfer::volume::{Judged, ProgramWatch, Snapshot, StepAct, Transfer, assert_step_was_safe};
+use crate::transfer::volume::{Judged, Node, ProgramWatch, Snapshot, StepAct, Transfer, assert_step_was_safe};
 use crate::types::{ScanPreviewPurpose, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
 
 /// How long a settle wait lasts in virtual time. Under the paused clock a
@@ -130,12 +131,7 @@ pub(crate) fn run_program(program: &Program) -> Ran {
 /// [`run_program`], with the world broken by hand after one step settles, so
 /// a cell can prove a clause fires on a real run.
 pub(crate) fn run_program_tampered(program: &Program, tamper: Option<&Tamper>) -> Ran {
-    // One program at a time in a process: the uuid count and the wall clock
-    // below are process-wide (a `cargo test` runs cells side by side).
-    let _alone = ONE_PROGRAM_AT_A_TIME.lock_ignore_poison();
-    // Two temps of one name list by their uuids: ordered, they list in mint
-    // order, and restarted, every run of this program mints the same names.
-    cmdr_fs::staging::restart_scratch_uuids_in_order();
+    let _alone = alone_with_ordered_names();
     // An archive edit dates the folder entries it adds by the wall clock, and
     // a nested archive's bytes carry them: frozen with the stores' clocks.
     // Thawed on the way out, a caught panic's included (the shrinker's).
@@ -145,15 +141,24 @@ pub(crate) fn run_program_tampered(program: &Program, tamper: Option<&Tamper>) -
             cmdr_fs::rt::freeze_wall_clock(None);
         }
     }
-    cmdr_fs::rt::freeze_wall_clock(Some(
-        std::time::UNIX_EPOCH + Duration::from_secs(super::personality::FROZEN_CLOCK),
-    ));
+    cmdr_fs::rt::freeze_wall_clock(Some(std::time::UNIX_EPOCH + Duration::from_secs(FROZEN_CLOCK)));
     let _thaw = Thaw;
     run_on_a_fresh_runtime(program, tamper)
 }
 
-/// Serializes [`run_program_tampered`] within a process.
+/// Serializes programs within a process.
 static ONE_PROGRAM_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+/// Holds every other program in this process off while the guard lives (the
+/// uuid count and the wall clock a run sets are process-wide, and a `cargo
+/// test` runs cells side by side), and restarts the scratch names: two temps of
+/// one name list by their uuids, so ordered they list in mint order, and
+/// restarted, every run of one program mints the same names.
+pub(super) fn alone_with_ordered_names() -> std::sync::MutexGuard<'static, ()> {
+    let alone = ONE_PROGRAM_AT_A_TIME.lock_ignore_poison();
+    cmdr_fs::staging::restart_scratch_uuids_in_order();
+    alone
+}
 
 /// The program on a fresh paused runtime of its own.
 fn run_on_a_fresh_runtime(program: &Program, tamper: Option<&Tamper>) -> Ran {
@@ -244,11 +249,16 @@ async fn run(
             log: &log,
             sinks: &mut sinks,
             before: &before,
+            agent: program.world.agent,
         };
         let first_call = trace.len();
         let held_before = held_by_a_person(&sides);
+        // Somebody else's file at a free name is judged only where the engine renames onto it: a
+        // move within one volume, but not on S3, where a folder and a file can share a name.
+        let takes_a_name = step.kind == StepKind::Move
+            && matches!(program.world.pair, Pair::Same(within) if within.backend() != Backend::S3);
         let interrupted = step.interrupt.kind != InterruptKind::None;
-        if interrupted {
+        if interrupted && (takes_a_name || step.interrupt.kind != InterruptKind::NameTaken) {
             let hooks = sides
                 .all()
                 .into_iter()
@@ -294,6 +304,14 @@ async fn run(
                             outage.become_reachable();
                         }
                         step_leniency.sessions_gone.push(sides.id(fired.side).to_owned());
+                    }
+                    if step.interrupt.kind == InterruptKind::NameTaken {
+                        // Somebody else's file, there before the engine wrote anything at the
+                        // name: the step owes it what it owes every file it found.
+                        let path = fired.planted.as_ref().expect("a taken name is planted");
+                        let bytes = taken_name_bytes(at);
+                        let modified = Some(FROZEN_CLOCK);
+                        before.insert(sides.id(fired.side), &path.wire(), Node::File { bytes, modified });
                     }
                     InterruptFate::Fired(fired)
                 }
@@ -344,6 +362,8 @@ struct StepContext<'a> {
     sinks: &'a mut Vec<Arc<StepSink>>,
     /// Both sides as the step finds them.
     before: &'a Snapshot,
+    /// Whether copies and moves run as an agent's (`World::agent`).
+    agent: bool,
 }
 
 impl StepContext<'_> {
@@ -368,10 +388,16 @@ impl StepContext<'_> {
         }
         let sink = self.sink(step);
         let held = self.sides.get(from).store.held_entries();
+        let answers = step.answers_for(self.agent);
+        let policy = answers.as_ref().map_or(step.policy, |agent| agent.on_clash.policy());
+        let skips_folder_merges = step.kind == StepKind::Move
+            && answers.as_ref().is_some_and(|agent| agent.skips_folder_merges)
+            && self.sides.id(from) == self.sides.id(to);
         let config = VolumeCopyConfig {
             progress_interval_ms: 0,
-            conflict_resolution: step.policy,
+            conflict_resolution: policy,
             preview_id: seed_preview(self.engine, &held, &sources, step.preview, at),
+            answers,
             ..VolumeCopyConfig::default()
         };
         let events = Arc::clone(&sink) as Arc<dyn OperationEventSink>;
@@ -393,9 +419,10 @@ impl StepContext<'_> {
             sources: sources.iter().map(|path| path.wire().into_owned()).collect(),
             dest_volume: self.sides.id(to).to_owned(),
             dest_folder: dest_folder.clone(),
-            policy: step.policy,
+            policy,
             answer: step.answer,
             rewrites: None,
+            skips_folder_merges,
         });
         let mut record = ran(record(resolved, outcome), act, &sink);
         record.concurrency = Some(crate::transfer::volume::transfer_concurrency(
@@ -593,69 +620,6 @@ async fn settle(
     StepOutcome::Settled
 }
 
-/// The side's entries at depth one and two that a person would see (no
-/// scratch names), sorted by path, each with whether it's a folder.
-fn user_entries(stack: &SideStack) -> Vec<(AppPathBuf, bool)> {
-    let mut entries: Vec<(AppPathBuf, bool)> = stack
-        .store
-        .held_entries()
-        .into_iter()
-        .filter(|entry| {
-            let path = entry.path.wire();
-            let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-            parts.len() <= 2 && !parts.iter().any(|part| is_cmdr_scratch_name(part))
-        })
-        .map(|entry| (app(&entry.path.wire()).to_owned(), entry.is_directory))
-        .collect();
-    entries.sort();
-    entries
-}
-
-/// The sources a mask picks: up to three of the side's entries, all in the
-/// first pick's folder, as one pane's selection always is. Bit `i` picks entry
-/// `i` modulo the count; an empty mask picks the first entry.
-fn pick_sources(stack: &SideStack, mask: u8) -> Vec<AppPathBuf> {
-    pick_from(&user_entries(stack), mask)
-}
-
-/// [`pick_sources`] over any sorted entry list.
-fn pick_from(entries: &[(AppPathBuf, bool)], mask: u8) -> Vec<AppPathBuf> {
-    if entries.is_empty() {
-        return Vec::new();
-    }
-    let mut picked: Vec<AppPathBuf> = Vec::new();
-    for bit in 0..8 {
-        if mask & (1 << bit) != 0 {
-            let path = &entries[bit % entries.len()].0;
-            if !picked.contains(path) {
-                picked.push(path.clone());
-            }
-        }
-    }
-    if picked.is_empty() {
-        picked.push(entries[0].0.clone());
-    }
-    let parent = picked[0].parent().map(ToOwned::to_owned);
-    picked.retain(|path| path.parent().map(ToOwned::to_owned) == parent);
-    picked.truncate(3);
-    picked
-}
-
-/// The side's folders a person can pick as a destination: the root first,
-/// then every folder (no scratch names), sorted.
-fn folders(stack: &SideStack) -> Vec<String> {
-    let mut folders: Vec<String> = stack
-        .store
-        .held_entries()
-        .into_iter()
-        .filter(|entry| entry.is_directory && !entry.path.wire().split('/').any(is_cmdr_scratch_name))
-        .map(|entry| entry.path.wire().into_owned())
-        .collect();
-    folders.sort();
-    folders.insert(0, "/".to_owned());
-    folders
-}
-
 /// The run's transcript: one line per call (side, method, paths), per event,
 /// and per entry of both sides' final trees (with a hash of its bytes), every
 /// uuid replaced by its first-seen ordinal, so two equal runs read the same.
@@ -737,7 +701,7 @@ async fn read_all(stack: &SideStack, path: &str) -> Vec<u8> {
 /// `text` with every uuid (8-4-4-4-12 hex) replaced by `<uuid N>`, N its
 /// first-seen ordinal in `seen`: scratch names, operation ids, and preview ids
 /// are fresh each run, and only their identity across one run is behavior.
-fn canonical(text: &str, seen: &mut Vec<String>) -> String {
+pub(super) fn canonical(text: &str, seen: &mut Vec<String>) -> String {
     const SHAPE: [usize; 5] = [8, 4, 4, 4, 12];
     const LEN: usize = 36;
     let bytes = text.as_bytes();

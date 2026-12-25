@@ -61,6 +61,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} bestand in dit archief staat niet in de lijst: de naam kan niet veilig worden getoond.} other {{countText} bestanden in dit archief staan niet in de lijst: de namen kunnen niet veilig worden getoond.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Niets geselecteerd} one {{countText} geselecteerd} other {{countText} geselecteerd}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -68,6 +72,10 @@
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {Geen naam bevat ‘{pattern}’} one {{countText} naam bevat ‘{pattern}’} other {{countText} namen bevatten ‘{pattern}’}}",
   "@fileExplorer.pane.filterMatches": {
     "sourceHash": "22e1cd2"
+  },
+  "fileExplorer.pane.tagFilterMatches": "{count, plural, =0 {Hier voldoet niets aan ‘{pattern}’} one {{countText} onderdeel voldoet aan ‘{pattern}’} other {{countText} onderdelen voldoen aan ‘{pattern}’}}",
+  "@fileExplorer.pane.tagFilterMatches": {
+    "sourceHash": "c58cc06"
   },
   "fileExplorer.pane.filterCleared": "{count, plural, =0 {Filter gewist} one {Filter gewist, {countText} naam} other {Filter gewist, {countText} namen}}",
   "@fileExplorer.pane.filterCleared": {
@@ -404,6 +412,66 @@
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
   },
+  "fileExplorer.openSelection.opening": "{count, plural, one {{countText} bestand openen…} other {{countText} bestanden openen…}}",
+  "@fileExplorer.openSelection.opening": {
+    "sourceHash": "83d950f"
+  },
+  "fileExplorer.openSelection.stayedClosed": "{count, plural, one {{countText} van {totalText} bestanden ging niet open} other {{countText} van {totalText} bestanden gingen niet open}}",
+  "@fileExplorer.openSelection.stayedClosed": {
+    "sourceHash": "98fa5e6"
+  },
+  "fileExplorer.openSelection.reason.gone": "Intussen verplaatst, van naam veranderd of verwijderd:",
+  "@fileExplorer.openSelection.reason.gone": {
+    "sourceHash": "31fca3a"
+  },
+  "fileExplorer.openSelection.reason.noApp": "Er is geen app ingesteld om dit soort bestanden te openen:",
+  "@fileExplorer.openSelection.reason.noApp": {
+    "sourceHash": "b5a88f6"
+  },
+  "fileExplorer.openSelection.reason.runsWhenOpened": "Programma''s en scripts kun je alleen één voor één openen:",
+  "@fileExplorer.openSelection.reason.runsWhenOpened": {
+    "sourceHash": "2fa1f0d"
+  },
+  "fileExplorer.openSelection.reason.ruleAppMissing": "{platform, select, macos {Volgens je regels opent {appName} .{extension}-bestanden, en die app staat niet op deze Mac:} windows {Volgens je regels opent {appName} .{extension}-bestanden, en die app staat niet op deze pc:} other {Volgens je regels opent {appName} .{extension}-bestanden, en die app staat niet op deze computer:}}",
+  "@fileExplorer.openSelection.reason.ruleAppMissing": {
+    "sourceHash": "c0899ee"
+  },
+  "fileExplorer.openSelection.reason.notOnThisMac": "{platform, select, macos {Andere apps kunnen dit nog niet openen, omdat het niet als gewoon bestand op je Mac staat:} windows {Andere apps kunnen dit nog niet openen, omdat het niet als gewoon bestand op je pc staat:} other {Andere apps kunnen dit nog niet openen, omdat het niet als gewoon bestand op je computer staat:}}",
+  "@fileExplorer.openSelection.reason.notOnThisMac": {
+    "sourceHash": "24298a1"
+  },
+  "fileExplorer.openSelection.reason.noPlainPath": "Andere apps kunnen dit niet via het pad openen. Het pad is te lang, of een naam erin eindigt op een punt of spatie of is gereserveerd, zoals CON:",
+  "@fileExplorer.openSelection.reason.noPlainPath": {
+    "sourceHash": "e1d2cde"
+  },
+  "fileExplorer.openSelection.reason.notOpened": "{platform, select, macos {macOS kon dit niet openen:} windows {Windows kon dit niet openen:} other {Openen lukte niet:}}",
+  "@fileExplorer.openSelection.reason.notOpened": {
+    "sourceHash": "39e3a6c"
+  },
+  "fileExplorer.openSelection.reason.timedOut": "Er kwam niet op tijd antwoord, dus misschien gaat dit alsnog open:",
+  "@fileExplorer.openSelection.reason.timedOut": {
+    "sourceHash": "dc4b771"
+  },
+  "fileExplorer.openSelection.tooMany": "Cmdr opent maximaal {maxText} bestanden tegelijk. Selecteer er minder en probeer het opnieuw.",
+  "@fileExplorer.openSelection.tooMany": {
+    "sourceHash": "278b173"
+  },
+  "fileExplorer.openSelection.hint": "{platform, select, windows {Alleen het bestand onder de cursor is geopend. Wil je alle geselecteerde bestanden openen? Zet dat aan in Instellingen.} linuxGnome {Alleen het bestand onder de cursor is geopend. Wil je alle geselecteerde bestanden openen? Zet dat aan in Voorkeuren.} linuxKde {Alleen het bestand onder de cursor is geopend. Wil je alle geselecteerde bestanden openen? Zet dat aan in ‘Cmdr configureren’.} other {Alleen het bestand onder de cursor is geopend. Wil je alle geselecteerde bestanden openen? Zet dat aan in Instellingen.}}",
+  "@fileExplorer.openSelection.hint": {
+    "sourceHash": "859abd8"
+  },
+  "fileExplorer.openSelection.ask.title": "{count, plural, one {{countText} bestand openen?} other {{countText} bestanden openen?}}",
+  "@fileExplorer.openSelection.ask.title": {
+    "sourceHash": "82067e4"
+  },
+  "fileExplorer.openSelection.ask.body": "Dat zijn er veel tegelijk, en sommige apps openen voor elk bestand een venster.",
+  "@fileExplorer.openSelection.ask.body": {
+    "sourceHash": "e849039"
+  },
+  "fileExplorer.openSelection.ask.open": "Open alles",
+  "@fileExplorer.openSelection.ask.open": {
+    "sourceHash": "14fc680"
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd",
@@ -421,6 +489,10 @@
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365",
     "sameAsSourceJustification": "'Filter' is the Dutch word too (catalog: Filter recente selecties, Groottefilter actief; nl terms.json filter); the badge names the Filter typing mode, beside the shipped 'Ga naar: '."
+  },
+  "fileExplorer.typeToJump.quickFindHint": "<key></key> om in submappen te zoeken",
+  "@fileExplorer.typeToJump.quickFindHint": {
+    "sourceHash": "fc1802c"
   },
   "fileExplorer.searchResults.unavailableTitle": "Zoekresultaten zijn niet meer beschikbaar",
   "@fileExplorer.searchResults.unavailableTitle": {
@@ -497,6 +569,10 @@
   "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Een paar gedeelde mappen van {hostName} zijn nog verbonden, dus Cmdr heeft de server laten staan. Sluit wat er nog gebruik van maakt en probeer het opnieuw.} other {Een paar gedeelde mappen van {hostName} zijn nog aangekoppeld, dus Cmdr heeft de server laten staan. Sluit wat er nog gebruik van maakt en probeer het opnieuw.}}",
   "@fileExplorer.network.browser.hostStillMounted": {
     "sourceHash": "cffde55"
+  },
+  "fileExplorer.network.browser.hostKept": "{platform, select, windows {Een paar gedeelde mappen van {hostName} zijn nog verbonden, dus Cmdr heeft de server laten staan.} other {Een paar gedeelde mappen van {hostName} zijn nog aangekoppeld, dus Cmdr heeft de server laten staan.}}",
+  "@fileExplorer.network.browser.hostKept": {
+    "sourceHash": "d34c1dd"
   },
   "fileExplorer.network.forgotPassword": "Opgeslagen wachtwoord voor {hostName} vergeten",
   "@fileExplorer.network.forgotPassword": {
@@ -1155,6 +1231,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Kon {fileName} niet uit het archief halen om in {appName} te openen. Het archief is te groot, dus Cmdr kan het niet lezen, maar misschien is er niets mis mee: probeer het met een andere app te openen.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je Mac is. Druk op {viewKey} om het in Cmdr te tonen.} windows {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je pc is. Druk op {viewKey} om het in Cmdr te tonen.} other {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je computer is. Druk op {viewKey} om het in Cmdr te tonen.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -1232,6 +1312,15 @@
   "@fileExplorer.columns.added": {
     "sourceHash": "6b02e0d"
   },
+  "fileExplorer.columns.tags": "Tags",
+  "@fileExplorer.columns.tags": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "Dutch macOS Finder and this catalog (menu.tag.rowLabel) say Tags; the nl tag ruling is tag/tags."
+  },
+  "fileExplorer.columns.attributes": "Kenmerken",
+  "@fileExplorer.columns.attributes": {
+    "sourceHash": "4b0ed88"
+  },
   "fileExplorer.columns.dateSortMenu": "Kies de datum om op te sorteren",
   "@fileExplorer.columns.dateSortMenu": {
     "sourceHash": "bd7d8ef"
@@ -1254,6 +1343,18 @@
     "sourceHash": "b949c92",
     "sameAsSourceJustification": "'Git' is the version-control tool name; kept verbatim (do-not-translate)."
   },
+  "fileExplorer.columns.resizeHandleLabel": "Wijzig de breedte van de kolom {column}",
+  "@fileExplorer.columns.resizeHandleLabel": {
+    "sourceHash": "96b2140"
+  },
+  "fileExplorer.columns.movedAnnouncement": "Kolom {column} verplaatst naar plek {position} van {count}",
+  "@fileExplorer.columns.movedAnnouncement": {
+    "sourceHash": "a9d7d9f"
+  },
+  "fileExplorer.columns.nameStaysFirst": "De kolom Naam staat altijd vooraan",
+  "@fileExplorer.columns.nameStaysFirst": {
+    "sourceHash": "67a6caa"
+  },
   "fileExplorer.columns.gitTitle": "Git-status van elk bestand",
   "@fileExplorer.columns.gitTitle": {
     "sourceHash": "c4cc002"
@@ -1261,6 +1362,14 @@
   "fileExplorer.list.empty": "Lege map",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.noFilterMatch": "Hier voldoet niets aan dit filter",
+  "@fileExplorer.list.noFilterMatch": {
+    "sourceHash": "02f4a2e"
+  },
+  "fileExplorer.list.noFilterMatchHowTo": "Druk op <key></key> om weer alle bestanden te zien",
+  "@fileExplorer.list.noFilterMatchHowTo": {
+    "sourceHash": "0482caa"
   },
   "fileExplorer.list.hiddenItems": "{count, plural, one {Er staat één verborgen onderdeel in deze map.} other {Er staan {countText} verborgen onderdelen in deze map.}}",
   "@fileExplorer.list.hiddenItems": {
@@ -1330,6 +1439,30 @@
   "@fileExplorer.list.rowGitStatus": {
     "sourceHash": "8c3bdc9",
     "sameAsSourceJustification": "Dutch says it the same way: “in” is the Dutch preposition, and git stays lowercase as in nl’s other git copy (fileExplorer.git.portalIntro.title)."
+  },
+  "fileExplorer.list.rowTags": "tags {tags}",
+  "@fileExplorer.list.rowTags": {
+    "sourceHash": "6bdb3ce"
+  },
+  "fileExplorer.list.rowAttributes": "kenmerken {value}",
+  "@fileExplorer.list.rowAttributes": {
+    "sourceHash": "935dcd9"
+  },
+  "fileExplorer.attributes.appendOnly": "Alleen toevoegen",
+  "@fileExplorer.attributes.appendOnly": {
+    "sourceHash": "4fa20a9"
+  },
+  "fileExplorer.attributes.noDump": "Geen back-up",
+  "@fileExplorer.attributes.noDump": {
+    "sourceHash": "d1fee37"
+  },
+  "fileExplorer.attributes.tooltipPermissions": "Bevoegdheden: {mode}",
+  "@fileExplorer.attributes.tooltipPermissions": {
+    "sourceHash": "ab51bb2"
+  },
+  "fileExplorer.attributes.tooltipFlags": "Vlaggen: {flags}",
+  "@fileExplorer.attributes.tooltipFlags": {
+    "sourceHash": "022110b"
   },
   "fileExplorer.dirSize.updatingIndexTooltip": "Index wordt bijgewerkt: grootte kan veranderen.",
   "@fileExplorer.dirSize.updatingIndexTooltip": {
@@ -1536,6 +1669,14 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
+  "fileExplorer.selection.stillUpdatingToast": "De lijst hier wordt nog bijgewerkt, dus je selectie is niet veranderd. Probeer het zo opnieuw.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "sourceHash": "19b8141"
+  },
+  "fileExplorer.selection.neverReadyToast": "De lijst van deze map was niet op tijd klaar, dus je selectie is niet veranderd. Open de map opnieuw en probeer het nog eens.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "sourceHash": "3588508"
+  },
   "fileExplorer.selectionTooltip.selected": "Geselecteerd",
   "@fileExplorer.selectionTooltip.selected": {
     "sourceHash": "57fd7a0"
@@ -1620,6 +1761,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Staat alleen in de cloud, dus niet geïndexeerd",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Gewijzigd sinds het indexeren; wordt opnieuw geïndexeerd",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1639,6 +1784,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} van {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} geïndexeerd",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} foto staat alleen in de cloud en is daarom niet geïndexeerd.} other {{countText} foto''s staan alleen in de cloud en zijn daarom niet geïndexeerd.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} van {totalText} {total, plural, one {afbeelding} other {afbeeldingen}} geïndexeerd.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Status van het doorzoeken van afbeeldingen voor deze schijf",
   "@fileExplorer.imageIndex.drive.ariaLabel": {
@@ -2120,6 +2273,10 @@
   "@fileExplorer.navigation.connectionTooltipSaved": {
     "sourceHash": "4d94616"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Directe verbinding uitgezet",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "sourceHash": "97d4b7b"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Verbreek de verbinding met {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
@@ -2359,6 +2516,10 @@
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr heeft een directe verbinding nodig om {name} te indexeren, en die staat uit. Maak een directe verbinding via het menu van de gedeelde map en zet indexeren daarna opnieuw aan.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} is nu niet verbonden. Maak er verbinding mee en zet dan indexeren aan.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "sourceHash": "ed05e59"
@@ -2411,9 +2572,9 @@
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
   },
-  "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} onderdeel downloaden…} other {{countText} onderdelen downloaden…}}",
+  "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} onderdeel ophalen…} other {{countText} onderdelen ophalen…}}",
   "@fileExplorer.dragOut.downloading": {
-    "sourceHash": "020266e"
+    "sourceHash": "d6bd4ce"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Kon ‘{name}’ niet kopiëren.} one {Kon {countText} onderdeel niet kopiëren.} other {Kon {countText} onderdelen niet kopiëren.}}",
   "@fileExplorer.dragOut.partial": {
@@ -2554,6 +2715,245 @@
   "fileExplorer.tags.skipped": "{count, plural, one {Cmdr heeft de tags van één onderdeel gelaten zoals ze waren, omdat de tags die er al op zaten niet te lezen waren. Controleer of je het onderdeel kunt openen, of geef het in Finder een tag.} other {Cmdr heeft de tags van {countText} onderdelen gelaten zoals ze waren, omdat de tags die er al op zaten niet te lezen waren. Controleer of je de onderdelen kunt openen, of geef ze in Finder een tag.}}",
   "@fileExplorer.tags.skipped": {
     "sourceHash": "31363ee"
+  },
+  "fileExplorer.tagFilter.title": "Filter op tag",
+  "@fileExplorer.tagFilter.title": {
+    "sourceHash": "b927447"
+  },
+  "fileExplorer.tagFilter.anyOf": "{count, plural, one {Minstens één van {countText} tags} other {Minstens één van {countText} tags}}",
+  "@fileExplorer.tagFilter.anyOf": {
+    "sourceHash": "873eacd"
+  },
+  "fileExplorer.tagFilter.find": "Tag zoeken",
+  "@fileExplorer.tagFilter.find": {
+    "sourceHash": "e153276"
+  },
+  "fileExplorer.tagFilter.listLabel": "Tags",
+  "@fileExplorer.tagFilter.listLabel": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "Dutch macOS Finder calls these tags too; same word as fileExplorer.tagEditor.listLabel."
+  },
+  "fileExplorer.tagFilter.reading": "Tags lezen…",
+  "@fileExplorer.tagFilter.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagFilter.noMatch": "Geen overeenkomende tags",
+  "@fileExplorer.tagFilter.noMatch": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagFilter.none": "Nog geen tags in deze map. Druk op <key></key> om het bestand onder de cursor te taggen.",
+  "@fileExplorer.tagFilter.none": {
+    "sourceHash": "fd474ea"
+  },
+  "fileExplorer.tagFilter.noneNoKey": "Nog geen tags in deze map.",
+  "@fileExplorer.tagFilter.noneNoKey": {
+    "sourceHash": "892a58c"
+  },
+  "fileExplorer.tagFilter.hintPick": "Spatie kiest, Esc sluit",
+  "@fileExplorer.tagFilter.hintPick": {
+    "sourceHash": "10c0958"
+  },
+  "fileExplorer.tagFilter.hintFind": "Enter kiest de gevonden tag",
+  "@fileExplorer.tagFilter.hintFind": {
+    "sourceHash": "caf83bc"
+  },
+  "fileExplorer.tagFilter.clear": "Tagkeuze wissen",
+  "@fileExplorer.tagFilter.clear": {
+    "sourceHash": "67cc86c"
+  },
+  "fileExplorer.tagFilter.hint.noNames": "Geen overeenkomende namen. Typ <tag>tag:</tag> om op tag te filteren",
+  "@fileExplorer.tagFilter.hint.noNames": {
+    "sourceHash": "da2bcd1"
+  },
+  "fileExplorer.tagFilter.hint.noTagsHere": "Geen tags in deze map",
+  "@fileExplorer.tagFilter.hint.noTagsHere": {
+    "sourceHash": "b42030b"
+  },
+  "fileExplorer.tagFilter.hint.typeTag": "Typ een tag, zoals {example}",
+  "@fileExplorer.tagFilter.hint.typeTag": {
+    "sourceHash": "3f7b633"
+  },
+  "fileExplorer.tagFilter.hint.unknownTag": "Geen tag ‘{name}’ in deze map",
+  "@fileExplorer.tagFilter.hint.unknownTag": {
+    "sourceHash": "ea87fc8"
+  },
+  "fileExplorer.tagEditor.title": "Tags",
+  "@fileExplorer.tagEditor.title": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "Dutch macOS Finder and the catalog say ‘tags’ (terms.json tag ruling, fileExplorer.columns.tags)."
+  },
+  "fileExplorer.tagEditor.ariaLabel": "Tags: {subtitle}",
+  "@fileExplorer.tagEditor.ariaLabel": {
+    "sourceHash": "7987bfb"
+  },
+  "fileExplorer.tagEditor.selectedCount": "{count, plural, one {{countText} geselecteerd} other {{countText} geselecteerd}}",
+  "@fileExplorer.tagEditor.selectedCount": {
+    "sourceHash": "07240be"
+  },
+  "fileExplorer.tagEditor.placeholder": "Tag toevoegen of zoeken",
+  "@fileExplorer.tagEditor.placeholder": {
+    "sourceHash": "1e9ca34"
+  },
+  "fileExplorer.tagEditor.fieldLabel": "Tagnaam",
+  "@fileExplorer.tagEditor.fieldLabel": {
+    "sourceHash": "1ace926"
+  },
+  "fileExplorer.tagEditor.listLabel": "Tags",
+  "@fileExplorer.tagEditor.listLabel": {
+    "sourceHash": "1331275",
+    "sameAsSourceJustification": "Dutch macOS Finder and the catalog say ‘tags’ (terms.json tag ruling, fileExplorer.columns.tags)."
+  },
+  "fileExplorer.tagEditor.reading": "Tags lezen…",
+  "@fileExplorer.tagEditor.reading": {
+    "sourceHash": "c4a8191"
+  },
+  "fileExplorer.tagEditor.stillReading": "Cmdr is de tags van deze onderdelen nog aan het lezen. Wijzigingen wachten tot de tags van elk onderdeel binnen zijn.",
+  "@fileExplorer.tagEditor.stillReading": {
+    "sourceHash": "d288ead"
+  },
+  "fileExplorer.tagEditor.retry": "Probeer opnieuw",
+  "@fileExplorer.tagEditor.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "fileExplorer.tagEditor.noTags": "Geen overeenkomende tags",
+  "@fileExplorer.tagEditor.noTags": {
+    "sourceHash": "bdca923"
+  },
+  "fileExplorer.tagEditor.create": "Maak ‘{name}’ aan",
+  "@fileExplorer.tagEditor.create": {
+    "sourceHash": "8da3d73"
+  },
+  "fileExplorer.tagEditor.newTagColor": "Kleur voor de nieuwe tag",
+  "@fileExplorer.tagEditor.newTagColor": {
+    "sourceHash": "6c567a3"
+  },
+  "fileExplorer.tagEditor.colorNone": "Geen kleur",
+  "@fileExplorer.tagEditor.colorNone": {
+    "sourceHash": "e3a821f"
+  },
+  "fileExplorer.tagEditor.onAll": "{count, plural, one {Alle {countText}} other {Alle {countText}}}",
+  "@fileExplorer.tagEditor.onAll": {
+    "sourceHash": "a917afc"
+  },
+  "fileExplorer.tagEditor.onSome": "{countText} van {totalText}",
+  "@fileExplorer.tagEditor.onSome": {
+    "sourceHash": "727c965"
+  },
+  "fileExplorer.tagEditor.addTo": "{count, plural, one {Toevoegen aan één} other {Toevoegen aan {countText}}}",
+  "@fileExplorer.tagEditor.addTo": {
+    "sourceHash": "d440ac7"
+  },
+  "fileExplorer.tagEditor.removeFrom": "{count, plural, one {Verwijderen uit één} other {Verwijderen uit {countText}}}",
+  "@fileExplorer.tagEditor.removeFrom": {
+    "sourceHash": "cc32d31"
+  },
+  "fileExplorer.tagEditor.pending": "{adds, plural, =0 {{removes, plural, one {Eén tag verwijderen} other {{removesText} tags verwijderen}}} one {{removes, plural, =0 {Eén tag toevoegen} one {Eén tag toevoegen, één verwijderen} other {Eén tag toevoegen, {removesText} verwijderen}}} other {{removes, plural, =0 {{addsText} tags toevoegen} one {{addsText} tags toevoegen, één verwijderen} other {{addsText} tags toevoegen, {removesText} verwijderen}}}}",
+  "@fileExplorer.tagEditor.pending": {
+    "sourceHash": "7883167"
+  },
+  "fileExplorer.tagEditor.hintApply": "Enter om toe te passen, Esc om te annuleren",
+  "@fileExplorer.tagEditor.hintApply": {
+    "sourceHash": "7b99222"
+  },
+  "fileExplorer.tagEditor.hintPick": "Enter om de gevonden tag te kiezen, {createKey} om een nieuwe aan te maken",
+  "@fileExplorer.tagEditor.hintPick": {
+    "sourceHash": "83ec26d"
+  },
+  "fileExplorer.tagEditor.unreadable": "{count, plural, one {Cmdr kan de tags van één onderdeel niet lezen, dus het blijft zoals het is.} other {Cmdr kan de tags van {countText} onderdelen niet lezen, dus ze blijven zoals ze zijn.}}",
+  "@fileExplorer.tagEditor.unreadable": {
+    "sourceHash": "202410c"
+  },
+  "fileExplorer.tagEditor.applied": "{count, plural, one {Tags van één onderdeel gewijzigd.} other {Tags van {countText} onderdelen gewijzigd.}}",
+  "@fileExplorer.tagEditor.applied": {
+    "sourceHash": "eb99df6"
+  },
+  "fileExplorer.tagEditor.undo": "Zet terug",
+  "@fileExplorer.tagEditor.undo": {
+    "sourceHash": "a8283ad"
+  },
+  "fileExplorer.tagEditor.undone": "Vorige tags teruggezet.",
+  "@fileExplorer.tagEditor.undone": {
+    "sourceHash": "c227ac8"
+  },
+  "fileExplorer.tagRename.title": "Naam van tag wijzigen",
+  "@fileExplorer.tagRename.title": {
+    "sourceHash": "40ab1c3"
+  },
+  "fileExplorer.tagRename.newNameFor": "Nieuwe naam voor ‘{name}’",
+  "@fileExplorer.tagRename.newNameFor": {
+    "sourceHash": "25c969c"
+  },
+  "fileExplorer.tagRename.where": "Waar",
+  "@fileExplorer.tagRename.where": {
+    "sourceHash": "1daaa38"
+  },
+  "fileExplorer.tagRename.scopeFolder": "Deze map",
+  "@fileExplorer.tagRename.scopeFolder": {
+    "sourceHash": "ab7db04"
+  },
+  "fileExplorer.tagRename.scopeFolderNote": "De onderdelen direct in {folder}",
+  "@fileExplorer.tagRename.scopeFolderNote": {
+    "sourceHash": "56ac25d"
+  },
+  "fileExplorer.tagRename.scopeInside": "Deze map en alles erin",
+  "@fileExplorer.tagRename.scopeInside": {
+    "sourceHash": "c83f3a4"
+  },
+  "fileExplorer.tagRename.scopeInsideNote": "{folder} en elke map daarin",
+  "@fileExplorer.tagRename.scopeInsideNote": {
+    "sourceHash": "5555df3"
+  },
+  "fileExplorer.tagRename.scopeSpotlight": "Overal op deze schijf",
+  "@fileExplorer.tagRename.scopeSpotlight": {
+    "sourceHash": "d81456d"
+  },
+  "fileExplorer.tagRename.scopeSpotlightNote": "Spotlight zoekt ze op. Gedeelde mappen, andere schijven en mappen die Spotlight niet indexeert, vallen erbuiten.",
+  "@fileExplorer.tagRename.scopeSpotlightNote": {
+    "sourceHash": "7710ab8"
+  },
+  "fileExplorer.tagRename.counting": "Tellen…",
+  "@fileExplorer.tagRename.counting": {
+    "sourceHash": "f323a66"
+  },
+  "fileExplorer.tagRename.cantCount": "Dit bereik is hier niet te doorzoeken. Kies een ander bereik.",
+  "@fileExplorer.tagRename.cantCount": {
+    "sourceHash": "25017c7"
+  },
+  "fileExplorer.tagRename.spotlightTimedOut": "Spotlight reageerde niet op tijd, dus het zoeken is gestopt. Probeer het opnieuw of kies een ander bereik.",
+  "@fileExplorer.tagRename.spotlightTimedOut": {
+    "sourceHash": "08a97d0"
+  },
+  "fileExplorer.tagRename.spotlightUnavailable": "Spotlight kon deze schijf niet doorzoeken. Kies een ander bereik.",
+  "@fileExplorer.tagRename.spotlightUnavailable": {
+    "sourceHash": "acb5bff"
+  },
+  "fileExplorer.tagRename.couldNotCount": "Kon de onderdelen hier niet tellen: de schijf reageert misschien niet meer. Probeer het opnieuw.",
+  "@fileExplorer.tagRename.couldNotCount": {
+    "sourceHash": "d3468d7"
+  },
+  "fileExplorer.tagRename.found": "{count, plural, =0 {Hier heeft geen enkel onderdeel de tag ‘{name}’.} one {Eén onderdeel heeft de tag ‘{name}’.} other {{countText} onderdelen hebben de tag ‘{name}’.}}",
+  "@fileExplorer.tagRename.found": {
+    "sourceHash": "154042b"
+  },
+  "fileExplorer.tagRename.mergeWarning": "{count, plural, =0 {De tag ‘{name}’ bestaat al, dus de naamwijziging voegt de twee samen tot één tag, in de kleur van ‘{name}’ ({colorName}).} one {De tag ‘{name}’ bestaat al, ook op één onderdeel hier. De naamwijziging voegt de twee samen tot één tag, in de kleur van ‘{name}’ ({colorName}).} other {De tag ‘{name}’ bestaat al, ook op {countText} onderdelen hier. De naamwijziging voegt de twee samen tot één tag, in de kleur van ‘{name}’ ({colorName}).}}",
+  "@fileExplorer.tagRename.mergeWarning": {
+    "sourceHash": "cebfb7c"
+  },
+  "fileExplorer.tagRename.outsideNote": "Onderdelen buiten dit bereik houden ‘{name}’, en de taglijst van Finder zelf verandert niet.",
+  "@fileExplorer.tagRename.outsideNote": {
+    "sourceHash": "0650178"
+  },
+  "fileExplorer.tagRename.cancel": "Annuleer",
+  "@fileExplorer.tagRename.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "fileExplorer.tagRename.confirm": "{count, plural, one {Wijzig naam op één onderdeel} other {Wijzig naam op {countText} onderdelen}}",
+  "@fileExplorer.tagRename.confirm": {
+    "sourceHash": "a92c122"
+  },
+  "fileExplorer.tagRename.confirmUncounted": "Wijzig naam",
+  "@fileExplorer.tagRename.confirmUncounted": {
+    "sourceHash": "3064d79"
   },
   "fileExplorer.errorPane.reviewLinkSignIn": "Inloggen bekijken",
   "@fileExplorer.errorPane.reviewLinkSignIn": {

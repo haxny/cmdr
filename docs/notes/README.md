@@ -34,9 +34,18 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `finder-tags-in-the-index-2026-12-24.md`: what reading every file's Finder tags costs a full scan, four ways, why none
+  of them stays within 5%, and what the pass after the scan costs instead (#2162).
+- `links-on-fat-2026-12-23.md`: a folder with links copied, moved, and undone on Linux's real vfat and exfat drivers
+  (#1843), and how to run those cells again.
+- `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,
+  and how to boot a kernel that has them where the machine's own doesn't (#2296).
+- `parked-rename-records-2026-12-23.md`: what writing down each item a batch rename parks costs: nothing for a batch
+  without a swap, less than 0.1 ms per swap.
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
   landing, before and after the start's passes collapsed into one (#1952), then the per-item costs (rename loop and pass
-  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it.
+  profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it. Then copy's
+  lookups that grew with the square of the selected items, before and after (#2462).
 - `smb-vs-macos-bench-2026-12-03.md`: Cmdr's SMB client against the macOS `smbfs` mount on a QNAP NAS (listing, walking,
   big and small copies both ways, copies within a share, a tree delete), cold, with the harness to rerun it. The one
   source for every public SMB speed claim.
@@ -51,6 +60,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   corpus, RAR 5 normal and solid and RAR 4, and how to re-measure.
 - `windows-port/windows-lister-2026-11.md`: the Windows lister priced on the hosted runner's NTFS, find data against a
   stat per entry, and why `FIND_FIRST_EX_LARGE_FETCH` stayed out.
+- `windows-port/size-walk-bulk-listing-2026-12.md`: how to measure the size walk's bulk folder listing on real Windows
+  machines (the targets, the exact commands, and ReFS), with the numbers from before it.
 - `windows-port/real-windows-check-2026-11-19.md`: the first run of the in-page menus, WebView2's browser keys, and the
   Windows look on a real Windows 10 desktop, one line per check with its evidence, and the open problems by severity.
 - `windows-port/store-distribution.md`: what the Microsoft Store accepts for Cmdr in late 2026 (MSIX over a signed EXE,
@@ -97,6 +108,12 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Load-bearing for a decision that hasn't been made yet:**
 
+- `architecture-ranking-2026-12.md`: which architectural work is worth the most, ranked, with what #2051 and #417 are
+  worth beside it. Measured on 2026-12-23: two weeks of CI runs, rebuild times per crate, module tangles, and the bugs
+  of six weeks sorted by cause. Read it before starting a big refactor.
+- `removal-survey-2026-12.md`: every place in the write engine that removes or replaces a file, what proves each one
+  safe, and what happens when the check can't tell. Two ways to lose a file came out of it (fixed: #2436, #2437), and a
+  smaller design than the full "guarded door". Read it before touching a removal, an Overwrite, or an undo there.
 - `self-move-to-applications-2026-08-25.md` — whether Cmdr could move itself to Applications instead of only telling the
   user to, measured on macOS 26.5.2 rather than reasoned. **The FDA worry is answered: nothing in TCC records a path**,
   so a moved bundle keeps its grant, and the note carries the four measurements plus the one 30-second check that closes
@@ -114,6 +131,11 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   code-signature check, 0.52.0 and the new updater both install them, and every doctored archive is refused with the old
   build intact.** It records the test-proxy seam that kept the installed build a real release build, and what stays
   untested. Read it before changing the updater's trust checks or the release build, and as the recipe for re-proving.
+- `2026-12-20-g2b-catalina-and-update-proof.md` — the first release with the release entitlements and provisioning
+  profile, proven on the macOS floor: **a pipeline-shaped, notarized x86_64 build launches on Catalina 10.15.8, the
+  keychain group works there, and a published 0.64.0 updated into it with the shipped install code relaunches.** It
+  records the same-length-profile updater bug it found (fixed), the M1 signer's limits, and what stays unproven. Read it
+  before changing the profile, the entitlements, or the updater's sync.
 - `proxy-and-tls-inspection-2026-10.md` — how every outbound connection behaves behind a corporate proxy, measured on
   the 0.50.0 release, then re-measured after the fixes it led to (`crates/cmdr-http`). **0.50.0 honored the manual proxy
   and a keychain-trusted inspection CA, but ignored PAC and the bypass list and proxied loopback; the fixes verify all

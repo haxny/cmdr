@@ -97,7 +97,7 @@ fn staging_dir() -> PathBuf {
 /// succeed. Calling `check_for_update`/`install_update` from such a build only produced
 /// noisy auto-error-reports without any chance of installing anything.
 pub fn is_running_from_app_bundle() -> bool {
-    running_bundle().is_ok()
+    crate::install_location::running_bundle().is_ok()
 }
 
 /// Extracts the tarball at `tarball_path` and syncs its contents into the running app bundle.
@@ -111,7 +111,7 @@ pub fn install(
     // Resolved (and vetted) before extraction: unpacking ~63 MB into staging only to find the
     // destination unwritable is work nobody gets anything for. The frontend gates on the same
     // classification one step earlier; this arm is what keeps a direct caller honest.
-    let bundle_path = running_bundle()?;
+    let bundle_path = crate::install_location::running_bundle()?;
     if let Some(blocker) = bundle_location::classify(&bundle_path) {
         log::info!("Not installing: {} is {blocker}", LogPrivate::dir_path(&bundle_path));
         return Err(UpdateInstallError::Unwritable { blocker });
@@ -231,45 +231,31 @@ fn refuse_unless_newer(staged_app: &Path, current: &str) -> Result<semver::Versi
     Ok(staged_version)
 }
 
-/// Finds the running app's `.app` bundle path by walking up from `current_exe()`.
-///
-/// Crate-visible rather than `pub(super)`: `dock/` needs the same answer to decide whether a Dock
-/// tile could point at this copy.
-pub(crate) fn running_bundle() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Couldn't get current exe: {e}"))?;
-    find_app_bundle_above(&exe).ok_or_else(|| format!("Couldn't find .app bundle in path: {}", exe.display()))
-}
-
-/// Pure walk: returns the closest ancestor of `start` whose own segment ends in `.app`,
-/// or `None` if no such ancestor exists. Split out from [`running_bundle`] so it can
-/// be unit-tested without touching `current_exe()`.
-fn find_app_bundle_above(start: &Path) -> Option<PathBuf> {
-    let mut path = start;
-    while path.parent().is_some() {
-        if path.extension().is_some_and(|ext| ext == "app") {
-            return Some(path.to_path_buf());
-        }
-        path = path.parent()?;
-    }
-    None
-}
+/// The top-level entries of `Contents/` the sync writes first, in this order, the binary last to keep
+/// the window where the signature and the binary disagree short. Each is a file or a folder, and a
+/// missing one is skipped (a bundle may have no extension). The one list `sync_bundle` and
+/// `written_by_ordered_phases` both read, so a phase can't leave one and still be skipped by the other.
+const ORDERED_PHASES: &[&str] = &[
+    "Resources",
+    "Info.plist",
+    "_CodeSignature",
+    "CodeResources",
+    "PlugIns",
+    "MacOS",
+];
 
 /// Syncs files from `src` (new Contents/) into `dest` (existing Contents/).
 ///
-/// Order: Resources first, then Info.plist, then _CodeSignature, then PlugIns, then binary last.
-/// After syncing, deletes files in `dest` that don't exist in `src`.
+/// [`ORDERED_PHASES`] first, then everything else (`sync_remaining`). After syncing, deletes files in
+/// `dest` that don't exist in `src`.
 fn sync_bundle(src: &Path, dest: &Path) -> Result<(), SyncError> {
     // Collect all relative paths from the source for deletion pass
     let src_paths = collect_relative_paths(src)?;
 
     // Phase 1: sync files in order (binary last to minimize signature inconsistency window)
-    sync_subtree(src, dest, Path::new("Resources"))?;
-    sync_file_if_exists(src, dest, Path::new("Info.plist"))?;
-    sync_subtree(src, dest, Path::new("_CodeSignature"))?;
-    sync_file_if_exists(src, dest, Path::new("CodeResources"))?;
-    // `sync_subtree` must take a missing folder quietly, since a bundle may have no extension.
-    sync_subtree(src, dest, Path::new("PlugIns"))?;
-    sync_subtree(src, dest, Path::new("MacOS"))?;
+    for phase in ORDERED_PHASES {
+        sync_subtree(src, dest, Path::new(phase))?;
+    }
 
     // Sync any remaining files not covered by the ordered phases above
     sync_remaining(src, dest, &src_paths)?;
@@ -305,34 +291,30 @@ fn sync_subtree(src_root: &Path, dest_root: &Path, relative: &Path) -> Result<()
     Ok(())
 }
 
-/// Syncs a single file if it exists in src.
-fn sync_file_if_exists(src_root: &Path, dest_root: &Path, relative: &Path) -> Result<(), SyncError> {
-    let src_path = src_root.join(relative);
-    if src_path.exists() {
+/// Syncs every file the ordered phases didn't write: `embedded.provisionprofile`, `Helpers/`, and
+/// whatever a future bundle adds at the top of `Contents/`.
+///
+/// ❗ Always copies, never skips an installed file that looks the same: a regenerated provisioning
+/// profile is usually the same length as the one it replaces, and keeping the old one strands the
+/// install (`installer_tests.rs`, `an_update_replaces_a_same_length_profile_and_helper`).
+fn sync_remaining(src_root: &Path, dest_root: &Path, all_src_paths: &HashSet<PathBuf>) -> Result<(), SyncError> {
+    for relative in all_src_paths {
+        let src_path = src_root.join(relative);
+        if written_by_ordered_phases(relative) || (!src_path.is_file() && !src_path.is_symlink()) {
+            continue;
+        }
         copy_file_creating_dirs(&src_path, &dest_root.join(relative))?;
     }
     Ok(())
 }
 
-/// Syncs files that weren't already handled by the ordered phases.
-fn sync_remaining(src_root: &Path, dest_root: &Path, all_src_paths: &HashSet<PathBuf>) -> Result<(), SyncError> {
-    for relative in all_src_paths {
-        let src_path = src_root.join(relative);
-        if !src_path.is_file() && !src_path.is_symlink() {
-            continue;
-        }
-        let dest_path = dest_root.join(relative);
-        // Skip if already synced (file exists and has same length, good enough for our use case
-        // since all files are freshly extracted and we just wrote them in the ordered phases)
-        if dest_path.exists()
-            && let (Ok(src_meta), Ok(dest_meta)) = (fs::metadata(&src_path), fs::metadata(&dest_path))
-            && src_meta.len() == dest_meta.len()
-        {
-            continue;
-        }
-        copy_file_creating_dirs(&src_path, &dest_path)?;
-    }
-    Ok(())
+/// Whether one of `sync_bundle`'s ordered phases already wrote `relative` (a path under `Contents/`).
+fn written_by_ordered_phases(relative: &Path) -> bool {
+    relative
+        .components()
+        .next()
+        .and_then(|first| first.as_os_str().to_str())
+        .is_some_and(|first| ORDERED_PHASES.contains(&first))
 }
 
 /// Copies a file, creating parent directories as needed.
