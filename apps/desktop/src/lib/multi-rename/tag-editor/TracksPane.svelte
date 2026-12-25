@@ -148,6 +148,18 @@
     const allSelected = $derived(rows.length > 0 && rows.every((row) => selection.has(row.index)))
     const someSelected = $derived(rows.some((row) => selection.has(row.index)))
 
+    /** `tracks`' length together as `h:mm:ss`; `≥` marks a sum some unknown length is missing from. */
+    function lengthOf(list: TrackRow[]): string {
+        const known = list.filter((track) => track.durationMs !== null)
+        if (known.length === 0) return ''
+        const sum = formatTrackLength(known.reduce((ms, track) => ms + (track.durationMs ?? 0), 0))
+        return known.length === list.length ? sum : `≥ ${sum}`
+    }
+    const selected = $derived(tracks.filter((_, index) => selection.has(index)))
+    const totalLength = $derived(lengthOf(tracks))
+    const selectedLength = $derived(lengthOf(selected))
+    const playingLength = $derived(formatTrackLength(tracks.find((track) => track.path === playing)?.durationMs ?? null))
+
     let list = $state<HTMLElement>()
     let scroller = $state<HTMLElement>()
     /** The scroller's classic scroll bar: the header pads by it so its columns stay over the rows' (as `FullList`). */
@@ -617,6 +629,15 @@
     <div class="foot">
         <span class="count">
             {tString('multiRename.tags.trackCount', { count: tracks.length, countText: formatInteger(tracks.length) })}
+            {#if totalLength !== ''}
+                · {tString('multiRename.tags.totalLength', { length: totalLength })}
+            {/if}
+            {#if selected.length > 0 && selectedLength !== ''}
+                · {tString('multiRename.tags.selectedLength', { countText: formatInteger(selected.length), length: selectedLength })}
+            {/if}
+            {#if playingLength !== ''}
+                · {tString('multiRename.tags.playingLength', { length: playingLength })}
+            {/if}
         </span>
         {@render footer?.()}
     </div>

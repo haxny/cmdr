@@ -46,7 +46,7 @@ function track(n: string, over: Partial<TrackRow> = {}): TrackRow {
 const TRACKS = [track('01'), track('02'), track('03'), track('04', { readError: 'unreadable' })]
 
 async function mountPane(
-  over: { tracks?: TrackRow[]; editable?: boolean; cursor?: number; sort?: TrackSort | null } = {},
+  over: { tracks?: TrackRow[]; editable?: boolean; cursor?: number; sort?: TrackSort | null; playing?: string } = {},
 ) {
   const tracks = over.tracks ?? TRACKS
   const selection = createTrackSelection()
@@ -64,7 +64,7 @@ async function mountPane(
     cursor: over.cursor ?? 0,
     onCursorChange,
     selection,
-    playing: null,
+    playing: over.playing ?? null,
     onPlay,
     onEdit,
     onClear,
@@ -637,5 +637,33 @@ describe('TracksPane active cell and composition', () => {
     expect(onClear).not.toHaveBeenCalled()
     await press(list, '?', { shiftKey: true })
     expect(editorOf(root)?.value).toBe('?')
+  })
+})
+
+describe('TracksPane status line: how long', () => {
+  const timed = [
+    track('01', { durationMs: 61_000 }),
+    track('02', { durationMs: 3_600_000 }),
+    track('03', { durationMs: null }),
+  ]
+  const foot = (root: HTMLElement) => root.querySelector('.foot')?.textContent ?? ''
+
+  it('totals every track, marked as a floor when a length is unknown', async () => {
+    const { root } = await mountPane({ tracks: timed })
+    expect(foot(root)).toContain('≥ 1:01:01 total')
+    expect(foot(root)).not.toContain('selected')
+  })
+
+  it('totals the selected tracks', async () => {
+    const { root, selection } = await mountPane({ tracks: timed })
+    selection.toggleAt(0)
+    selection.toggleAt(1)
+    await tick()
+    expect(foot(root)).toContain('2 selected, 1:01:01')
+  })
+
+  it('shows the playing track’s length', async () => {
+    const { root } = await mountPane({ tracks: timed, playing: '/b/01.mp3' })
+    expect(foot(root)).toContain('Playing track: 1:01')
   })
 })

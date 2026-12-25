@@ -1411,6 +1411,28 @@
       "countText": "how many audio files the tag editor window found, ready to drop into the sentence (for example 1,234)"
     }
   },
+  "multiRename.tags.totalLength": "{length} total",
+  "@multiRename.tags.totalLength": {
+    "description": "In the tag editor window’s status line: how long all the listed tracks play together.",
+    "placeholders": {
+      "length": "a duration such as 4:05 or 1:02:03, or ≥ 1:02:03 when some lengths are unknown"
+    }
+  },
+  "multiRename.tags.selectedLength": "{countText} selected, {length}",
+  "@multiRename.tags.selectedLength": {
+    "description": "In the tag editor window’s status line: how many tracks are selected and how long they play together.",
+    "placeholders": {
+      "countText": "how many tracks are selected, formatted",
+      "length": "their duration together"
+    }
+  },
+  "multiRename.tags.playingLength": "Playing track: {length}",
+  "@multiRename.tags.playingLength": {
+    "description": "In the tag editor window’s status line: the length of the track that is playing now.",
+    "placeholders": {
+      "length": "a duration such as 4:05"
+    }
+  },
   "multiRename.tags.error": "Couldn’t read the tags.",
   "@multiRename.tags.error": {
     "description": "Shown in the tag editor window when reading the tags of the selected files failed."
