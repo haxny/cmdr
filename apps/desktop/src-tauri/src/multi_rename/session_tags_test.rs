@@ -6,9 +6,15 @@ use super::tags::{TAGS_FOLDER_DEPTH, TAGS_FOLDER_FILE_CAP};
 use super::{
     MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, hold_with_twin, open_for_tags, release, reopen,
 };
+use crate::volume_registry::get_volume_manager;
 use crate::test_support::TestDir;
+use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::testing::app_path_of_wire;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_listing::ListingId;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 use cmdr_local::reading::list_directory_core;
+use std::sync::Arc;
 
 /// A scratch folder with `files` (relative paths, parents made), listed under `volume`.
 fn tree(tag: &str, volume: &str, files: &[&str]) -> (TestDir, TestListingGuard) {
@@ -174,15 +180,49 @@ fn a_symlinked_folder_is_not_followed() {
     close(&id);
 }
 
+/// A share over the app's own session: `std::fs` sees none of it, the volume lists it.
+fn share(volume_id: &str, dir: &TestDir, files: &[&str]) {
+    let volume = Arc::new(InMemoryVolume::new("Share"));
+    tauri::async_runtime::block_on(async {
+        for file in files {
+            let path = app_path_of_wire(&format!("{}/{file}", dir.display()));
+            let parent = path.parent().expect("a file has a folder").to_owned();
+            volume.create_directory_all(&parent).await.expect("dirs");
+            volume.create_file(&path, b"x").await.expect("file");
+        }
+    });
+    get_volume_manager().register(volume_id, volume);
+}
+
 #[test]
-fn a_folder_on_a_volume_std_fs_cannot_reach_refuses_with_folders_need_local_disk() {
-    let (_dir, listing) = tree("tags-folder-remote", "not-a-local-volume", &["Book/01.mp3", "a.mp3"]);
+fn a_folder_on_a_volume_std_fs_cannot_reach_is_walked_through_the_volume() {
+    let files = [
+        "Book/02.mp3",
+        "Book/Disc 2/01.mp3",
+        "Book/._02.mp3",
+        "Book/.hidden.mp3",
+        "Book/notes.txt",
+    ];
+    let (dir, listing) = tree(
+        "tags-folder-share",
+        "tags-share-walk",
+        &["Book/placeholder.txt", "a.mp3"],
+    );
+    share("tags-share-walk", &dir, &files);
+    let id = opened(&listing, false, &[row_of(&listing, "Book")]).expect("opens");
+    assert_eq!(names_of(&id), vec!["Book/02.mp3", "Book/Disc 2/01.mp3"]);
+    close(&id);
+}
+
+#[test]
+fn a_folder_on_a_volume_that_is_gone_refuses() {
+    let (_dir, listing) = tree("tags-folder-gone", "not-a-registered-volume", &["Book/01.mp3", "a.mp3"]);
     let refused = opened(&listing, true, &[row_of(&listing, "Book")]);
     assert!(
         matches!(refused, Err(MultiRenameError::FoldersNeedLocalDisk)),
         "got {refused:?}"
     );
-    // Plain files there keep today's behavior.
+    // Plain files there still open.
     let id = opened(&listing, true, &[row_of(&listing, "a.mp3")]).expect("plain files open");
     assert_eq!(names_of(&id), vec!["a.mp3"]);
     close(&id);

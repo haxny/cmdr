@@ -50,6 +50,9 @@ export function tagsOpenRefusal(settingOn: boolean, selection: TagsSelection | n
 /** One open at a time: the menu accelerator and the keydown both fire on macOS. */
 let opening = false
 
+/** Past this an open says it is still reading. */
+const SLOW_OPEN_MS = 800
+
 /** `file.editTags`: a Tags window over the focused pane's selection. */
 export async function openTagsForSelection(explorer: TagsSelectionSource | undefined): Promise<void> {
   if (!getSetting('multiRename.tagEditor') || !explorer) return
@@ -90,6 +93,10 @@ type Opened = { ok: true; value: TagsOpened | MultiRenameOpened } | { ok: false;
 async function openOnce(open: () => Promise<Opened>): Promise<void> {
   if (opening) return
   opening = true
+  // A folder on a share is walked one listing at a time: say so rather than sit silent.
+  const slow = setTimeout(() => {
+    addToast(tString('multiRename.tags.window.reading'), { level: 'info' })
+  }, SLOW_OPEN_MS)
   try {
     const opened = await open()
     if (!opened.ok) {
@@ -104,6 +111,7 @@ async function openOnce(open: () => Promise<Opened>): Promise<void> {
       addToast(tString('multiRename.tags.window.someUnreadable', { count: unreadable }), { level: 'info' })
     }
   } finally {
+    clearTimeout(slow)
     opening = false
   }
 }

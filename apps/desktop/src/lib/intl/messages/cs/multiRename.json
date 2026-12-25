@@ -2431,7 +2431,8 @@
   "@multiRename.tags.window.tooManyTracks": {
     "sourceHash": "daee60a"
   },
-  "multiRename.tags.window.foldersNeedLocalDisk": "Úprava tagů otevře složku jen na disku tohoto počítače. Otevři složku a vyber přímo její zvukové soubory.",
+  "multiRename.tags.window.reading": "Načítám soubory. U složky na serveru to může chvíli trvat.",
+  "multiRename.tags.window.foldersNeedLocalDisk": "Ke složce se nedá dostat. Připoj se k serveru znovu a zkus to.",
   "@multiRename.tags.window.foldersNeedLocalDisk": {
     "sourceHash": "ce31fcf"
   },

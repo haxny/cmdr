@@ -4,23 +4,25 @@
 
 #![allow(
     clippy::disallowed_methods,
-    reason = "walks local folders chosen for the Tags window; the walk is capped and refuses remote folders"
+    reason = "walks local folders chosen for the Tags window, capped; folders std::fs cannot reach go through their volume"
 )]
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
 use cmdr_collation::NameCollator;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::Volume;
 use cmdr_listing::{ListingId, ListingLookupError};
 use cmdr_multi_rename::session::MultiRenameOpened;
 
 use super::MultiRenameError;
 use super::app_multi_rename;
+use crate::file_system::volume::manager::get_volume_manager;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// The most audio files a Tags window takes from the folders it was given.
@@ -149,16 +151,13 @@ impl TagsPlan {
     /// Walks the folders and stores the session. When the caller gives up (`handshake`), the walk stops
     /// and nothing it stored stays: an abandoned open leaves no session behind.
     pub(crate) fn open(self, handshake: &OpenHandshake) -> Result<TagsOpened, MultiRenameError> {
-        let reads_disk = || {
-            self.volume_id == crate::tag_editor::session::LOCAL_VOLUME_ID
-                || crate::tag_editor::session::volume_gives_local_paths(&self.volume_id)
-        };
+        let folders = || folder_source(&self.volume_id, &self.dir);
         let collator = crate::listing_host::listings().collator();
         let (names, unreadable) = names_for_tags(
             &self.entries,
             &self.dir,
             self.include_hidden,
-            reads_disk,
+            folders,
             &collator,
             handshake,
         )?;
@@ -204,7 +203,7 @@ fn too_many() -> MultiRenameError {
 /// A track found under a folder: its session name, and the file it really is (a link's target).
 struct Found {
     name: String,
-    real: PathBuf,
+    real: Option<PathBuf>,
     is_link: bool,
 }
 
@@ -215,31 +214,56 @@ struct Candidate {
     is_link: bool,
 }
 
+/// What walks a selected folder.
+enum FolderSource {
+    /// `std::fs`: the local disk, or an OS-mounted drive.
+    Disk,
+    /// A volume with its own protocol layer (a share over the app's session, SFTP, ...), listed like a pane.
+    Volume(Arc<dyn Volume>),
+    /// No volume answers for the listing's volume id (a disconnected server).
+    Unavailable,
+}
+
+fn folder_source(volume_id: &str, dir: &AppPath) -> FolderSource {
+    if volume_id == crate::tag_editor::session::LOCAL_VOLUME_ID
+        || crate::tag_editor::session::volume_gives_local_paths(volume_id)
+    {
+        return FolderSource::Disk;
+    }
+    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, dir));
+    resolved.volume.map_or(FolderSource::Unavailable, FolderSource::Volume)
+}
+
 /// The session names for the selected `entries` in `dir`, in selection order, and how many places under
 /// the folders couldn't be read: a plain file by its name, a folder by the audio files under it (sorted
 /// by `collator` on their relative names). A file reached twice is named once, by name or by the file it
 /// really is: a link to a file the selection takes anyway (wherever that sits in it) is left out.
-/// `reads_disk` says whether the folder's volume gives `std::fs` its files; it is asked only when a
-/// folder is selected.
+/// `folder_source` says what walks the folders; it is asked only when a folder is selected.
 fn names_for_tags(
     entries: &[FileEntry],
     dir: &AppPath,
     include_hidden: bool,
-    reads_disk: impl FnOnce() -> bool,
+    folder_source: impl FnOnce() -> FolderSource,
     collator: &NameCollator,
     handshake: &OpenHandshake,
 ) -> Result<(Vec<String>, u32), MultiRenameError> {
     let has_folder = entries.iter().any(|entry| entry.is_directory);
-    if has_folder && !reads_disk() {
+    let source = has_folder.then(folder_source);
+    if let Some(FolderSource::Unavailable) = source {
         return Err(MultiRenameError::FoldersNeedLocalDisk);
     }
+    let share = match source {
+        Some(FolderSource::Volume(volume)) => Some(volume),
+        _ => None,
+    };
+    let on_disk = has_folder && share.is_none();
     // Only a folder walk or a link lookup reads the disk, and only then must the folder have a native form.
-    let native_dir = if has_folder {
+    let native_dir = if on_disk {
         dir.to_native().map_err(|_| MultiRenameError::FoldersNeedLocalDisk)?
     } else {
         PathBuf::new()
     };
-    let real_dir = if has_folder {
+    let real_dir = if on_disk {
         native_dir.canonicalize().unwrap_or_else(|_| native_dir.clone())
     } else {
         native_dir.clone()
@@ -250,7 +274,7 @@ fn names_for_tags(
     for entry in entries {
         if !entry.is_directory {
             // Only a selection with folders can reach one file twice by different names.
-            let real = has_folder
+            let real = on_disk
                 .then(|| {
                     let native_name = entry.name.to_native().ok()?;
                     std::fs::canonicalize(native_dir.join(native_name)).ok()
@@ -268,7 +292,10 @@ fn names_for_tags(
             unreadable += 1;
             continue;
         };
-        let (mut found, skipped) = audio_files_under(&native_dir, &real_dir, &folder, include_hidden, handshake)?;
+        let (mut found, skipped) = match &share {
+            Some(volume) => audio_files_on(volume, dir, &entry.name.wire(), include_hidden, handshake)?,
+            None => audio_files_under(&native_dir, &real_dir, &folder, include_hidden, handshake)?,
+        };
         unreadable += skipped;
         found.sort_by(|a, b| collator.compare(&a.name, &b.name));
         walked += found.len();
@@ -277,7 +304,7 @@ fn names_for_tags(
         }
         candidates.extend(found.into_iter().map(|file| Candidate {
             name: file.name,
-            real: Some(file.real),
+            real: file.real,
             is_link: file.is_link,
         }));
     }
@@ -301,6 +328,59 @@ fn names_for_tags(
         log::debug!(target: "multi_rename::session_tags", "Tags window: places under a selected folder that couldn't be read or named: {unreadable}");
     }
     Ok((names, u32::try_from(unreadable).unwrap_or(u32::MAX)))
+}
+
+/// [`audio_files_under`] on a volume `std::fs` doesn't reach: the same depth, hidden, AppleDouble and cap
+/// rules, one listing per folder. Symlinked folders aren't followed and links aren't resolved.
+fn audio_files_on(
+    volume: &Arc<dyn Volume>,
+    dir: &AppPath,
+    folder: &str,
+    include_hidden: bool,
+    handshake: &OpenHandshake,
+) -> Result<(Vec<Found>, usize), MultiRenameError> {
+    let mut found = Vec::new();
+    let mut skipped = 0usize;
+    // (the folder's name relative to `dir`, its depth below the selected folder)
+    let mut queue = VecDeque::from([(folder.to_string(), 0usize)]);
+    while let Some((relative, depth)) = queue.pop_front() {
+        if handshake.gave_up() {
+            return Err(MultiRenameError::TimedOut);
+        }
+        let Some(path) = RelativeAppPath::new(&relative)
+            .ok()
+            .and_then(|r| dir.join_relative(r).ok())
+        else {
+            skipped += 1;
+            continue;
+        };
+        let Ok(entries) = tauri::async_runtime::block_on(volume.list_directory(&path, None)) else {
+            skipped += 1;
+            continue;
+        };
+        for entry in entries {
+            let name = entry.name.wire();
+            if name.starts_with("._") || (!include_hidden && name.starts_with('.')) {
+                continue;
+            }
+            let child = format!("{relative}/{name}");
+            if entry.is_directory {
+                if !entry.is_symlink && depth < TAGS_FOLDER_DEPTH {
+                    queue.push_back((child, depth + 1));
+                }
+            } else if cmdr_tags::format_of(&name).is_some() {
+                found.push(Found {
+                    name: child,
+                    real: None,
+                    is_link: entry.is_symlink,
+                });
+                if found.len() > TAGS_FOLDER_FILE_CAP {
+                    return Err(too_many());
+                }
+            }
+        }
+    }
+    Ok((found, skipped))
 }
 
 /// The audio files below `dir/folder` (to [`TAGS_FOLDER_DEPTH`] levels, symlinked folders not followed,
@@ -359,7 +439,7 @@ fn audio_files_under(
         };
         found.push(Found {
             name: name.to_string(),
-            real,
+            real: Some(real),
             is_link,
         });
         if found.len() > TAGS_FOLDER_FILE_CAP {

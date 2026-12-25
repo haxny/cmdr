@@ -3000,7 +3000,9 @@
   "@multiRename.tags.window.tooManyTracks": {
     "description": "Notification when the user asks to edit tags on folders and the audio files in them (subfolders included) are more than the tag editor takes at once. {limit} is that most, a plain number such as 2000. No window opens."
   },
-  "multiRename.tags.window.foldersNeedLocalDisk": "Edit tags opens a folder only on a disk of this computer. Open the folder and select its audio files instead.",
+  "multiRename.tags.window.reading": "Reading the files. A folder on a server can take a while.",
+  "@multiRename.tags.window.reading": { "description": "Toast while opening the Tags window takes a while." },
+  "multiRename.tags.window.foldersNeedLocalDisk": "Couldn’t reach that folder. Reconnect to the server and try again.",
   "@multiRename.tags.window.foldersNeedLocalDisk": {
     "description": "Notification when the user asks to edit tags on a folder that lives on a network share, a phone or another drive Cmdr can't list the files of folder by folder; single files there still work. No window opens."
   },

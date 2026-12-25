@@ -678,5 +678,5 @@ pub async fn open_tags_session(
 }
 
 const TAGS_OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
-/// A folder walk over an OS-mounted share reads one directory at a time.
-const TAGS_FOLDER_OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// A folder walk over a share reads one directory at a time; the window says it's reading meanwhile.
+const TAGS_FOLDER_OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
