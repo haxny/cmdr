@@ -56,6 +56,7 @@
     import { dialogIsOpen, type TrackCell } from './typed-key'
     import { createTrackSelection, type ToolScope } from './track-selection.svelte'
     import { shownTrackIndices } from './track-filter'
+    import PlayerBar from './PlayerBar.svelte'
     import { createTrackPlayer } from './track-player.svelte'
     import { createTagPlayer } from './tag-player.svelte'
     import type { TagEditorState, TagStateError } from './tag-editor-state.svelte'
@@ -617,6 +618,17 @@
                 />
             </div>
         </div>
+        {#if player.playing !== null}
+            {@const track = view.tracks.find((row) => row.path === player.playing)}
+            <PlayerBar
+                fileName={track?.fileName ?? ''}
+                position={player.position}
+                duration={player.duration}
+                readDurationMs={track?.durationMs ?? null}
+                onSeek={(seconds: number) => { player.seek(seconds) }}
+                onStop={() => { player.stop() }}
+            />
+        {/if}
         <!-- One line, always there, so a notice coming or going never moves the panes. -->
         <div class="status">
             <!-- eslint-disable @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->

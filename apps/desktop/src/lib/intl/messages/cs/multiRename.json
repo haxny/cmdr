@@ -2325,6 +2325,8 @@
   "@multiRename.tags.col.play": {
     "sourceHash": "436e610"
   },
+  "multiRename.tags.play.stop": "Zastavit",
+  "multiRename.tags.play.position": "Pozice přehrávání",
   "multiRename.tags.play.failed": "Tuto stopu se nepodařilo přehrát.",
   "@multiRename.tags.play.failed": {
     "sourceHash": "0b91294"

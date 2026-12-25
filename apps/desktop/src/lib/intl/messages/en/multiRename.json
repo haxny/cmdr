@@ -2855,6 +2855,12 @@
   "@multiRename.tags.col.play": {
     "description": "Column header (read only by screen readers) above the play buttons in the track list of the tag editor window."
   },
+  "multiRename.tags.play.stop": "Stop",
+  "@multiRename.tags.play.stop": { "description": "Button that stops the track playing in the Tags window." },
+  "multiRename.tags.play.position": "Playback position",
+  "@multiRename.tags.play.position": {
+    "description": "Accessible name of the slider that jumps within the playing track."
+  },
   "multiRename.tags.play.failed": "Couldn’t play that track.",
   "@multiRename.tags.play.failed": {
     "description": "Notice in the tag editor window when a track could not be played: the file is gone, unreadable, or its format can't be played here."

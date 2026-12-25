@@ -22,6 +22,12 @@ export interface TrackPlayer {
   /** Plays `path`, stopping what plays; or stops it when it is the track that plays. */
   toggle(path: string): Promise<void>
   stop(): void
+  /** Seconds played of the track that plays. */
+  readonly position: number
+  /** The track's length in seconds, `0` until the element knows it. */
+  readonly duration: number
+  /** Jumps to `seconds` into the playing track. */
+  seek(seconds: number): void
 }
 
 export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {}): TrackPlayer {
@@ -31,6 +37,8 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
 
   let playing = $state<string | null>(null)
   let failed = $state(false)
+  let position = $state(0)
+  let duration = $state(0)
   let audio: HTMLAudioElement | null = null
   let url: string | null = null
   /** Counts plays and stops; an answer for an older one than the latest is stale. */
@@ -50,6 +58,8 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
     audio = null
     url = null
     playing = null
+    position = 0
+    duration = 0
     if (element !== null) {
       element.pause()
       element.removeAttribute('src')
@@ -83,6 +93,12 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
       return
     }
     const element = createAudio()
+    element.addEventListener('timeupdate', () => {
+      if (mine === generation) position = element.currentTime
+    })
+    element.addEventListener('durationchange', () => {
+      if (mine === generation && Number.isFinite(element.duration)) duration = element.duration
+    })
     element.addEventListener('ended', () => {
       if (mine === generation) end()
     })
@@ -119,6 +135,18 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
     stop() {
       end()
       failed = false
+    },
+    get position() {
+      return position
+    },
+    get duration() {
+      return duration
+    },
+    seek(seconds) {
+      if (audio === null) return
+      const last = duration > 0 ? duration : seconds
+      position = Math.min(Math.max(0, seconds), last)
+      audio.currentTime = position
     },
   }
 }

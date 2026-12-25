@@ -168,4 +168,21 @@ describe('createTrackPlayer', () => {
     expect(player.failed).toBe(false)
     expect(player.playing).toBe('/b/b.mp3')
   })
+
+  it('reports how far the track is, jumps within it, and forgets both on stop', async () => {
+    const { player, audios } = setup()
+    await player.toggle('/b/a.mp3')
+    const audio = audios[0] as unknown as { currentTime: number; duration: number; emit(type: string): void }
+    audio.duration = 100
+    audio.currentTime = 7
+    audio.emit('durationchange')
+    audio.emit('timeupdate')
+    expect([player.position, player.duration]).toEqual([7, 100])
+
+    player.seek(250)
+    expect([player.position, audio.currentTime]).toEqual([100, 100])
+
+    player.stop()
+    expect([player.position, player.duration]).toEqual([0, 0])
+  })
 })
