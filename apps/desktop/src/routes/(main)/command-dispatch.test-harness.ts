@@ -135,6 +135,7 @@ export const EXEMPT_IDS = [
   'tags.undo',
   'tags.redo',
   'tags.filter',
+  'tags.toRename',
   'askCmdr.find',
   'askCmdr.findNext',
   'askCmdr.findPrevious',

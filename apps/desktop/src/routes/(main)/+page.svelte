@@ -686,6 +686,18 @@
         }
     }
 
+    /** Fork: the sheet over a Tags window's files, replacing any sheet already open. */
+    async function adoptMultiRename(opened: NonNullable<typeof multiRenameSession>): Promise<void> {
+        if (multiRenameSession) {
+            void endMultiRenameSession(multiRenameSession.sessionId)
+            multiRenameSession = null
+            await tick()
+        }
+        multiRenameSession = opened
+        const { getCurrentWindow } = await import('@tauri-apps/api/window')
+        await getCurrentWindow().setFocus()
+    }
+
     function closeMultiRename(): void {
         if (multiRenameSession) void endMultiRenameSession(multiRenameSession.sessionId)
         multiRenameSession = null
@@ -881,6 +893,9 @@
         dialogs: {
             setAboutWindow: (show: boolean) => {
                 showAboutWindow = show
+            },
+            showMultiRenameSession: (opened) => {
+                void adoptMultiRename(opened)
             },
         },
         maybeRunWhatsNew: (force: boolean) => maybeRunWhatsNew(startupGatesCtx, force),

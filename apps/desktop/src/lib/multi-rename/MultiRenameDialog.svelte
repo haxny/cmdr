@@ -61,7 +61,7 @@
     import { createResults } from './results.svelte'
     import { createFieldHistoryMenu } from './field-history-menu.svelte'
     import { getSetting } from '#lib/settings/index.js'
-    import { TagsButton } from './tag-editor/index'
+    import { TagsButton, openTagsForSession } from './tag-editor/index'
     import { useInlineSize } from '#lib/utils/inline-size-action.js'
 
     interface Props {
@@ -305,6 +305,8 @@
         { id: 'multiRename.undoRename', run: () => void undoLastRun() },
         { id: 'multiRename.rename', run: () => void start() },
         { id: 'multiRename.insertField', run: () => placeholderChips?.togglePicker() },
+        // The main window's own key for the tag tool, so ⌘⇧E and ⌃M switch between the two.
+        { id: 'file.editTags', run: () => { if (tagEditorOn) void openTagsForSession(session.sessionId) } },
     ]
 
     function handleKeydown(e: KeyboardEvent): void {

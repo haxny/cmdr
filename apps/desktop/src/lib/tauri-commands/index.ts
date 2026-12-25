@@ -1551,6 +1551,7 @@ export {
   tagsWindowMayClose,
   releaseTagsSession,
   reopenForTags,
+  reopenForRename,
   openTagsSession,
   sendSelectionToPlayer,
   onTagsSelectAll,

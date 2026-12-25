@@ -364,3 +364,12 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   pane the same cell of the next editable track; past an end the list keeps focus. Without it the browser's Tab went to
   the next control in the DOM, the cover area, which follows the box. The box is keyed by row, so a new one is a new
   box.
+
+## Switching between Multi-Rename, Tags, and the player
+
+One key shape for the three: ⌥M (Multi-Rename), ⌥T (tags), ⌥P (player), in the main window and between the two windows.
+⌃M and ⌘⇧E stay as second keys. ⌥ letters were picked over ⌘⇧ ones because ⌘⇧T and ⌘⇧P are upstream's.
+
+The Tags window hands its files back through `switch-to-rename.ts`: a fresh sheet session (`reopen_for_rename`), sent to
+the main window, then the Tags window closes. Unwritten tag edits block it and open Review, since a rename would strand
+them.

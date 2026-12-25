@@ -436,6 +436,7 @@ export const COMMAND_IDS = [
   'tags.undo',
   'tags.redo',
   'tags.filter',
+  'tags.toRename',
 ] as const
 
 /** Closed union of every command id (invariant A3). */

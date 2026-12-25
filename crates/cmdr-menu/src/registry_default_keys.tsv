@@ -46,7 +46,7 @@ macos	file.delete	F8
 macos	file.deletePermanently	⇧F8
 macos	file.rename	F2
 macos	file.multiRename	⌃M
-macos	file.editTags	⌘⇧E
+macos	file.editTags	⌥T
 macos	file.changeAttributes	⌃A
 macos	tags.edit	⌃T
 macos	file.synchronizeFolders	⌥⇧F5

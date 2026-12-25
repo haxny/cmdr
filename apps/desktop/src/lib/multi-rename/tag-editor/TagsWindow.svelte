@@ -193,4 +193,4 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<TagsContent bind:this={content} state={tags} />
+<TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} />

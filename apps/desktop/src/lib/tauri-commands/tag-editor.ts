@@ -363,6 +363,11 @@ export async function sendSelectionToPlayer(
   return await commands.sendSelectionToPlayer(listingId, includeHidden, selectedIndices, expectedSequence, player)
 }
 
+/** A sheet session over the Tags window's files, its media read started. */
+export async function reopenForRename(sessionId: string): Promise<SessionResult<MultiRenameOpened>> {
+  return sessionResult(await commands.reopenForRename(sessionId))
+}
+
 /** A Multi-Rename answer for the Tags window's session calls. */
 type SessionResult<T> = { ok: true; value: T } | { ok: false; error: MultiRenameError }
 

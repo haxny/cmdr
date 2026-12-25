@@ -102,7 +102,7 @@ pub(crate) fn native_edit_id_of(action: TagsClipboardAction) -> &'static str {
 pub(crate) fn menu_key_command_of(id: &str) -> Option<&'static str> {
     use crate::menu::{
         COMPARE_DIRECTORIES_ID, EDIT_ID, FILE_COPY_ID, FILE_DELETE_ID, FILE_DELETE_PERMANENTLY_ID, FILE_MOVE_ID,
-        FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, RENAME_ID, SEARCH_FILES_ID,
+        FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, MULTI_RENAME_ID, RENAME_ID, SEARCH_FILES_ID,
     };
     match id {
         RENAME_ID => Some("tags.edit"),
@@ -116,6 +116,7 @@ pub(crate) fn menu_key_command_of(id: &str) -> Option<&'static str> {
         FILE_DELETE_ID => Some("tags.clearField"),
         FILE_DELETE_PERMANENTLY_ID => Some("tags.removeExtras"),
         SEARCH_FILES_ID => Some("tags.filter"),
+        MULTI_RENAME_ID => Some("tags.toRename"),
         _ => None,
     }
 }

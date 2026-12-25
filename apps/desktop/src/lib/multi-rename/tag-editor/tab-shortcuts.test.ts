@@ -33,9 +33,19 @@ describe('the tag editor’s commands in Settings › Keyboard shortcuts', () =>
       expect(getConflictingCommandIds().has(id)).toBe(false)
   })
 
-  it('file.editTags is ⌘⇧E, and no other command in reach of the file list takes it', () => {
-    expect(getDefaultShortcuts('file.editTags')).toEqual(['⌘⇧E'])
-    expect(findConflictsForShortcut('⌘⇧E', 'Main window/File list').map((c) => c.id)).toEqual(['file.editTags'])
+  it('file.editTags is ⌥T and ⌘⇧E, and no other command in reach of the file list takes them', () => {
+    expect(getDefaultShortcuts('file.editTags')).toEqual(['⌥T', '⌘⇧E'])
+    for (const key of ['⌥T', '⌘⇧E'])
+      expect(findConflictsForShortcut(key, 'Main window/File list').map((c) => c.id)).toEqual(['file.editTags'])
+  })
+
+  // One shape for the three tools: Multi-rename, tags, player.
+  it.each([
+    ['file.multiRename', '⌥M'],
+    ['file.sendToPlayer', '⌥P'],
+  ] as const)('%s holds %s alone in the file list', (id, key) => {
+    expect(getDefaultShortcuts(id)).toContain(key)
+    expect(findConflictsForShortcut(key, 'Main window/File list').map((c) => c.id)).toEqual([id])
   })
 
   it('the palette lists Edit tags only while the tag editor setting is on', () => {
@@ -63,7 +73,7 @@ describe('the tag editor’s commands in Settings › Keyboard shortcuts', () =>
     ['tags.editValue', ['F2', 'Enter']],
     ['tags.editNumber', ['⇧F2']],
     ['tags.play', ['F3', '⌥Space']],
-    ['tags.openInPlayer', ['⇧F3']],
+    ['tags.openInPlayer', ['⇧F3', '⌥P']],
     ['tags.replace', ['F4']],
     ['tags.case', ['⇧F4']],
     ['tags.format', ['F5']],

@@ -256,6 +256,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::rename::check_rename_validity,
                     crate::commands::rename::rename_file,
                     crate::commands::multi_rename::open_multi_rename,
+                    crate::commands::multi_rename::reopen_for_rename,
                     crate::commands::multi_rename::preview_multi_rename,
                     crate::commands::multi_rename::get_multi_rename_preview_rows,
                     crate::commands::multi_rename::move_multi_rename_row,

@@ -2855,6 +2855,14 @@
   "@multiRename.tags.col.play": {
     "description": "Column header (read only by screen readers) above the play buttons in the track list of the tag editor window."
   },
+  "multiRename.tags.toRename.button": "Multi-rename these files",
+  "@multiRename.tags.toRename.button": {
+    "description": "Button in the Tags window that opens Multi-rename over the same files."
+  },
+  "multiRename.tags.toRename.writeFirst": "Write or discard your tag changes first, then switch to Multi-rename.",
+  "@multiRename.tags.toRename.writeFirst": { "description": "Status line when switching with unwritten tag changes." },
+  "multiRename.tags.toRename.failed": "Couldn’t hand these files to Multi-rename. Open it from the file list.",
+  "@multiRename.tags.toRename.failed": { "description": "Status line when the switch did not work." },
   "multiRename.tags.play.stop": "Stop",
   "@multiRename.tags.play.stop": { "description": "Button that stops the track playing in the Tags window." },
   "multiRename.tags.play.position": "Playback position",

@@ -152,6 +152,7 @@ export type DispatchExemptId =
   | 'tags.undo'
   | 'tags.redo'
   | 'tags.filter'
+  | 'tags.toRename'
   // The Ask Cmdr rail's in-chat find, answered by the rail's own keydown.
   | 'askCmdr.find'
   | 'askCmdr.findNext'

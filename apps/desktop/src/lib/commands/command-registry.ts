@@ -207,6 +207,7 @@ export const FIXED_KEY_COMMAND_IDS = [
   'tags.undo',
   'tags.redo',
   'tags.filter',
+  'tags.toRename',
   // The Ask Cmdr rail's in-chat find, answered by the rail's own keydown while it has focus
   // (`lib/ask-cmdr/ask-cmdr-find.svelte.ts`). They shadow Search files' ⌘F and Go to path's
   // ⌘G there, which is the point, so they're fixed like the viewer's ⌘F.

@@ -105,7 +105,7 @@ nav.firstInFull	←
 file.rename	F2, Shift+F6
 pane.commandLine	Ctrl+L
 pane.quickFilter	Ctrl+S
-file.multiRename	Ctrl+M
+file.multiRename	Ctrl+M, Alt+M
 file.editTags	
 file.sendToPlayer	
 file.changeAttributes	Alt+Shift+A
@@ -264,7 +264,7 @@ tags.switchPane	Tab
 tags.editValue	F2, Enter
 tags.editNumber	Shift+F2
 tags.play	F3
-tags.openInPlayer	Shift+F3
+tags.openInPlayer	Shift+F3, Alt+P
 tags.replace	F4
 tags.case	Shift+F4
 tags.format	F5
@@ -278,6 +278,7 @@ tags.review	Ctrl+Shift+S
 tags.undo	
 tags.redo	Ctrl+Shift+Z
 tags.filter	Ctrl+F
+tags.toRename	Ctrl+M, Alt+M
 compare.nextChange	Alt+↓
 compare.prevChange	Alt+↑
 compare.toggleIgnoreWhitespace	Alt+W

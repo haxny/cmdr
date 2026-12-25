@@ -204,6 +204,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.rename': 'Rename',
   'file.multiRename': 'Multi-rename',
   'file.editTags': 'Edit tags',
+  'tags.toRename': 'Switch to Multi-rename',
   'file.sendToPlayer': 'Send to player',
   'file.changeAttributes': 'Change attributes…',
   'file.synchronizeFolders': 'Synchronize folders…',

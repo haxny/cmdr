@@ -52,12 +52,29 @@ pub async fn open_multi_rename(
         },
     )
     .await?;
-    let emit: ProgressEmit = Arc::new(move |progress: MediaProgressEvent| {
+    app_multi_rename().start_media(&opened.session_id, media_emitter(app))?;
+    Ok(opened)
+}
+
+/// Sends a session's media read progress to the frontend.
+fn media_emitter(app: tauri::AppHandle) -> ProgressEmit {
+    Arc::new(move |progress: MediaProgressEvent| {
         if let Err(e) = MultiRenameMediaProgress::from(progress).emit(&app) {
             log::warn!(target: "multi_rename::media", "Couldn't send the media read's progress: {e}");
         }
-    });
-    app_multi_rename().start_media(&opened.session_id, emit)?;
+    })
+}
+
+/// Fork: a sheet session over the files of `session_id` (a Tags window's), with its media read started
+/// afresh, so the sheet shows the tags as they are on disk now.
+#[tauri::command]
+#[specta::specta]
+pub async fn reopen_for_rename(
+    app: tauri::AppHandle,
+    session_id: String,
+) -> Result<MultiRenameOpened, MultiRenameError> {
+    let opened = crate::multi_rename::session::reopen(&session_id)?;
+    app_multi_rename().start_media(&opened.session_id, media_emitter(app))?;
     Ok(opened)
 }
 

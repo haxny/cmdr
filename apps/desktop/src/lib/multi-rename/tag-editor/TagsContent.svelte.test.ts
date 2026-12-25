@@ -621,7 +621,7 @@ describe('TagsContent', () => {
     expect(root.querySelector('.tag-value-editor')).toBeNull()
     // Playing, selecting and sorting write nothing, so Play, Open in player (and its app menu), the select-all box and the column
     // headers stay available.
-    const readers = new Set(['Open in player', 'F3Play'])
+    const readers = new Set(['Open in player', 'F3Play', 'Multi-rename these files'])
     const writers = [...root.querySelectorAll('button')].filter(
       (b) =>
         !readers.has(b.textContent.trim()) &&

@@ -82,6 +82,8 @@ import { isE2eRun } from '#lib/app-mode.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import type { ExplorerAPI } from './explorer-api'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import { OPEN_MULTI_RENAME_EVENT } from '#lib/multi-rename/tag-editor/switch-to-rename.js'
+import type { MultiRenameOpened } from '#lib/tauri-commands/index.js'
 
 const log = getAppLogger('mainListeners')
 
@@ -105,6 +107,7 @@ export interface ListenerSetupContext {
   /** Write-only dialog setters (the component owns the `$state`). */
   dialogs: {
     setAboutWindow: (show: boolean) => void
+    showMultiRenameSession: (opened: MultiRenameOpened) => void
   }
   /**
    * Re-runs the "What's new" startup trigger. Lives in the component because it
@@ -485,6 +488,11 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   )
 
   // Volume picker
+  // Fork: a Tags window switching back to Multi-Rename.
+  await listenTauri(OPEN_MULTI_RENAME_EVENT, (event) => {
+    dialogs.showMultiRenameSession(event.payload as MultiRenameOpened)
+  })
+
   await listenTauri('open-volume-picker', () => {
     getExplorer()?.openVolumeChooser()
   })

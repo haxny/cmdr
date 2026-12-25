@@ -246,8 +246,8 @@ beforeEach(() => {
 // Self-checks: the dispatchable / exempt sets partition COMMAND_IDS.
 // ===========================================================================
 describe('characterization — id partition self-check', () => {
-  it('exempt set is exactly 135 ids, all real CommandIds', () => {
-    expect(EXEMPT_IDS).toHaveLength(135)
+  it('exempt set is exactly 136 ids, all real CommandIds', () => {
+    expect(EXEMPT_IDS).toHaveLength(136)
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 

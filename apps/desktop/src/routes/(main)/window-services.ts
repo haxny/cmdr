@@ -25,6 +25,7 @@
  * subscription stops on the spot instead of leaking.
  */
 
+import type { MultiRenameOpened } from '#lib/tauri-commands/index.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import { startMainWindowVisibilityReport } from './main-window-visibility'
 import { startAskCmdrTurnStream, stopAskCmdrTurnStream } from '#lib/ask-cmdr/ask-cmdr-turn-stream.svelte.js'
@@ -122,6 +123,7 @@ export interface WindowServicesContext {
   /** Write-only dialog setters (the component owns the `$state`). */
   dialogs: {
     setAboutWindow: (show: boolean) => void
+    showMultiRenameSession: (opened: MultiRenameOpened) => void
   }
   /** Re-runs the "What's new" startup trigger; component-owned because it reads startup-modal `$state`. */
   maybeRunWhatsNew: (force: boolean) => Promise<void>

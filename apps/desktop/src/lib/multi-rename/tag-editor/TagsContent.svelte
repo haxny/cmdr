@@ -57,6 +57,7 @@
     import { createTrackSelection, type ToolScope } from './track-selection.svelte'
     import { shownTrackIndices } from './track-filter'
     import PlayerBar from './PlayerBar.svelte'
+    import { handToRename } from './switch-to-rename'
     import { createTrackPlayer } from './track-player.svelte'
     import { createTagPlayer } from './tag-player.svelte'
     import type { TagEditorState, TagStateError } from './tag-editor-state.svelte'
@@ -64,9 +65,11 @@
 
     interface Props {
         state: TagEditorState
+        /** The files went back to Multi-Rename: the window has nothing left to do. */
+        onHandedToRename?: () => void
     }
 
-    const { state: tags }: Props = $props()
+    const { state: tags, onHandedToRename }: Props = $props()
 
     /** The selected tracks; the tools work on these alone. Created once per mount, synced on every view change. */
     const selection = createTrackSelection()
@@ -471,6 +474,17 @@
         writeMode = 'write'
     }
 
+    /** ⌃M: the same files in Multi-Rename. Unwritten changes come first, since a rename would strand them. */
+    async function toRename(): Promise<void> {
+        if (tags.view?.dirty === true) {
+            notice = 'multiRename.tags.toRename.writeFirst'
+            openReview()
+            return
+        }
+        if (await handToRename(tags.sessionId)) onHandedToRename?.()
+        else notice = 'multiRename.tags.toRename.failed'
+    }
+
     const COMMANDS: Record<TagsCommandId, () => void> = {
         'tags.editValue': () => {
             if (panes.active === 'tracks') tracksPane?.editAtCursor()
@@ -492,6 +506,7 @@
         'tags.undo': () => void undoLast(),
         'tags.redo': () => void redoLast(),
         'tags.filter': () => void tracksPane?.openFilter(),
+        'tags.toRename': () => void toRename(),
     }
 
     /** Whether `id` can act on the tags as they are now. */
@@ -499,6 +514,7 @@
         // A write on its way (seconds on a share): its answer may open a dialog, so nothing else opens one meanwhile.
         if (writeNow.writingNow || tags.writing) return id === 'tags.play' || id === 'tags.filter'
         if (id === 'tags.filter') return tags.view !== null
+        if (id === 'tags.toRename') return tags.view !== null
         if (id === 'tags.undo' || id === 'tags.redo') return tags.view?.editable === true
         return enabledCommands.has(id)
     }
@@ -629,6 +645,9 @@
                 onStop={() => { player.stop() }}
             />
         {/if}
+        <div class="to-rename">
+            <Button size="mini" onclick={() => { runCommand('tags.toRename') }}>{tString('multiRename.tags.toRename.button')}</Button>
+        </div>
         <!-- One line, always there, so a notice coming or going never moves the panes. -->
         <div class="status">
             <!-- eslint-disable @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
@@ -775,6 +794,12 @@
 {/snippet}
 
 <style>
+    .to-rename {
+        display: flex;
+        justify-content: flex-end;
+        padding: 0 var(--spacing-sm);
+    }
+
     .open-in {
         display: inline-flex;
         gap: 1px;

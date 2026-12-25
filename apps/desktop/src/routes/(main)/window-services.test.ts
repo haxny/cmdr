@@ -43,7 +43,7 @@ function context(): WindowServicesContext {
       explorer: dispatch,
       mcp: dispatch,
     },
-    dialogs: { setAboutWindow: vi.fn() },
+    dialogs: { setAboutWindow: vi.fn(), showMultiRenameSession: vi.fn() },
     maybeRunWhatsNew: vi.fn(() => Promise.resolve()),
     getDialogsOnScreen: () => ({ dialogOpen: false, paletteOpen: false }),
   }

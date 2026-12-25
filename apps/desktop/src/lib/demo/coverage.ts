@@ -462,6 +462,7 @@ export const notInDemo = {
   openTagsSession: TAGS,
   releaseTagsSession: TAGS,
   reopenForTags: TAGS,
+  reopenForRename: TAGS,
   applyTags: TAGS,
   undoTagApply: TAGS,
   lastTagApply: TAGS,

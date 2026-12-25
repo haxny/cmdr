@@ -258,7 +258,8 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileMultiRename.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: { macos: ['⌃M'], windows: ['Ctrl+M'], linux: ['Ctrl+M'] },
+    // Fork: ⌥M beside it, with ⌥T (tags) and ⌥P (player): one shape for the three tools.
+    shortcuts: { macos: ['⌃M', '⌥M'], windows: ['Ctrl+M', 'Alt+M'], linux: ['Ctrl+M', 'Alt+M'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileMultiRename.description',
     // Phrases, not loose words: the palette's uFuzzy matches a query's words in order and at
@@ -274,19 +275,19 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileEditTags.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: macOnly('⌘⇧E'),
+    shortcuts: macOnly('⌥T', '⌘⇧E'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileEditTags.description',
     keywords: ['audio tags', 'id3 tags', 'mp3 tags', 'audiobook tags'],
     paletteCondition: 'tagEditorOn',
   },
   {
-    // ⌥F3, next to F3 (view): hands the selection, files and folders, to the player the Tags window uses.
+    // ⌥P (player), shaped like ⌥M and ⌥T: hands the selection, files and folders, to the player the Tags window uses.
     id: 'file.sendToPlayer',
     nameKey: 'commands.fileSendToPlayer.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: macOnly('⌥F3'),
+    shortcuts: macOnly('⌥P'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileSendToPlayer.description',
     keywords: ['foobar2000', 'play', 'audio player', 'open with'],

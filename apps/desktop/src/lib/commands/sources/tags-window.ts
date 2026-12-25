@@ -49,7 +49,7 @@ export const tagsWindowCommands: CommandSource[] = [
   {
     id: 'tags.openInPlayer',
     nameKey: 'commands.tagsOpenInPlayer.label',
-    shortcuts: sameOnAll('⇧F3'),
+    shortcuts: concatShortcuts(sameOnAll('⇧F3'), sameOnAll('⌥P')),
     ...tagsWindowKey,
   },
   { id: 'tags.replace', nameKey: 'commands.tagsReplace.label', shortcuts: sameOnAll('F4'), ...tagsWindowKey },
@@ -78,4 +78,12 @@ export const tagsWindowCommands: CommandSource[] = [
   // Opens the Tracks pane's filter field (`TracksPane`), as ⌘F searches in the main window. Edit > Search files holds
   // ⌘F too, so the press also comes by the native menu (`menu_key_command_of`).
   { id: 'tags.filter', nameKey: 'commands.tagsFilter.label', shortcuts: cmdOrCtrl('⌘F'), ...tagsWindowKey },
+  // Back to Multi-Rename over the same files, on the main window's own key for it (`file.multiRename`), which also
+  // comes by the native menu (`menu_key_command_of`).
+  {
+    id: 'tags.toRename',
+    nameKey: 'commands.tagsToRename.label',
+    shortcuts: { macos: ['⌃M', '⌥M'], windows: ['Ctrl+M', 'Alt+M'], linux: ['Ctrl+M', 'Alt+M'] },
+    ...tagsWindowKey,
+  },
 ]

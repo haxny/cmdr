@@ -2325,6 +2325,9 @@
   "@multiRename.tags.col.play": {
     "sourceHash": "436e610"
   },
+  "multiRename.tags.toRename.button": "Hromadně přejmenovat",
+  "multiRename.tags.toRename.writeFirst": "Nejdřív zapiš nebo zahoď změny tagů, pak přepni na hromadné přejmenování.",
+  "multiRename.tags.toRename.failed": "Soubory se nepodařilo předat. Otevři hromadné přejmenování ze seznamu souborů.",
   "multiRename.tags.play.stop": "Zastavit",
   "multiRename.tags.play.position": "Pozice přehrávání",
   "multiRename.tags.play.failed": "Tuto stopu se nepodařilo přehrát.",

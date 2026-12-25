@@ -109,9 +109,9 @@ file.rename	F2, ⇧F6
 pane.commandLine	⌘L
 pane.quickFilter	⌃S
 pane.filterByTag	
-file.multiRename	⌃M
-file.editTags	⌘⇧E
-file.sendToPlayer	⌥F3
+file.multiRename	⌃M, ⌥M
+file.editTags	⌥T, ⌘⇧E
+file.sendToPlayer	⌥P
 file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5
 file.view	F3
@@ -283,7 +283,7 @@ tags.switchPane	Tab
 tags.editValue	F2, Enter
 tags.editNumber	⇧F2
 tags.play	F3, ⌥Space
-tags.openInPlayer	⇧F3
+tags.openInPlayer	⇧F3, ⌥P
 tags.replace	F4
 tags.case	⇧F4
 tags.format	F5
@@ -297,6 +297,7 @@ tags.review	⌘⇧S
 tags.undo	
 tags.redo	⌘⇧Z
 tags.filter	⌘F
+tags.toRename	⌃M, ⌥M
 compare.nextChange	⌥↓
 compare.prevChange	⌥↑
 compare.toggleIgnoreWhitespace	⌘⌥W
