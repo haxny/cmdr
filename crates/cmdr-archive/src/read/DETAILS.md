@@ -1051,3 +1051,25 @@ independently written checksum. It pins the one-pass extract (one decode per fol
 every hostile case typed, and every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers'
 `NeedBytes` contract, the name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the
 `Volume` trait (the one-pass extract included) on a local and a remote parent.
+
+## Disc images
+
+`iso.rs` reads `.iso` files with its own parser for both file systems: `iso/ecma119.rs` (ISO 9660 with Rock Ridge and
+Joliet) and `iso/udf.rs` (UDF 1.02 to 2.60, metadata partition included). A file is a list of byte ranges, so reads are
+random access and indexing reads directories only.
+
+**Decision: our own reader.** No Rust library examined (2026-12-25) covered both file systems while staying bounded on a
+damaged image, and LZH and cab already set the precedent of an in-tree parser.
+
+- **UDF wins over ISO 9660 on a bridge disc**: the ISO 9660 side of a Windows or video disc can be a stub. A UDF side
+  that doesn't open falls back to ISO 9660.
+- **Rock Ridge wins over Joliet**: it carries modes and links as well as names.
+- **The magic sits 32 KB in** (`ISO_MAGIC_PREFIX_LEN`), so `boundary::magic_prefix_len` reads further for this format.
+  Content detection for user-added extensions doesn't try it.
+- **Every number is untrusted**: walked folders are remembered (a loop ends), and directory bytes, entries, path bytes,
+  extents, and continuation chains are capped.
+
+Not read: UDF virtual and sparable partitions (packet-written rewritable discs), block sizes other than 2,048 bytes,
+multi-session discs past the first session, and El Torito boot images.
+
+Fixtures (`test-fixtures/iso/`) are what `hdiutil makehybrid` wrote.

@@ -21,7 +21,7 @@ entries. Every format shares ONE tree + query surface.
 - `reader.rs`: `ArchiveEntryReader`. `extract.rs`: `SubtreeExtractReader`, the decode-once bulk extract.
 - `links.rs` (over `link_target.rs`): where a link points. `sidecars.rs`: each format's AppleDouble sidecars and their
   xattrs.
-- `rar/CLAUDE.md`: RAR.
+- `rar/CLAUDE.md`: RAR. `iso.rs` (+ `iso/{ecma119,udf}.rs`): disc images, DETAILS § "Disc images".
 - `name.rs`: `sanitize_entry_name`, Kani-proven (`name/proofs.rs`). `unlisted.rs`: counts what the tree can't show.
   `cache.rs`: `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
