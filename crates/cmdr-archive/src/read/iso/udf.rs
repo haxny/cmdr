@@ -285,7 +285,7 @@ fn compressed_unicode(bytes: &[u8]) -> String {
     match bytes.split_first() {
         Some((8, rest)) => rest.iter().map(|&byte| char::from(byte)).collect(),
         Some((16, rest)) => {
-            let units = rest.chunks_exact(2).map(|pair| u16::from_be_bytes([pair[0], pair[1]]));
+            let units = rest.as_chunks::<2>().0.iter().map(|pair| u16::from_be_bytes(*pair));
             char::decode_utf16(units)
                 .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
                 .collect()

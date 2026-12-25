@@ -157,7 +157,7 @@ fn without_version(mut name: String, plain: bool) -> String {
 }
 
 fn ucs2(bytes: &[u8]) -> String {
-    let units = bytes.chunks_exact(2).map(|pair| u16::from_be_bytes([pair[0], pair[1]]));
+    let units = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_be_bytes(*pair));
     char::decode_utf16(units)
         .map(|unit| unit.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect()
@@ -187,6 +187,22 @@ fn susp_skip(window: &mut ReadWindow<'_>, root: u64, len: u64) -> Result<Option<
     Ok(None)
 }
 
+/// Whether any record of the root's first sector carries a Rock Ridge name.
+fn has_rock_ridge_names(window: &mut ReadWindow<'_>, root: u64, len: u64, skip: usize) -> Result<bool, ArchiveError> {
+    let sector = exactly(window, root.saturating_mul(SECTOR), len.min(SECTOR))?.to_vec();
+    let mut at = 0;
+    while at < sector.len() && sector[at] != 0 {
+        let Some((entry, used)) = record(&sector[at..]) else {
+            break;
+        };
+        at += used;
+        if !matches!(entry.identifier, [0] | [1]) && !rock_ridge(window, entry.system_use, skip)?.name.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Where a volume descriptor's root directory is: its extent and length.
 fn root_of(descriptor: &[u8]) -> Result<(u64, u64), ArchiveError> {
     let (root, _) = record(&descriptor[156..190])
@@ -206,15 +222,20 @@ pub(super) fn walk(
         return Err(ArchiveError::Unsupported(format!("a disc with {block}-byte blocks")));
     }
     let (mut root, mut root_len) = root_of(primary)?;
-    let names = match susp_skip(window, root, root_len)? {
-        Some(skip) => Names::RockRidge(skip),
-        None => match joliet {
-            Some(descriptor) => {
-                (root, root_len) = root_of(descriptor)?;
-                Names::Joliet
-            }
-            None => Names::Plain,
-        },
+    let susp = susp_skip(window, root, root_len)?;
+    // Some writers (macOS's `hdiutil` among them) announce Rock Ridge for modes alone
+    // and keep the real names in the Joliet tree, so names decide, not the announcement.
+    let rock_ridge_names = match susp {
+        Some(skip) => joliet.is_none() || has_rock_ridge_names(window, root, root_len, skip)?,
+        None => false,
+    };
+    let names = match (susp, joliet) {
+        (Some(skip), _) if rock_ridge_names => Names::RockRidge(skip),
+        (_, Some(descriptor)) => {
+            (root, root_len) = root_of(descriptor)?;
+            Names::Joliet
+        }
+        _ => Names::Plain,
     };
 
     // Plain names carry no encoding: they're decided per folder, from its names.

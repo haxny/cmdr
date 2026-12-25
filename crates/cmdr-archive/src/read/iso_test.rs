@@ -96,9 +96,19 @@ async fn reads_the_whole_tree(bytes: Vec<u8>) {
     assert_eq!(read_all(&index, source, DEEP).await.expect("deep"), b"deep\n");
 }
 
+/// A disc with no Joliet tree and no Rock Ridge names has only the short capitals.
 #[tokio::test]
-async fn a_rock_ridge_disc_lists_and_reads() {
-    reads_the_whole_tree(image(PLAIN)).await;
+async fn a_plain_disc_lists_its_short_names_and_reads() {
+    let (index, source) = index_of(image(PLAIN)).expect("a disc image");
+    assert!(names(&index, "").iter().any(|name| name == "HELLO.TXT"));
+    let hello = read_all(&index, source, "HELLO.TXT").await.expect("hello");
+    assert_eq!(hello, b"hello from test_user_1\n");
+}
+
+/// What `hdiutil` writes: Rock Ridge announced, the real names in Joliet.
+#[tokio::test]
+async fn a_joliet_disc_that_announces_rock_ridge_keeps_its_long_names() {
+    reads_the_whole_tree(image(JOLIET)).await;
 }
 
 #[tokio::test]
