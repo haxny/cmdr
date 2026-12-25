@@ -1,0 +1,35 @@
+# Fork only: tests a branch's headless crates on a hosted runner, so no build runs on the developer's Mac.
+name: haxny crate tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to test
+        required: true
+      packages:
+        description: Cargo packages, space-separated
+        default: cmdr-fs cmdr-archive cmdr-about
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PACKAGES: ${{ inputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Test
+        run: |
+          args=(); for p in $PACKAGES; do args+=(-p "$p"); done
+          cargo test "${args[@]}" --no-fail-fast
+      - name: Clippy
+        if: success() || failure()
+        run: |
+          args=(); for p in $PACKAGES; do args+=(-p "$p"); done
+          cargo clippy "${args[@]}" --all-targets -- -D warnings
