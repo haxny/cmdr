@@ -1722,6 +1722,42 @@
   "@multiRename.tags.write.writing": {
     "sourceHash": "cb12323"
   },
+  "multiRename.tags.progress.reading": "Reading {current} of {total}",
+  "@multiRename.tags.progress.reading": {
+    "sourceHash": "424cf40"
+  },
+  "multiRename.tags.progress.writing": "Writing {current} of {total}",
+  "@multiRename.tags.progress.writing": {
+    "sourceHash": "23bff12"
+  },
+  "multiRename.tags.progress.percent": "{percent} %",
+  "@multiRename.tags.progress.percent": {
+    "sourceHash": "bb8ddd3"
+  },
+  "multiRename.tags.progress.secondsLeft": "about {seconds} s left",
+  "@multiRename.tags.progress.secondsLeft": {
+    "sourceHash": "63d5f63"
+  },
+  "multiRename.tags.progress.minutesLeft": "about {minutes} min left",
+  "@multiRename.tags.progress.minutesLeft": {
+    "sourceHash": "97e87d5"
+  },
+  "multiRename.tags.progress.failed": "{failed} not done",
+  "@multiRename.tags.progress.failed": {
+    "sourceHash": "e68ddbd"
+  },
+  "multiRename.tags.drafts.offer": "Unwritten edits from earlier are saved for {count} of these files.",
+  "@multiRename.tags.drafts.offer": {
+    "sourceHash": "640e743"
+  },
+  "multiRename.tags.drafts.restore": "Restore edits",
+  "@multiRename.tags.drafts.restore": {
+    "sourceHash": "01343df"
+  },
+  "multiRename.tags.drafts.discard": "Discard them",
+  "@multiRename.tags.drafts.discard": {
+    "sourceHash": "2d9056c"
+  },
   "multiRename.tags.write.changeLabel": "Files that will change",
   "@multiRename.tags.write.changeLabel": {
     "sourceHash": "49b54dc"
@@ -2314,6 +2350,82 @@
   "@multiRename.tags.col.play": {
     "sourceHash": "436e610"
   },
+  "multiRename.tags.toRename.button": "Multi-rename these files",
+  "@multiRename.tags.toRename.button": {
+    "sourceHash": "17daf8d"
+  },
+  "multiRename.tags.toRename.writeFirst": "Write or discard your tag changes first, then switch to Multi-rename.",
+  "@multiRename.tags.toRename.writeFirst": {
+    "sourceHash": "4d3be73"
+  },
+  "multiRename.tags.toRename.failed": "Couldn’t hand these files to Multi-rename. Open it from the file list.",
+  "@multiRename.tags.toRename.failed": {
+    "sourceHash": "38270d0"
+  },
+  "multiRename.tags.compare.open": "Compare with the other pane",
+  "@multiRename.tags.compare.open": {
+    "sourceHash": "b961ceb"
+  },
+  "multiRename.tags.compare.opening": "Reading the other side…",
+  "@multiRename.tags.compare.opening": {
+    "sourceHash": "49e7f79"
+  },
+  "multiRename.tags.compare.apply": "Copy by arrows ({count})",
+  "@multiRename.tags.compare.apply": {
+    "sourceHash": "f3f8188"
+  },
+  "multiRename.tags.compare.toB": "Copy A to B",
+  "@multiRename.tags.compare.toB": {
+    "sourceHash": "2c592c5"
+  },
+  "multiRename.tags.compare.toA": "Copy B to A",
+  "@multiRename.tags.compare.toA": {
+    "sourceHash": "aad23b0"
+  },
+  "multiRename.tags.compare.noCopy": "Don’t copy",
+  "@multiRename.tags.compare.noCopy": {
+    "sourceHash": "cf44c72"
+  },
+  "multiRename.tags.compare.back": "Back",
+  "@multiRename.tags.compare.back": {
+    "sourceHash": "76900f1"
+  },
+  "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}→ / {option}← point the arrows · {option}{erase} no copy · {apply} copy by arrows · {option}Space play · {option}A / {option}B listen · Esc back",
+  "@multiRename.tags.compare.keys": {
+    "sourceHash": "a559e78"
+  },
+  "multiRename.tags.compare.copyField": "Copy field",
+  "@multiRename.tags.compare.copyField": {
+    "sourceHash": "2922f18"
+  },
+  "multiRename.tags.compare.play": "Play both",
+  "@multiRename.tags.compare.play": {
+    "sourceHash": "56d8543"
+  },
+  "multiRename.tags.compare.listen": "Listen to {side}",
+  "@multiRename.tags.compare.listen": {
+    "sourceHash": "33471d9"
+  },
+  "multiRename.tags.compare.write": "Write {side}…",
+  "@multiRename.tags.compare.write": {
+    "sourceHash": "0c53a36"
+  },
+  "multiRename.tags.compare.noFiles": "No other audio files to compare with. Open another folder or select files in the other pane.",
+  "@multiRename.tags.compare.noFiles": {
+    "sourceHash": "7a103c7"
+  },
+  "multiRename.tags.compare.failed": "Couldn’t open the other side. Try again.",
+  "@multiRename.tags.compare.failed": {
+    "sourceHash": "bef70f4"
+  },
+  "multiRename.tags.play.stop": "Stop",
+  "@multiRename.tags.play.stop": {
+    "sourceHash": "cae7d57"
+  },
+  "multiRename.tags.play.position": "Playback position",
+  "@multiRename.tags.play.position": {
+    "sourceHash": "c12ff67"
+  },
   "multiRename.tags.play.failed": "Couldn’t play that track.",
   "@multiRename.tags.play.failed": {
     "sourceHash": "0b91294"
@@ -2405,6 +2517,10 @@
   "multiRename.tags.window.tooManyTracks": "Those folders hold more than {limit, number} audio files. Select a smaller part of the book.",
   "@multiRename.tags.window.tooManyTracks": {
     "sourceHash": "daee60a"
+  },
+  "multiRename.tags.window.reading": "Reading the files. A folder on a server can take a while.",
+  "@multiRename.tags.window.reading": {
+    "sourceHash": "a8ef062"
   },
   "multiRename.tags.window.foldersNeedLocalDisk": "Edit tags opens a folder only on a disk of this computer. Open the folder and select its audio files instead.",
   "@multiRename.tags.window.foldersNeedLocalDisk": {
@@ -2677,5 +2793,25 @@
   "multiRename.tags.editor.valueCount": "{count, plural, one {# value} other {# values}}: {list}",
   "@multiRename.tags.editor.valueCount": {
     "sourceHash": "09434f3"
+  },
+  "multiRename.tags.writeFailed.title": "Some files weren’t written",
+  "@multiRename.tags.writeFailed.title": {
+    "sourceHash": "2b74ab0"
+  },
+  "multiRename.tags.writeFailed.kept": "Your edits are kept: they’re saved on this computer, and Cmdr offers them again the next time you open these files.",
+  "@multiRename.tags.writeFailed.kept": {
+    "sourceHash": "3425c82"
+  },
+  "multiRename.tags.writeFailed.retry": "Try again",
+  "@multiRename.tags.writeFailed.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "multiRename.tags.writeFailed.show": "Show the files",
+  "@multiRename.tags.writeFailed.show": {
+    "sourceHash": "3568a97"
+  },
+  "multiRename.tags.writeFailed.close": "Close",
+  "@multiRename.tags.writeFailed.close": {
+    "sourceHash": "7d9eb7a"
   }
 }

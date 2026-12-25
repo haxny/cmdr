@@ -58,6 +58,16 @@ pub(crate) fn sweep_stale_files(
     removed
 }
 
+/// Removes a temporary copy this crate made in the system temp dir.
+pub(crate) fn remove_file(path: &Path) -> std::io::Result<()> {
+    std::fs::remove_file(path)
+}
+
+/// The size and times of a database file opened in place on this disk.
+pub(crate) fn metadata(path: &Path) -> std::io::Result<std::fs::Metadata> {
+    std::fs::metadata(path)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

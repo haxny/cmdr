@@ -47,7 +47,7 @@ pub async fn send_selection_to_player(
             Err(_) => return SendToPlayerOutcome::Failed,
         };
         let (volume_id, entries) = plan.into_selection();
-        let visible = crate::file_system::volume::manager::get_volume_manager()
+        let visible = crate::volume_registry::get_volume_manager()
             .get(&volume_id)
             .is_some_and(|volume| volume.paths_are_os_visible());
         if !visible {

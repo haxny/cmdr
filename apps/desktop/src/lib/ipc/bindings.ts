@@ -3800,6 +3800,12 @@ export const commands = {
     typedError<MultiRenameOpened, MultiRenameError>(
       __TAURI_INVOKE('open_multi_rename', { listingId, includeHidden, selectedIndices, expectedSequence }),
     ),
+  /**
+   *  Fork: a sheet session over the files of `session_id` (a Tags window's), with its media read started
+   *  afresh, so the sheet shows the tags as they are on disk now.
+   */
+  reopenForRename: (sessionId: string) =>
+    typedError<MultiRenameOpened, MultiRenameError>(__TAURI_INVOKE('reopen_for_rename', { sessionId })),
   // The live preview of the session's files: the counts and the first rows.
   previewMultiRename: (sessionId: string, spec: MultiRenameSpec) =>
     typedError<MultiRenamePreview, MultiRenameError>(__TAURI_INVOKE('preview_multi_rename', { sessionId, spec })),
@@ -4009,6 +4015,12 @@ export const commands = {
    */
   applyTags: (sessionId: string, request: ApplyRequest, continues: boolean) =>
     typedError<TagApplyReport, TagEditorError>(__TAURI_INVOKE('apply_tags', { sessionId, request, continues })),
+  // Applies the edits kept from earlier to the session's files, as one undoable step.
+  restoreTagDrafts: (sessionId: string) =>
+    typedError<TagEditorView, TagEditorError>(__TAURI_INVOKE('restore_tag_drafts', { sessionId })),
+  // Drops the edits kept from earlier.
+  discardTagDrafts: (sessionId: string) =>
+    typedError<TagEditorView, TagEditorError>(__TAURI_INVOKE('discard_tag_drafts', { sessionId })),
   /**
    *  Writes the old tags of an apply back. `session_id` is the sheet asking: its tag session takes
    *  the restored files as read, edits to them dropped (its user confirmed that); any other keeps
@@ -4107,6 +4119,21 @@ export const commands = {
    */
   tagPlayerChoices: (sessionId: string, player: string) =>
     typedError<AppChoice[], TagEditorError>(__TAURI_INVOKE('tag_player_choices', { sessionId, player })),
+  // Opens the selected rows of the listing in the app `player` names (a bundle id, or `"default"`).
+  sendSelectionToPlayer: (
+    listingId: string,
+    includeHidden: boolean,
+    selectedIndices: number[] | null,
+    expectedSequence: number,
+    player: string,
+  ) =>
+    __TAURI_INVOKE<SendToPlayerOutcome>('send_selection_to_player', {
+      listingId,
+      includeHidden,
+      selectedIndices,
+      expectedSequence,
+      player,
+    }),
   // Asks the user for a player app with the system's open panel; `None` when they cancel.
   chooseTagPlayer: () =>
     typedError<
@@ -9212,6 +9239,7 @@ export const events = {
   syncWalkProgress: makeEvent<SyncWalkProgress>('sync-walk-progress'),
   systemTextSizeChanged: makeEvent<SystemTextSizeChanged>('system-text-size-changed'),
   tabContextAction: makeEvent<TabContextAction>('tab-context-action'),
+  tagProgress: makeEvent<TagProgress>('tag-progress'),
   tagsClipboard: makeEvent<TagsClipboard>('tags-clipboard'),
   tagsDeselectAll: makeEvent<TagsDeselectAll>('tags-deselect-all'),
   tagsMenuKey: makeEvent<TagsMenuKey>('tags-menu-key'),
@@ -27491,6 +27519,17 @@ export type SendToList = {
   apps: SendToView[]
 }
 
+// What became of a "Send to player".
+export type SendToPlayerOutcome =
+  // The launch is asked for; `fell_back` when the chosen app is gone and the defaults were used.
+  | { type: 'sent'; count: number; fellBack: boolean }
+  // The pane shows files no other app can open (a phone or an archive).
+  | { type: 'notOnDisk' }
+  // The selection changed or the listing went away since the key was pressed.
+  | { type: 'selectionChanged' }
+  // The app didn't start.
+  | { type: 'failed' }
+
 // Why changing the list was refused. Nothing is written.
 export type SendToRefusal =
   // The app isn't in the list (already removed, from another click or window).
@@ -31016,6 +31055,8 @@ export type TagEditorView = {
    *  newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
    */
   viewSeq: number
+  // How many files have edits kept from earlier that can be restored (`drafts`). Set by the session.
+  drafts: number
   // Why `tracks` is empty; `None` when it isn't. Set by the session.
   emptyReason: EmptyReason | null
 }
@@ -31139,6 +31180,27 @@ export type TagOnSelection = {
   color: number
   // How many of the readable items carry it, in any spelling.
   count: number
+}
+
+export type TagPhase = 'reading' | 'writing'
+
+/**
+ *  One report. `bytes_total` is 0 where bytes aren't counted (a read fetches only the tags), so the file count is
+ *  the measure.
+ */
+export type TagProgress = {
+  sessionId: string
+  phase: TagPhase
+  // Files finished.
+  done: number
+  total: number
+  // The file being worked on; empty once finished.
+  fileName: string
+  bytesDone: number
+  bytesTotal: number
+  // Files that didn't work out so far.
+  failed: number
+  finished: boolean
 }
 
 /**

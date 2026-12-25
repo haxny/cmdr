@@ -23,7 +23,7 @@ use cmdr_multi_rename::session::MultiRenameOpened;
 
 use super::MultiRenameError;
 use super::app_multi_rename;
-use crate::file_system::volume::manager::get_volume_manager;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// The most audio files a Tags window takes from the folders it was given.

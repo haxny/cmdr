@@ -341,7 +341,7 @@ pub const MENU_BAR: &[BarMenu] = &[
                 split("Ctrl+A", "Alt+Shift+A", "Alt+Shift+A"),
             ),
             // Fork. Built disabled; `set_edit_tags_enabled` turns it on while the tag editor setting is.
-            item(EDIT_TAGS_ID, "menu.file.editTags", macos("Cmd+Shift+E")).disabled(),
+            item(EDIT_TAGS_ID, "menu.file.editTags", macos("Alt+T")).disabled(),
             // The tag editor at the cursor row. Finder tags exist only on macOS.
             macos_only(item(TAGS_EDIT_ID, "menu.file.tags", macos("Ctrl+T"))),
             // ⌥⇧F5 everywhere, beside F5 (copy); off macOS left to keydown dispatch like the other

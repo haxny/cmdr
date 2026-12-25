@@ -636,6 +636,34 @@
   "@commands.fileMultiRename.description": {
     "sourceHash": "d3a52f1"
   },
+  "commands.fileSendToPlayer.label": "Send to player",
+  "@commands.fileSendToPlayer.label": {
+    "sourceHash": "244f265"
+  },
+  "commands.fileSendToPlayer.description": "Open the selected files and folders in your audio player",
+  "@commands.fileSendToPlayer.description": {
+    "sourceHash": "d05426b"
+  },
+  "commands.fileSendToPlayer.sent": "Sent to your player: {countText}",
+  "@commands.fileSendToPlayer.sent": {
+    "sourceHash": "264ab76"
+  },
+  "commands.fileSendToPlayer.fellBack": "Your player isn't installed, so each item opened in its default app",
+  "@commands.fileSendToPlayer.fellBack": {
+    "sourceHash": "3e78962"
+  },
+  "commands.fileSendToPlayer.notOnDisk": "Only files on a disk or a mounted share can go to a player",
+  "@commands.fileSendToPlayer.notOnDisk": {
+    "sourceHash": "c293e45"
+  },
+  "commands.fileSendToPlayer.selectionChanged": "The selection changed. Press the key again.",
+  "@commands.fileSendToPlayer.selectionChanged": {
+    "sourceHash": "721f6bb"
+  },
+  "commands.fileSendToPlayer.failed": "The player didn't start",
+  "@commands.fileSendToPlayer.failed": {
+    "sourceHash": "944a4b8"
+  },
   "commands.fileEditTags.label": "Edit tags",
   "@commands.fileEditTags.label": {
     "sourceHash": "4687da8"
@@ -1356,6 +1384,10 @@
   "commands.tagsRedo.label": "Redo the last undone tag edit",
   "@commands.tagsRedo.label": {
     "sourceHash": "1b672b3"
+  },
+  "commands.tagsToRename.label": "Switch to Multi-rename",
+  "@commands.tagsToRename.label": {
+    "sourceHash": "8065337"
   },
   "commands.tagsFilter.label": "Filter the tracks",
   "@commands.tagsFilter.label": {

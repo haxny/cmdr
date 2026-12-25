@@ -1,4 +1,4 @@
-# cmdr_hxn: Cmdr for people who tag audio
+# cmdr-hxn: Cmdr for people who tag audio
 
 A fork of [Cmdr](https://github.com/vdavid/cmdr), the keyboard-first two-pane file manager, for people who come from
 Total Commander and keep music and audiobooks in order without leaving their file manager. It follows Cmdr's releases,
@@ -28,7 +28,7 @@ and everything Cmdr does is here too ([Cmdr's own README](../README.md)).
 
 ## Install
 
-Download the DMG from [releases](https://github.com/haxny/cmdr/releases). Apple Silicon only, ad-hoc signed (not
+Download the DMG from [releases](https://github.com/haxny/cmdr-hxn/releases). Apple Silicon only, ad-hoc signed (not
 notarized): on first launch, right-click the app and choose Open. It runs beside official Cmdr with its own settings,
 and doesn't update itself.
 
@@ -39,4 +39,4 @@ The same as Cmdr: [Business Source License](../LICENSE). Free for personal use; 
 
 ## Feedback
 
-Missing something for your tagging routine? [Open an issue](https://github.com/haxny/cmdr/issues).
+Missing something for your tagging routine? [Open an issue](https://github.com/haxny/cmdr-hxn/issues).

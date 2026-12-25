@@ -39,14 +39,14 @@ const ipc = vi.hoisted(() => ({
   }),
   openTagEditor: vi.fn(),
   getTagFieldValues: vi.fn(),
-  editTags: vi.fn(),
+  editAudioTags: vi.fn(),
 }))
 
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   openTagEditor: ipc.openTagEditor,
   getTagFieldValues: ipc.getTagFieldValues,
-  editTags: ipc.editTags,
+  editAudioTags: ipc.editAudioTags,
   lastTagApply: vi.fn(() => Promise.resolve(null)),
 }))
 
@@ -67,7 +67,7 @@ async function mountCompare() {
       value: [{ path: `/${id}/01.mp3`, values: id === 'a' && field === 'title' ? ['First'] : [] }],
     }),
   )
-  ipc.editTags.mockImplementation((id: string) => Promise.resolve({ ok: true, value: ipc.view(id) }))
+  ipc.editAudioTags.mockImplementation((id: string) => Promise.resolve({ ok: true, value: ipc.view(id) }))
   const a = createTagEditorState('a')
   const b = createTagEditorState('b')
   await a.open()
@@ -93,11 +93,11 @@ describe('CompareView', () => {
 
   it('arrows where only A has a value, copies on ⌘⏎ without removing, and Escape goes back', async () => {
     const { onBack } = await mountCompare()
-    ipc.editTags.mockClear()
+    ipc.editAudioTags.mockClear()
     expect(document.querySelector('[aria-label="Copy A to B"]')).not.toBeNull()
     press({ metaKey: true, code: 'Enter', key: 'Enter' })
     await rest()
-    expect(ipc.editTags).toHaveBeenCalledWith('b', [
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('b', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['First'] },
     ])
     press({ code: 'Escape', key: 'Escape' })

@@ -126,7 +126,7 @@ impl TempCopy {
 
 impl Drop for TempCopy {
     fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_file(&self.path) {
+        if let Err(e) = crate::host_fs::remove_file(&self.path) {
             log::debug!(target: "archive", "Couldn't remove the temporary database copy: {e}");
         }
     }
@@ -159,7 +159,7 @@ struct Watched {
 
 impl Watched {
     fn of(path: &Path) -> Option<Self> {
-        let meta = std::fs::metadata(path).ok()?;
+        let meta = crate::host_fs::metadata(path).ok()?;
         Some(Self {
             path: path.to_path_buf(),
             size: meta.len(),
@@ -169,7 +169,8 @@ impl Watched {
 
     /// Whether the file is no longer what was opened (changed, replaced, or gone).
     fn changed(&self) -> bool {
-        std::fs::metadata(&self.path).map_or(true, |m| m.len() != self.size || m.modified().ok() != self.modified)
+        crate::host_fs::metadata(&self.path)
+            .map_or(true, |m| m.len() != self.size || m.modified().ok() != self.modified)
     }
 }
 

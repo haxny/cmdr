@@ -58,7 +58,7 @@ menu menu.bar.file id=menu_file
   14 item rename menu.file.rename [F2] tracked
   15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
   16 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
-  17 item edit_tags menu.file.editTags [Cmd+Shift+E] disabled tracked
+  17 item edit_tags menu.file.editTags [Alt+T] disabled tracked
   18 item tags_edit menu.file.tags [Ctrl+T] tracked
   19 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
   20 separator

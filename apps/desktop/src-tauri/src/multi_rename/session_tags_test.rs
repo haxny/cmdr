@@ -6,12 +6,11 @@ use super::tags::{TAGS_FOLDER_DEPTH, TAGS_FOLDER_FILE_CAP};
 use super::{
     MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, hold_with_twin, open_for_tags, release, reopen,
 };
-use crate::volume_registry::get_volume_manager;
 use crate::test_support::TestDir;
+use crate::volume_registry::get_volume_manager;
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::testing::app_path_of_wire;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_listing::ListingId;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 use cmdr_local::reading::list_directory_core;
 use std::sync::Arc;
@@ -23,6 +22,13 @@ fn tree(tag: &str, volume: &str, files: &[&str]) -> (TestDir, TestListingGuard) 
 
 /// [`tree`] with the pane showing hidden files or not.
 fn tree_with(tag: &str, volume: &str, files: &[&str], hidden: bool) -> (TestDir, TestListingGuard) {
+    let dir = scratch(tag, files);
+    let listing = listed(&dir, tag, volume, hidden);
+    (dir, listing)
+}
+
+/// A scratch folder holding `files` (relative paths, parents made).
+fn scratch(tag: &str, files: &[&str]) -> TestDir {
     let dir = TestDir::new(tag);
     for file in files {
         let path = dir.join(file);
@@ -33,13 +39,17 @@ fn tree_with(tag: &str, volume: &str, files: &[&str], hidden: bool) -> (TestDir,
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("dirs are made");
         std::fs::write(path, b"x").expect("scratch dir is writable");
     }
-    let listing = TestListing::new()
+    dir
+}
+
+/// A pane's listing of `dir` under `volume`.
+fn listed(dir: &TestDir, tag: &str, volume: &str, hidden: bool) -> TestListingGuard {
+    TestListing::new()
         .include_hidden(hidden)
         .volume(volume)
         .path(dir.to_path_buf())
-        .entries(list_directory_core(&dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
-        .insert(crate::listing_host::listings(), tag);
-    (dir, listing)
+        .entries(list_directory_core(dir, &crate::host_wiring::listing::backends::AppListings).expect("the dir lists"))
+        .insert(crate::listing_host::listings(), tag)
 }
 
 /// The row `name` is on in the pane (which shows hidden files or not, as the listing was made).
@@ -180,7 +190,8 @@ fn a_symlinked_folder_is_not_followed() {
     close(&id);
 }
 
-/// A share over the app's own session: `std::fs` sees none of it, the volume lists it.
+/// A share over the app's own session: `std::fs` sees none of it, the volume lists `files` (relative to `dir`).
+/// Filled and registered before the pane lists, as in the app: a change under a listing makes it read again.
 fn share(volume_id: &str, dir: &TestDir, files: &[&str]) {
     let volume = Arc::new(InMemoryVolume::new("Share"));
     tauri::async_runtime::block_on(async {
@@ -191,7 +202,7 @@ fn share(volume_id: &str, dir: &TestDir, files: &[&str]) {
             volume.create_file(&path, b"x").await.expect("file");
         }
     });
-    get_volume_manager().register(volume_id, volume);
+    get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_wire(volume_id), volume);
 }
 
 #[test]
@@ -203,12 +214,9 @@ fn a_folder_on_a_volume_std_fs_cannot_reach_is_walked_through_the_volume() {
         "Book/.hidden.mp3",
         "Book/notes.txt",
     ];
-    let (dir, listing) = tree(
-        "tags-folder-share",
-        "tags-share-walk",
-        &["Book/placeholder.txt", "a.mp3"],
-    );
+    let dir = scratch("tags-folder-share", &["Book/placeholder.txt", "a.mp3"]);
     share("tags-share-walk", &dir, &files);
+    let listing = listed(&dir, "tags-folder-share", "tags-share-walk", false);
     let id = opened(&listing, false, &[row_of(&listing, "Book")]).expect("opens");
     assert_eq!(names_of(&id), vec!["Book/02.mp3", "Book/Disc 2/01.mp3"]);
     close(&id);

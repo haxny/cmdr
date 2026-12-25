@@ -1728,14 +1728,41 @@
     "sourceHash": "cb12323"
   },
   "multiRename.tags.progress.reading": "Načítám {current} z {total}",
+  "@multiRename.tags.progress.reading": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.progress.writing": "Zapisuji {current} z {total}",
+  "@multiRename.tags.progress.writing": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.progress.percent": "{percent} %",
+  "@multiRename.tags.progress.percent": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.progress.secondsLeft": "zbývá asi {seconds} s",
+  "@multiRename.tags.progress.secondsLeft": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.progress.minutesLeft": "zbývá asi {minutes} min",
+  "@multiRename.tags.progress.minutesLeft": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.progress.failed": "nepovedlo se: {failed}",
+  "@multiRename.tags.progress.failed": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.drafts.offer": "Z dřívějška jsou uložené nezapsané úpravy (počet souborů: {count}).",
+  "@multiRename.tags.drafts.offer": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.drafts.restore": "Obnovit úpravy",
+  "@multiRename.tags.drafts.restore": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.drafts.discard": "Zahodit je",
+  "@multiRename.tags.drafts.discard": {
+    "sourceHash": "cb12323"
+  },
   "multiRename.tags.write.changeLabel": "Soubory, které se změní",
   "@multiRename.tags.write.changeLabel": {
     "sourceHash": "49b54dc"
@@ -2717,33 +2744,6 @@
   "multiRename.tags.editor.valueCount": "{count, plural, one {# hodnota} few {# hodnoty} many {# hodnoty} other {# hodnot}}: {list}",
   "@multiRename.tags.editor.valueCount": {
     "sourceHash": "09434f3"
-  },
-  "@multiRename.tags.progress.reading": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.progress.writing": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.progress.percent": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.progress.secondsLeft": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.progress.minutesLeft": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.progress.failed": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.drafts.offer": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.drafts.restore": {
-    "sourceHash": "cb12323"
-  },
-  "@multiRename.tags.drafts.discard": {
-    "sourceHash": "cb12323"
   },
   "multiRename.tags.writeFailed.title": "Některé soubory se nezapsaly",
   "@multiRename.tags.writeFailed.title": {
