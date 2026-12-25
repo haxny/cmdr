@@ -28,6 +28,8 @@ export interface TrackPlayer {
   readonly duration: number
   /** Jumps to `seconds` into the playing track. */
   seek(seconds: number): void
+  /** Silences the player without stopping it, for the current track and the next ones. */
+  setMuted(muted: boolean): void
 }
 
 export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {}): TrackPlayer {
@@ -40,6 +42,7 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
   let position = $state(0)
   let duration = $state(0)
   let audio: HTMLAudioElement | null = null
+  let muted = false
   let url: string | null = null
   /** Counts plays and stops; an answer for an older one than the latest is stale. */
   let generation = 0
@@ -105,6 +108,7 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
     element.addEventListener('error', () => {
       fail(mine)
     })
+    element.muted = muted
     audio = element
     url = res.value
     element.src = res.value
@@ -141,6 +145,10 @@ export function createTrackPlayer(sessionId: string, deps: TrackPlayerDeps = {})
     },
     get duration() {
       return duration
+    },
+    setMuted(next) {
+      muted = next
+      if (audio !== null) audio.muted = next
     },
     seek(seconds) {
       if (audio === null) return

@@ -82,6 +82,11 @@ import { isE2eRun } from '#lib/app-mode.js'
 import type { MountScope } from '#lib/utils/mount-scope.js'
 import type { ExplorerAPI } from './explorer-api'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import {
+  answerCompareRequest,
+  COMPARE_REQUEST_EVENT,
+  type CompareRequest,
+} from '#lib/multi-rename/tag-editor/compare-request.js'
 import { OPEN_MULTI_RENAME_EVENT } from '#lib/multi-rename/tag-editor/switch-to-rename.js'
 import type { MultiRenameOpened } from '#lib/tauri-commands/index.js'
 
@@ -488,6 +493,11 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   )
 
   // Volume picker
+  // Fork: a Tags window asking for the other side of a comparison.
+  await listenTauri(COMPARE_REQUEST_EVENT, (event) => {
+    void answerCompareRequest(event.payload as CompareRequest, getExplorer()?.getCompareTargets() ?? [])
+  })
+
   // Fork: a Tags window switching back to Multi-Rename.
   await listenTauri(OPEN_MULTI_RENAME_EVENT, (event) => {
     dialogs.showMultiRenameSession(event.payload as MultiRenameOpened)

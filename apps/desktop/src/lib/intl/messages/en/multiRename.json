@@ -2863,6 +2863,39 @@
   "@multiRename.tags.toRename.writeFirst": { "description": "Status line when switching with unwritten tag changes." },
   "multiRename.tags.toRename.failed": "Couldn’t hand these files to Multi-rename. Open it from the file list.",
   "@multiRename.tags.toRename.failed": { "description": "Status line when the switch did not work." },
+  "multiRename.tags.compare.open": "Compare with the other pane",
+  "@multiRename.tags.compare.open": {
+    "description": "Button in the Tags window that shows its files beside the other pane’s."
+  },
+  "multiRename.tags.compare.back": "Back",
+  "@multiRename.tags.compare.back": { "description": "Button leaving the compare view." },
+  "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}Space play · {option}A / {option}B listen · {option}→ / {option}← copy · Esc back",
+  "@multiRename.tags.compare.keys": {
+    "description": "Key hint in the compare view.",
+    "placeholders": {
+      "option": {
+        "example": "Alt+"
+      }
+    }
+  },
+  "multiRename.tags.compare.copyField": "Copy field",
+  "@multiRename.tags.compare.copyField": { "description": "Column header over the field checkboxes." },
+  "multiRename.tags.compare.play": "Play both",
+  "@multiRename.tags.compare.play": { "description": "Button playing both paired tracks at once." },
+  "multiRename.tags.compare.listen": "Listen to {side}",
+  "@multiRename.tags.compare.listen": {
+    "description": "Button choosing which side is audible. {side} is A or B.",
+    "placeholders": { "side": { "example": "A" } }
+  },
+  "multiRename.tags.compare.write": "Write {side}…",
+  "@multiRename.tags.compare.write": {
+    "description": "Button writing one side’s tag changes. {side} is A or B.",
+    "placeholders": { "side": { "example": "A" } }
+  },
+  "multiRename.tags.compare.noFiles": "No other audio files to compare with. Open another folder or select files in the other pane.",
+  "@multiRename.tags.compare.noFiles": { "description": "Toast when the other pane has nothing to compare with." },
+  "multiRename.tags.compare.failed": "Couldn’t open the other side. Try again.",
+  "@multiRename.tags.compare.failed": { "description": "Toast when opening the second side didn’t work." },
   "multiRename.tags.play.stop": "Stop",
   "@multiRename.tags.play.stop": { "description": "Button that stops the track playing in the Tags window." },
   "multiRename.tags.play.position": "Playback position",

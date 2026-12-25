@@ -1,0 +1,105 @@
+/**
+ * The compare view over two real tag states (only the IPC is faked): the field table loads once per view change and
+ * settles (the state counts its calls in reactive fields, which must not re-run the load), and copying sends edits to
+ * the other side's session.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mount, tick, unmount } from 'svelte'
+import CompareView from './CompareView.svelte'
+import { createTagEditorState } from './tag-editor-state.svelte'
+import { TAG_FIELDS } from './field-labels'
+
+const ipc = vi.hoisted(() => ({
+  view: (side: string) => ({
+    editable: true,
+    readOnlyReason: null,
+    emptyReason: null,
+    shared: [],
+    tracks: [
+      {
+        path: `/${side}/01.mp3`,
+        fileName: '01.mp3',
+        track: '1',
+        disc: null,
+        title: side === 'a' ? 'First' : null,
+        durationMs: side === 'a' ? 1000 : 9000,
+        changed: false,
+        readError: null,
+      },
+    ],
+    cover: { kind: 'empty' },
+    extras: [],
+    dirty: false,
+    diacritics: [],
+    badDates: 0,
+    damagedCovers: 0,
+    mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
+    canUndoEdit: false,
+    canRedoEdit: false,
+  }),
+  openTagEditor: vi.fn(),
+  getTagFieldValues: vi.fn(),
+  editTags: vi.fn(),
+}))
+
+vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  openTagEditor: ipc.openTagEditor,
+  getTagFieldValues: ipc.getTagFieldValues,
+  editTags: ipc.editTags,
+  lastTagApply: vi.fn(() => Promise.resolve(null)),
+}))
+
+const rest = () => new Promise((resolve) => setTimeout(resolve, 20))
+let component: ReturnType<typeof mount> | null = null
+
+afterEach(async () => {
+  if (component) await unmount(component)
+  component = null
+  document.body.innerHTML = ''
+})
+
+async function mountCompare() {
+  ipc.openTagEditor.mockImplementation((id: string) => Promise.resolve({ ok: true, value: ipc.view(id) }))
+  ipc.getTagFieldValues.mockImplementation((id: string, field: string) =>
+    Promise.resolve({
+      ok: true,
+      value: [{ path: `/${id}/01.mp3`, values: id === 'a' && field === 'title' ? ['First'] : [] }],
+    }),
+  )
+  ipc.editTags.mockImplementation((id: string) => Promise.resolve({ ok: true, value: ipc.view(id) }))
+  const a = createTagEditorState('a')
+  const b = createTagEditorState('b')
+  await a.open()
+  await b.open()
+  const onBack = vi.fn()
+  component = mount(CompareView, { target: document.body, props: { a, b, onBack } })
+  await rest()
+  await tick()
+  return { onBack }
+}
+
+const press = (init: KeyboardEventInit) =>
+  window.dispatchEvent(new KeyboardEvent('keydown', { ...init, cancelable: true }))
+
+describe('CompareView', () => {
+  it('pairs the tracks, loads each field once per side, and flags the length that differs', async () => {
+    ipc.getTagFieldValues.mockClear()
+    await mountCompare()
+    expect(ipc.getTagFieldValues).toHaveBeenCalledTimes(TAG_FIELDS.length * 2)
+    expect(document.querySelector('[data-compare-row="0"]')?.classList.contains('differs')).toBe(true)
+    expect(document.body.textContent).toContain('First')
+  })
+
+  it('⌥→ copies A to B without removing what A lacks, and Escape goes back', async () => {
+    const { onBack } = await mountCompare()
+    ipc.editTags.mockClear()
+    press({ altKey: true, code: 'ArrowRight', key: 'ArrowRight' })
+    await rest()
+    expect(ipc.editTags).toHaveBeenCalledWith('b', [
+      { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['First'] },
+    ])
+    press({ code: 'Escape', key: 'Escape' })
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+})

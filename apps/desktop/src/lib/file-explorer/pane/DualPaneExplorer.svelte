@@ -1283,6 +1283,10 @@
         return paneCommands.getFocusedPaneTagsTarget()
     }
 
+    export function getCompareTargets(): TagsTarget[] {
+        return paneCommands.getCompareTargets()
+    }
+
     export async function getFocusedPaneEntries(): Promise<{
         entries: FileEntry[]
         cursorIndex: number

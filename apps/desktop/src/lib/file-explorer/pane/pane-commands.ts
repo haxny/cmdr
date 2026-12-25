@@ -474,12 +474,24 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    * backend reads it the same way: `null` indices for every row when all are selected.
    */
   function getFocusedPaneTagsTarget(): TagsTarget | null {
-    const pane = access.getPaneRef(access.getFocusedPane())
-    if (
-      !pane ||
-      !capabilitiesForPane(pane.getVolumeId(), access.getPanePath(access.getFocusedPane())).hasBackendListing
-    )
-      return null
+    return tagsTargetOf(access.getFocusedPane())
+  }
+
+  /** Fork: what a Tags window can compare with, in order of preference: the other pane, then the focused one. */
+  function getCompareTargets(): TagsTarget[] {
+    const focused = access.getFocusedPane()
+    return [access.otherPane(focused), focused].flatMap((side) => {
+      const target = tagsTargetOf(side)
+      if (!target) return []
+      // The cursor row stands in for a selection elsewhere; a comparison takes the whole folder instead.
+      const picked = (access.getPaneRef(side)?.getSelectedIndices().length ?? 0) > 0
+      return [picked ? target : { ...target, selectedIndices: null, nothingSelected: false }]
+    })
+  }
+
+  function tagsTargetOf(side: 'left' | 'right'): TagsTarget | null {
+    const pane = access.getPaneRef(side)
+    if (!pane || !capabilitiesForPane(pane.getVolumeId(), access.getPanePath(side)).hasBackendListing) return null
     const listingId = pane.getListingId()
     if (listingId === '') return null
     const allSelected = pane.isAllSelected()
@@ -804,6 +816,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     getFocusedPaneEntries,
     resolveMultiRenameTarget,
     getFocusedPaneTagsTarget,
+    getCompareTargets,
     moveCursorByName,
     moveCursorByNameInFileListing,
     restoreCursorByName,

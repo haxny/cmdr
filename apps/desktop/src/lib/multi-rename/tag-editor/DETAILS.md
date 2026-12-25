@@ -373,3 +373,10 @@ One key shape for the three: ⌥M (Multi-Rename), ⌥T (tags), ⌥P (player), in
 The Tags window hands its files back through `switch-to-rename.ts`: a fresh sheet session (`reopen_for_rename`), sent to
 the main window, then the Tags window closes. Unwritten tag edits block it and open Review, since a rename would strand
 them.
+
+## Comparing two sources
+
+`CompareView` shows the window's files beside the other pane's (`compare-request.ts` asks the main window for the second
+session; the window gives it back on leaving). Tracks pair by order (`compare.ts`), a length differing by more than 2 s
+is flagged. Both tracks play at once with one muted, so switching the audible side keeps the place. A copy is a pending
+edit and an empty source value never removes anything; covers are not copied. Each side writes through the Write dialog.

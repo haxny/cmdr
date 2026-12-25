@@ -67,9 +67,11 @@
         state: TagEditorState
         /** The files went back to Multi-Rename: the window has nothing left to do. */
         onHandedToRename?: () => void
+        /** Show these files beside the other pane's (`CompareView`). */
+        onCompare?: () => void
     }
 
-    const { state: tags, onHandedToRename }: Props = $props()
+    const { state: tags, onHandedToRename, onCompare }: Props = $props()
 
     /** The selected tracks; the tools work on these alone. Created once per mount, synced on every view change. */
     const selection = createTrackSelection()
@@ -646,6 +648,9 @@
             />
         {/if}
         <div class="to-rename">
+            {#if onCompare}
+                <Button size="mini" onclick={onCompare}>{tString('multiRename.tags.compare.open')}</Button>
+            {/if}
             <Button size="mini" onclick={() => { runCommand('tags.toRename') }}>{tString('multiRename.tags.toRename.button')}</Button>
         </div>
         <!-- One line, always there, so a notice coming or going never moves the panes. -->
@@ -797,6 +802,7 @@
     .to-rename {
         display: flex;
         justify-content: flex-end;
+        gap: var(--spacing-sm);
         padding: 0 var(--spacing-sm);
     }
 

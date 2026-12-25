@@ -36,7 +36,11 @@
     import { getAppLogger } from '#lib/logging/logger.js'
     import TagsContent from './TagsContent.svelte'
     import { createDiscardGuard } from './discard-guard'
-    import { createTagEditorState } from './tag-editor-state.svelte'
+    import { createTagEditorState, type TagEditorState } from './tag-editor-state.svelte'
+    import CompareView from './CompareView.svelte'
+    import { askForCompareSide, giveBackCompareSide } from './compare-request'
+    import { addToast } from '#lib/ui/toast/index.js'
+    import { tString } from '#lib/intl/messages.svelte.js'
     import {
         PANE_KEYS,
         TAGS_WINDOW_KEYS,
@@ -126,9 +130,52 @@
         return ended
     }
 
+    /** The compare view's second side, a session this window holds until it leaves the view. */
+    let other = $state.raw<TagEditorState | null>(null)
+    let askingForOther = false
+
+    async function startCompare(): Promise<void> {
+        if (askingForOther || other !== null) return
+        askingForOther = true
+        try {
+            const reply = await askForCompareSide()
+            if (!reply.ok) {
+                const key = reply.reason === 'noFiles' ? 'multiRename.tags.compare.noFiles' : 'multiRename.tags.compare.failed'
+                addToast(tString(key), { level: 'warn' })
+                return
+            }
+            const state = createTagEditorState(reply.sessionId)
+            await state.open()
+            if (ended) {
+                await state.close()
+                await giveBackCompareSide(reply.sessionId)
+                return
+            }
+            other = state
+        } finally {
+            askingForOther = false
+        }
+    }
+
+    /** Back to one side; `false` when the other side's unwritten edits are kept, or it is being written. */
+    async function leaveCompare(): Promise<boolean> {
+        const state = other
+        if (state === null) return true
+        if (state.writing || !(await createDiscardGuard(state, () => {}).confirm())) return false
+        other = null
+        await state.close()
+        await giveBackCompareSide(state.sessionId)
+        return true
+    }
+
+    /** Both sides' unwritten edits are asked about before the window goes. */
+    async function closeAll(): Promise<void> {
+        if (await leaveCompare()) guard.close()
+    }
+
     /** The red button: asks first when edits are unwritten, as Escape does. */
     export function requestClose(): void {
-        guard.close()
+        void closeAll()
     }
 
     /**
@@ -178,10 +225,10 @@
         // A box undoing its typing, a pane, or a dialog claims its keys first; a dialog owns them all.
         if (e.defaultPrevented || e.isComposing || content?.hasDialog() === true) return
         const id = commandOf(e)
-        if (id === null) return
+        if (id === null || (other !== null && (id !== 'tags.close' || e.key === 'Escape'))) return
         claimKey(e)
         if (id === 'tags.close') {
-            guard.close()
+            void closeAll()
             return
         }
         // ⌘⏎ / ⌘S / ⌘⇧S from a text box other than the value editor (which committed already): leave it first, so its change lands.
@@ -193,4 +240,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} />
+{#if other}
+    <CompareView a={tags} b={other} onBack={() => void leaveCompare()} />
+{:else}
+    <TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} onCompare={() => void startCompare()} />
+{/if}
