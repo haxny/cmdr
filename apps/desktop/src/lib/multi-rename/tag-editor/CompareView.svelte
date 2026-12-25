@@ -6,14 +6,27 @@
      * audible side, ⌥→ / ⌥← copy, Escape goes back.
      */
     import { onDestroy, untrack } from 'svelte'
-    import { SvelteSet } from 'svelte/reactivity'
+    import { SvelteMap, SvelteSet } from 'svelte/reactivity'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { formatInteger } from '#lib/intl/number-format.js'
     import Button from '#lib/ui/Button.svelte'
     import Slider from '#lib/ui/Slider.svelte'
     import type { PathValues, TagField } from '#lib/ipc/bindings.js'
     import WriteDialog from './WriteDialog.svelte'
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
-    import { durationsDiffer, pairTracks, planCopy, type CompareSide } from './compare'
+    import {
+        directionOf,
+        durationsDiffer,
+        fieldStanding,
+        nextChoice,
+        pairTracks,
+        planCopy,
+        rowStanding,
+        type Choice,
+        type CompareSide,
+        type Direction,
+    } from './compare'
+    import Icon from '#lib/ui/Icon.svelte'
     import { createTrackPlayer } from './track-player.svelte'
     import type { TagEditorState } from './tag-editor-state.svelte'
 
@@ -33,6 +46,8 @@
     /** Marked rows, or the cursor's when none is marked, as the file panes copy. */
     const chosen = $derived(marked.size > 0 ? [...marked].sort((x, y) => x - y) : [cursor])
     const skipped = new SvelteSet<TagField>()
+    /** Arrows the person set, by pair index. */
+    const choices = new SvelteMap<number, Choice>()
     let writing = $state<CompareSide | null>(null)
 
     type FieldValues = Record<CompareSide, Partial<Record<TagField, readonly PathValues[]>>>
@@ -63,13 +78,50 @@
         return values[side][field]?.find((v) => v.path === path)?.values.join('; ') ?? ''
     }
 
-    async function copy(from: CompareSide): Promise<void> {
-        const to = from === 'a' ? 'b' : 'a'
-        if (states[to].view?.editable !== true) return
-        const fields = TAG_FIELDS.filter((field) => !skipped.has(field))
-        const source = fields.map((field) => ({ field, values: values[from][field] ?? [] }))
-        const edits = planCopy({ pairs, rows: chosen, from, source })
-        if (edits.length > 0) await states[to].edit(edits)
+    const fields = $derived(TAG_FIELDS.filter((field) => !skipped.has(field)))
+    const standings = $derived(
+        pairs.map((pair, index) =>
+            pair.a && pair.b && pair.a.readError === null && pair.b.readError === null
+                ? rowStanding(fields.map((field) => fieldStanding(valueAt('a', field, index), valueAt('b', field, index))))
+                : 'equal',
+        ),
+    )
+    /** A side that can't be written takes no arrow. */
+    const writable = (direction: Direction): boolean => states[direction === 'toB' ? 'b' : 'a'].view?.editable === true
+    const directions = $derived(
+        standings.map((standing, index) => {
+            const direction = directionOf(standing, choices.get(index))
+            return direction !== null && writable(direction) ? direction : null
+        }),
+    )
+    const arrowCount = $derived(directions.filter((direction) => direction !== null).length)
+
+    function point(rows: readonly number[], choice: Choice): void {
+        for (const row of rows) choices.set(row, choice)
+    }
+
+    /** The field table's arrow for the cursor's pair: what a copy would do to that field. */
+    function fieldArrow(field: TagField, left: string, right: string): 'toB' | 'toA' | 'equal' | 'differ' | 'none' {
+        if (skipped.has(field)) return 'none'
+        if (left === right) return 'equal'
+        const direction = directions[cursor] ?? null
+        if (direction === 'toB' && left !== '') return 'toB'
+        if (direction === 'toA' && right !== '') return 'toA'
+        return 'differ'
+    }
+
+    /** Copies every arrowed row its way; an arrow that was applied goes back to what the values say. */
+    async function applyArrows(): Promise<void> {
+        const plans = (['a', 'b'] as const).map((from) => {
+            const wanted: Direction = from === 'a' ? 'toB' : 'toA'
+            const rows = directions.flatMap((direction, index) => (direction === wanted ? [index] : []))
+            const source = fields.map((field) => ({ field, values: values[from][field] ?? [] }))
+            return { to: from === 'a' ? ('b' as const) : ('a' as const), edits: planCopy({ pairs, rows, from, source }) }
+        })
+        choices.clear()
+        for (const { to, edits } of plans) {
+            if (edits.length > 0) await states[to].edit(edits)
+        }
     }
 
     // The audio URL is minted in each side's own session. The sides don't change while the view is up.
@@ -132,8 +184,10 @@
             else play(cursor)
         } else if (option && e.code === 'KeyA') listen('a')
         else if (option && e.code === 'KeyB') listen('b')
-        else if (option && e.code === 'ArrowRight') void copy('a')
-        else if (option && e.code === 'ArrowLeft') void copy('b')
+        else if (option && e.code === 'ArrowRight') point(chosen, 'toB')
+        else if (option && e.code === 'ArrowLeft') point(chosen, 'toA')
+        else if (option && e.code === 'Backspace') point(chosen, 'skip')
+        else if (e.metaKey && !e.altKey && e.code === 'Enter') void applyArrows()
         else if (plain && e.code === 'ArrowDown') move(1)
         else if (plain && e.code === 'ArrowUp') move(-1)
         else if (plain && e.code === 'Space' && !onButton) toggleMark(cursor)
@@ -151,7 +205,7 @@
 <div class="compare">
     <header>
         <Button size="mini" onclick={onBack}>{tString('multiRename.tags.compare.back')}</Button>
-        <span>{tString('multiRename.tags.compare.keys', { option: '⌥' })}</span>
+        <span>{tString('multiRename.tags.compare.keys', { option: '⌥', apply: '⌘⏎', erase: '⌫' })}</span>
     </header>
 
     <div class="tracks">
@@ -160,6 +214,7 @@
                 <tr>
                     <th></th>
                     <th colspan="3">A</th>
+                    <th></th>
                     <th colspan="3">B</th>
                 </tr>
             </thead>
@@ -181,6 +236,22 @@
                             />
                         </td>
                         {#each sides as side (side)}
+                            {#if side === 'b'}
+                                <td class="arrow">
+                                    {#if standings[index] === 'equal'}
+                                        {@render glyph('equal')}
+                                    {:else}
+                                        {@const direction = directions[index] ?? null}
+                                        <Button
+                                            size="mini"
+                                            aria-label={tString(direction === null ? 'multiRename.tags.compare.noCopy' : direction === 'toB' ? 'multiRename.tags.compare.toB' : 'multiRename.tags.compare.toA')}
+                                            onclick={() => { point([index], nextChoice(direction)) }}
+                                        >
+                                            {@render glyph(direction ?? 'differ')}
+                                        </Button>
+                                    {/if}
+                                </td>
+                            {/if}
                             <td class="number">{pair[side]?.track ?? ''}</td>
                             <td class="title" title={pair[side]?.fileName}>
                                 {pair[side] ? (pair[side].title ?? pair[side].fileName) : ''}{pair[side]?.changed ? ' •' : ''}
@@ -201,6 +272,7 @@
                 <tr>
                     <th>{tString('multiRename.tags.compare.copyField')}</th>
                     <th>A</th>
+                    <th></th>
                     <th>B</th>
                 </tr>
             </thead>
@@ -208,6 +280,7 @@
                 {#each TAG_FIELDS as field (field)}
                     {@const left = valueAt('a', field, cursor)}
                     {@const right = valueAt('b', field, cursor)}
+                    {@const arrow = fieldArrow(field, left, right)}
                     <tr class:differs={left !== right}>
                         <td>
                             <label>
@@ -219,8 +292,9 @@
                                 {tString(FIELD_LABELS[field])}
                             </label>
                         </td>
-                        <td>{left}</td>
-                        <td>{right}</td>
+                        <td class:overwritten={arrow === 'toA'}>{left}</td>
+                        <td class="arrow">{@render glyph(arrow)}</td>
+                        <td class:overwritten={arrow === 'toB'}>{right}</td>
                     </tr>
                 {/each}
             </tbody>
@@ -254,8 +328,11 @@
             </Button>
         {/each}
         <span class="spacer"></span>
-        <Button size="mini" disabled={b.view?.editable !== true} onclick={() => void copy('a')}>A → B</Button>
-        <Button size="mini" disabled={a.view?.editable !== true} onclick={() => void copy('b')}>B → A</Button>
+        <Button size="mini" disabled={b.view?.editable !== true} onclick={() => { point(chosen, 'toB') }}>A → B</Button>
+        <Button size="mini" disabled={a.view?.editable !== true} onclick={() => { point(chosen, 'toA') }}>B → A</Button>
+        <Button size="mini" variant="primary" disabled={arrowCount === 0} onclick={() => void applyArrows()}>
+            {tString('multiRename.tags.compare.apply', { count: formatInteger(arrowCount) })}
+        </Button>
         <span class="spacer"></span>
         {#each sides as side (side)}
             <Button size="mini" disabled={states[side].view?.dirty !== true} onclick={() => { stop(); writing = side }}>
@@ -264,6 +341,16 @@
         {/each}
     </footer>
 </div>
+
+{#snippet glyph(kind: 'toB' | 'toA' | 'equal' | 'differ' | 'none')}
+    {#if kind === 'toB'}
+        <span class="to-b"><Icon name="arrow-right" size={14} aria-hidden="true" /></span>
+    {:else if kind === 'toA'}
+        <span class="to-a"><Icon name="arrow-left" size={14} aria-hidden="true" /></span>
+    {:else}
+        <span class="quiet">{kind === 'equal' ? '=' : kind === 'differ' ? '≠' : ''}</span>
+    {/if}
+{/snippet}
 
 {#if writing !== null}
     <WriteDialog tags={states[writing]} mode="write" onWriting={stop} onClose={() => (writing = null)} />
@@ -275,6 +362,7 @@
         flex-direction: column;
         gap: var(--spacing-sm);
         height: 100vh;
+        overflow: hidden;
         padding: var(--spacing-sm);
         box-sizing: border-box;
     }
@@ -292,14 +380,55 @@
         font-size: var(--font-size-sm);
     }
 
+    /* The two tables share what's left and scroll; the header, the player and the buttons never leave the window. */
+    header,
+    footer,
+    .player {
+        flex-shrink: 0;
+    }
+
+    footer {
+        flex-wrap: wrap;
+    }
+
     .tracks {
-        flex: 3;
+        flex: 3 1 0;
+        min-height: 0;
         overflow: auto;
     }
 
     .fields {
-        flex: 2;
+        flex: 2 1 0;
+        min-height: 0;
         overflow: auto;
+    }
+
+    thead th {
+        position: sticky;
+        top: 0;
+        background: var(--color-bg-primary);
+    }
+
+    .arrow {
+        width: 3em;
+        text-align: center;
+    }
+
+    .to-b {
+        color: var(--color-success-text);
+    }
+
+    .to-a {
+        color: var(--color-accent);
+    }
+
+    .quiet {
+        color: var(--color-text-secondary);
+    }
+
+    td.overwritten {
+        text-decoration: line-through;
+        text-decoration-color: var(--color-text-secondary);
     }
 
     table {

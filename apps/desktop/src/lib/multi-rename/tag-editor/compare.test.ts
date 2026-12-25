@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durationsDiffer, pairTracks, planCopy } from './compare'
+import { durationsDiffer, pairTracks, planCopy, directionOf, fieldStanding, nextChoice, rowStanding } from './compare'
 import type { TrackRow } from '#lib/ipc/bindings.js'
 
 const row = (path: string, durationMs: number | null = null): TrackRow => ({
@@ -55,5 +55,27 @@ describe('planCopy', () => {
       { kind: 'setOne', path: 'a2', field: 'title', values: ['Two'] },
     ])
     expect(planCopy({ pairs, rows: [0], from: 'b', source: back })).toEqual([])
+  })
+})
+
+describe('copy arrows', () => {
+  it('points where only one side has a value, and nowhere when both differ', () => {
+    expect(fieldStanding('x', 'x')).toBe('equal')
+    expect(fieldStanding('x', '')).toBe('toB')
+    expect(fieldStanding('', 'x')).toBe('toA')
+    expect(fieldStanding('x', 'y')).toBe('differ')
+    expect(rowStanding(['equal', 'toB', 'toB'])).toBe('toB')
+    expect(rowStanding(['toB', 'toA'])).toBe('differ')
+    expect(rowStanding(['equal'])).toBe('equal')
+  })
+
+  it('takes the choice over the arrow, and cycles on click', () => {
+    expect(directionOf('differ', undefined)).toBeNull()
+    expect(directionOf('differ', 'toA')).toBe('toA')
+    expect(directionOf('toB', 'skip')).toBeNull()
+    expect(directionOf('equal', 'toB')).toBeNull()
+    expect(nextChoice(null)).toBe('toB')
+    expect(nextChoice('toB')).toBe('toA')
+    expect(nextChoice('toA')).toBe('skip')
   })
 })

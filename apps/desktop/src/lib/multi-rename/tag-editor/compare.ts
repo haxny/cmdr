@@ -55,3 +55,38 @@ export function planCopy({ pairs, rows, from, source }: CopyPlan): TagEdit[] {
     })
   })
 }
+
+/** Which way a row or a field would copy. */
+export type Direction = 'toB' | 'toA'
+/** What the person chose for a row instead of the arrow it came with. */
+export type Choice = Direction | 'skip'
+/** How two values, or two tracks, stand: the same, one side has all the news, or both differ. */
+export type Standing = 'equal' | Direction | 'differ'
+
+export function fieldStanding(a: string, b: string): Standing {
+  if (a === b) return 'equal'
+  if (b === '') return 'toB'
+  if (a === '') return 'toA'
+  return 'differ'
+}
+
+/** A row gets an arrow of its own only when every difference points the same way. */
+export function rowStanding(fields: readonly Standing[]): Standing {
+  const differing = fields.filter((standing) => standing !== 'equal')
+  const first = differing[0]
+  if (first === undefined) return 'equal'
+  return differing.every((standing) => standing === first) ? first : 'differ'
+}
+
+/** The way a row copies: the person's choice, else the arrow it came with; `null` for no copy. */
+export function directionOf(standing: Standing, choice: Choice | undefined): Direction | null {
+  if (standing === 'equal' || choice === 'skip') return null
+  if (choice !== undefined) return choice
+  return standing === 'differ' ? null : standing
+}
+
+/** A click on a row's arrow: → then ← then no copy. */
+export function nextChoice(current: Direction | null): Choice {
+  if (current === null) return 'toB'
+  return current === 'toB' ? 'toA' : 'skip'
+}

@@ -91,10 +91,11 @@ describe('CompareView', () => {
     expect(document.body.textContent).toContain('First')
   })
 
-  it('⌥→ copies A to B without removing what A lacks, and Escape goes back', async () => {
+  it('arrows where only A has a value, copies on ⌘⏎ without removing, and Escape goes back', async () => {
     const { onBack } = await mountCompare()
     ipc.editTags.mockClear()
-    press({ altKey: true, code: 'ArrowRight', key: 'ArrowRight' })
+    expect(document.querySelector('[aria-label="Copy A to B"]')).not.toBeNull()
+    press({ metaKey: true, code: 'Enter', key: 'Enter' })
     await rest()
     expect(ipc.editTags).toHaveBeenCalledWith('b', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['First'] },

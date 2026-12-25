@@ -2908,6 +2908,22 @@
     "description": "Button in the Tags window that shows its files beside the other pane’s."
   },
   "multiRename.tags.compare.opening": "Reading the other side…",
+  "multiRename.tags.compare.apply": "Copy by arrows ({count})",
+  "@multiRename.tags.compare.apply": {
+    "description": "Compare view button: copies tags in every track row the way its arrow points. {count} is how many rows have an arrow."
+  },
+  "multiRename.tags.compare.toB": "Copy A to B",
+  "@multiRename.tags.compare.toB": {
+    "description": "Accessible name of a compare row arrow pointing from the left files (A) to the right ones (B)."
+  },
+  "multiRename.tags.compare.toA": "Copy B to A",
+  "@multiRename.tags.compare.toA": {
+    "description": "Accessible name of a compare row arrow pointing from B to A."
+  },
+  "multiRename.tags.compare.noCopy": "Don’t copy",
+  "@multiRename.tags.compare.noCopy": {
+    "description": "Accessible name of a compare row arrow set to copy nothing."
+  },
   "@multiRename.tags.compare.opening": {
     "description": "Tags window status line while the files of the other pane are read for the compare view."
   },
@@ -2915,7 +2931,7 @@
   "@multiRename.tags.compare.back": {
     "description": "Button leaving the compare view."
   },
-  "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}Space play · {option}A / {option}B listen · {option}→ / {option}← copy · Esc back",
+  "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}→ / {option}← point the arrows · {option}{erase} no copy · {apply} copy by arrows · {option}Space play · {option}A / {option}B listen · Esc back",
   "@multiRename.tags.compare.keys": {
     "description": "Key hint in the compare view.",
     "placeholders": {
