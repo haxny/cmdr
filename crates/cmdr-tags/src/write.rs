@@ -9,6 +9,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
+use std::io::Cursor;
 use std::io::Seek;
 use std::path::Path;
 
@@ -158,7 +159,14 @@ fn write_with(
     let defaults = LoftyWriteOptions::default();
     match format {
         AudioFormat::Mp3 => {
-            let file = MpegFile::read_from(&mut source, parse).map_err(parse_error)?;
+            let file = match MpegFile::read_from(&mut source, parse) {
+                Ok(file) => file,
+                // The one damage repaired here, not refused: nothing is lost (`url_frames`).
+                Err(error) => {
+                    let head = crate::url_frames::repaired_head(path).ok_or_else(|| parse_error(error))?;
+                    MpegFile::read_from(&mut Cursor::new(head), write_parse_options(format)).map_err(parse_error)?
+                }
+            };
             if file.id3v2().is_none() {
                 refuse_tag_behind_junk(&mut source)?;
             }

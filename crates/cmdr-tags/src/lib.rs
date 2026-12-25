@@ -66,6 +66,9 @@ mod tools_test;
 mod undo_seal_test;
 #[cfg(test)]
 mod undo_test;
+mod url_frames;
+#[cfg(test)]
+mod url_frames_test;
 #[cfg(test)]
 mod write_cover_test;
 #[cfg(test)]
