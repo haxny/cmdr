@@ -34,6 +34,8 @@ import {
   undoTagApply,
   undoTagEdit,
   redoTagEdit,
+  restoreTagDrafts,
+  discardTagDrafts,
   repairTagCoverMarkers,
   useCoverForAll,
   type ApplyRequest,
@@ -143,6 +145,10 @@ export interface TagEditorState {
   undoEdit(): Promise<boolean>
   /** Re-applies the last undone edit (`view.canRedoEdit`). */
   redoEdit(): Promise<boolean>
+  /** Applies the edits kept from earlier (`view.drafts`), as one undoable edit. */
+  restoreDrafts(): Promise<void>
+  /** Drops the edits kept from earlier. */
+  discardDrafts(): Promise<void>
   /**
    * Puts the tracks in `sort` order and takes the view it answers with (`view.sort` is the order now). The backend
    * reorders only the session's names: no edit and no file changes, and the next `[C]` or Renumber counts in this order.
@@ -473,6 +479,10 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     },
     async redoEdit() {
       return await stepEdit(() => redoTagEdit(sessionId))
+    },
+    restoreDrafts: () => editView(() => restoreTagDrafts(sessionId)),
+    discardDrafts: async () => {
+      await replaceView(() => discardTagDrafts(sessionId))
     },
     // Not an edit: it changes the order only, so `editing` stays off.
     sortTracks: async (sort) => {

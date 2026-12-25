@@ -16,6 +16,7 @@ use cmdr_collation::NameCollator;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
 use cmdr_listing::{ListingId, ListingLookupError};
 use cmdr_multi_rename::session::MultiRenameOpened;
@@ -354,7 +355,16 @@ fn audio_files_on(
             skipped += 1;
             continue;
         };
-        let Ok(entries) = tauri::async_runtime::block_on(volume.list_directory(&path, None)) else {
+        let started = std::time::Instant::now();
+        let listed = tauri::async_runtime::block_on(volume.list_directory(&path, None));
+        log::debug!(
+            target: "tag_editor::net",
+            "list {}: {} in {} ms",
+            LogPrivate::file_path(Path::new(&relative)),
+            listed.as_ref().map_or_else(|_| "refused".to_string(), |entries| format!("{} entries", entries.len())),
+            started.elapsed().as_millis()
+        );
+        let Ok(entries) = listed else {
             skipped += 1;
             continue;
         };

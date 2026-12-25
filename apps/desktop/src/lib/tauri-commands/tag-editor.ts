@@ -28,6 +28,7 @@ import {
   type TagApplyReport,
   type TagEditorError,
   type TagEditorView,
+  type TagProgress,
   type TagField,
   type TagTextTool,
   type TagTool,
@@ -42,6 +43,7 @@ import {
 } from '#lib/ipc/bindings.js'
 
 export type {
+  TagProgress,
   AppChoice,
   ApplyRequest,
   LastTagApply,
@@ -99,6 +101,23 @@ export async function editAudioTags(sessionId: string, edits: TagEdit[]): Promis
  */
 export async function undoTagEdit(sessionId: string): Promise<TagEditorResult<TagEditorView>> {
   return result(await commands.undoTagEdit(sessionId))
+}
+
+/** Applies the edits kept from earlier (`view.drafts` says for how many files), as one undoable step. */
+export async function restoreTagDrafts(sessionId: string): Promise<TagEditorResult<TagEditorView>> {
+  return result(await commands.restoreTagDrafts(sessionId))
+}
+
+/** Drops the edits kept from earlier. */
+export async function discardTagDrafts(sessionId: string): Promise<TagEditorResult<TagEditorView>> {
+  return result(await commands.discardTagDrafts(sessionId))
+}
+
+/** A tag read's or write's progress, for every session; match `sessionId`. */
+export async function onTagProgress(handler: (progress: TagProgress) => void): Promise<UnlistenFn> {
+  return events.tagProgress.listen((event) => {
+    handler(event.payload)
+  })
 }
 
 /** Re-applies the last undone pending edit; with nothing to redo the view comes back unchanged. */

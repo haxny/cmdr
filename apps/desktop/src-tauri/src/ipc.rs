@@ -296,6 +296,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::tag_editor::get_tag_changes,
                     crate::commands::tag_editor::get_side_file_changes,
                     crate::commands::tag_editor::apply_tags,
+                    crate::commands::tag_editor::restore_tag_drafts,
+                    crate::commands::tag_editor::discard_tag_drafts,
                     crate::commands::tag_editor::undo_tag_apply,
                     crate::commands::tag_editor::repair_tag_cover_markers,
                     crate::commands::tag_editor::last_tag_apply,
@@ -1291,6 +1293,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             VolumeSpaceChanged,
             // Write-operations sink (host_wiring/operations/sinks.rs `TauriEventSink`), each engine
             // payload wrapped for the wire (operations_host/wire.rs).
+            crate::tag_editor::progress::TagProgress,
             wire::WriteProgress,
             wire::WriteComplete,
             wire::WriteCancelled,

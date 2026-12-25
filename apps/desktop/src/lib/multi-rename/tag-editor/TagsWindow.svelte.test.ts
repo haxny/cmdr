@@ -82,6 +82,7 @@ const VIEW = {
   canRedoEdit: false,
   scopeCount: null,
   viewSeq: 0,
+  drafts: 0,
 }
 
 async function settle(): Promise<void> {

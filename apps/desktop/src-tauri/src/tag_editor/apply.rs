@@ -17,6 +17,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,6 +27,7 @@ use cmdr_tags::{
     ApplyId, ContentKind, FileTags, Fingerprint, KindRemoval, TagError, UndoStore, WriteOptions, write_tags_repairing,
 };
 
+use super::progress::{TagPhase, Tracker};
 use super::remote::{Source, holds_on};
 use super::remote_write::{Control, Job, Limits, RemoteWriteError, write_remote};
 use super::removals::{Removals, removals_of};
@@ -164,7 +166,7 @@ pub(super) fn apply_with_before_write(
     }
 
     let id = ApplyId(format!("tags-{}-{session_id}", unix_millis()));
-    let written = write_tracks(store, &id, &target, ready, &req, before_write, &mut report)?;
+    let written = write_tracks(store, session_id, &id, &target, ready, &req, before_write, &mut report)?;
     let written_paths: Vec<PathBuf> = written.iter().map(|(path, _)| path.clone()).collect();
     mark_written(session_id, written);
     reread_media(&target.volume_id, &written_paths);
@@ -200,8 +202,13 @@ fn write_side_files(session_id: &str, allowed: &[SideFileSeen], report: &mut Tag
 
 /// Records `ready`'s old tags under `id`, writes each, and seals the record to the files written
 /// (`apply_id`, or `undo_unavailable`). Answers the files written with the tags asked for.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one write's inputs and its two outputs, private to this file"
+)]
 fn write_tracks(
     store: &UndoStore,
+    session_id: &str,
     id: &ApplyId,
     target: &Target,
     ready: Vec<Pending>,
@@ -228,7 +235,12 @@ fn write_tracks(
         allow_frame_loss: req.allow_frame_loss,
     };
     let allowed = |path: &Path| req.allow_removals.iter().any(|allowed| *allowed == shown(path));
-    let written = write_each(target, ready, &opts, &allowed, before_write, report);
+    // A share's file goes down and comes back up, so it counts twice.
+    let passes = if remote { 2 } else { 1 };
+    let bytes_total = ready.iter().map(|file| size_of(file) * passes).sum();
+    let tracker = Tracker::new(session_id, TagPhase::Writing, ready.len(), bytes_total);
+    let written = write_each(target, ready, &opts, &allowed, before_write, &tracker, report);
+    tracker.finish();
     report.written = written.iter().map(|file| shown(&file.path)).collect();
     report.repaired_covers = written
         .iter()
@@ -265,49 +277,93 @@ struct Written {
 
 /// Writes each file, re-checking its fingerprint right before. Files not written land in
 /// `report`; the written ones come back with the tags asked for and their new fingerprint.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one write's inputs and its two outputs, private to this file"
+)]
 fn write_each(
     target: &Target,
     ready: Vec<Pending>,
     opts: &WriteOptions,
     removal_allowed: &dyn Fn(&Path) -> bool,
     before_write: &dyn Fn(&Path),
+    tracker: &Arc<Tracker>,
     report: &mut TagApplyReport,
 ) -> Vec<Written> {
     let mut written = Vec::new();
+    let mut bytes_so_far = 0;
+    let passes = if matches!(target.source, Source::Remote(_)) {
+        2
+    } else {
+        1
+    };
     for file in ready {
         before_write(&file.path);
-        if let Source::Remote(volume) = &target.source {
-            write_one_remote(volume, target, file, opts, removal_allowed, report, &mut written);
-            continue;
-        }
-        if !Fingerprint::holds(file.fingerprint.as_ref(), &file.path) {
-            report.changed_on_disk.push(shown(&file.path));
-            continue;
-        }
-        if let Some(row) = held_back(&file.path, opts.kind, removal_allowed) {
-            report.would_remove.push(row);
-            continue;
-        }
-        let outcome =
-            contain_panics(|| write_tags_repairing(&file.path, &file.tags, opts)).unwrap_or_else(|| Err(panicked()));
-        match outcome {
-            Ok(done) => written.push(Written {
+        tracker.start_file(
+            file.path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        );
+        bytes_so_far += size_of(&file) * passes;
+        let before = written.len();
+        write_one(target, file, opts, removal_allowed, tracker, report, &mut written);
+        tracker.end_file(written.len() > before, bytes_so_far);
+    }
+    written
+}
+
+fn size_of(file: &Pending) -> u64 {
+    file.fingerprint.as_ref().map_or(0, Fingerprint::size)
+}
+
+/// One file; its outcome lands in `report` or `written`.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one write's inputs and its two outputs, private to this file"
+)]
+fn write_one(
+    target: &Target,
+    file: Pending,
+    opts: &WriteOptions,
+    removal_allowed: &dyn Fn(&Path) -> bool,
+    tracker: &Arc<Tracker>,
+    report: &mut TagApplyReport,
+    written: &mut Vec<Written>,
+) {
+    if let Source::Remote(volume) = &target.source {
+        write_one_remote(volume, target, file, opts, removal_allowed, tracker, report, written);
+        return;
+    }
+    if !Fingerprint::holds(file.fingerprint.as_ref(), &file.path) {
+        report.changed_on_disk.push(shown(&file.path));
+        return;
+    }
+    if let Some(row) = held_back(&file.path, opts.kind, removal_allowed) {
+        report.would_remove.push(row);
+        return;
+    }
+    let outcome =
+        contain_panics(|| write_tags_repairing(&file.path, &file.tags, opts)).unwrap_or_else(|| Err(panicked()));
+    match outcome {
+        Ok(done) => {
+            tracker.add_bytes(Fingerprint::of(&file.path).as_ref().map_or(0, Fingerprint::size));
+            written.push(Written {
                 repaired_cover: done.repaired_covers > 0,
                 fingerprint: Fingerprint::of(&file.path),
                 path: file.path,
                 tags: file.tags,
-            }),
-            Err(TagError::WouldDrop(items)) => report.would_drop.push(WouldDropRow {
-                path: shown(&file.path),
-                items,
-            }),
-            Err(error) => report.failed.push(FailedRow {
-                path: shown(&file.path),
-                error,
-            }),
+            });
         }
+        Err(TagError::WouldDrop(items)) => report.would_drop.push(WouldDropRow {
+            path: shown(&file.path),
+            items,
+        }),
+        Err(error) => report.failed.push(FailedRow {
+            path: shown(&file.path),
+            error,
+        }),
     }
-    written
 }
 
 /// Whether the file is still the one the session read, wherever it is.
@@ -321,12 +377,17 @@ fn still_there(target: &Target, file: &Pending) -> bool {
 
 /// One file of a remote session, staged, written, and replaced atomically (`remote_write.rs`); its outcome lands
 /// in `report` or `written` as a local write's does.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one write's inputs and its two outputs, private to this file"
+)]
 fn write_one_remote(
-    volume: &std::sync::Arc<dyn cmdr_fs::volume::Volume>,
+    volume: &Arc<dyn cmdr_fs::volume::Volume>,
     target: &Target,
     file: Pending,
     opts: &WriteOptions,
     removal_allowed: &dyn Fn(&Path) -> bool,
+    tracker: &Arc<Tracker>,
     report: &mut TagApplyReport,
     written: &mut Vec<Written>,
 ) {
@@ -344,6 +405,7 @@ fn write_one_remote(
     let ctl = Control {
         cancel: &cancel,
         limits: Limits::standard(),
+        tracker: Some(Arc::clone(tracker)),
     };
     let outcome = contain_panics(|| {
         write_remote(

@@ -17,15 +17,19 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Instant;
 use std::time::{Duration, SystemTime};
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{Deadline, timeout_detached_within};
-use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream, WriteMode};
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::{StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream, WriteMode};
 use cmdr_media_meta::{ByteSource, ReadError, VolumeByteSource};
 use cmdr_tags::{FileTags, Fingerprint, TagError, WriteOptions, write_tags_repairing};
 
+use super::progress::Tracker;
+use super::remote::NET;
 use super::remote::{fingerprint_on, runtime_handle, stat_on, volume_is_down};
 
 /// A remote write that landed.
@@ -137,6 +141,8 @@ pub(super) struct Job<'a> {
 pub(super) struct Control<'a> {
     pub cancel: &'a AtomicBool,
     pub limits: Limits,
+    /// Where the bytes moved are counted.
+    pub tracker: Option<Arc<Tracker>>,
 }
 
 /// The biggest file a tag write stages.
@@ -201,7 +207,11 @@ pub(super) fn write_remote(
             .map_err(|_| RemoteWriteError::ScratchIo)?,
     );
     let staged = scratch.0.path().join(&name);
-    download(volume, path, size, &staged, &handle, ctl)?;
+    let started = Instant::now();
+    log::debug!(target: NET, "write {} on {volume_id}: downloading {size} bytes", LogPrivate::file_path(path));
+    download(volume, path, size, &staged, &handle, ctl)
+        .inspect_err(|error| log_step(path, "download", started, error))?;
+    log::debug!(target: NET, "downloaded {size} bytes in {} ms", started.elapsed().as_millis());
     check_staged(&staged)?;
     let done = write_tags_repairing(&staged, tags, opts).map_err(RemoteWriteError::Tags)?;
     // The file may have changed while it downloaded and was written: never overwrite what we didn't read.
@@ -211,11 +221,33 @@ pub(super) fn write_remote(
     if ctl.cancel.load(Ordering::Relaxed) {
         return Err(RemoteWriteError::Cancelled);
     }
-    upload_over(volume, volume_id, path, &before, &staged, &handle, ctl)?;
+    let started = Instant::now();
+    upload_over(volume, volume_id, path, &before, &staged, &handle, ctl)
+        .inspect_err(|error| log_step(path, "upload and replace", started, error))?;
+    log::debug!(
+        target: NET,
+        "uploaded and replaced {} in {} ms",
+        LogPrivate::file_path(path),
+        started.elapsed().as_millis()
+    );
     Ok(Landed {
         fingerprint: fingerprint_on(volume, volume_id, path),
         repaired_cover: done.repaired_covers > 0,
     })
+}
+
+fn log_step(path: &Path, step: &str, started: Instant, error: &RemoteWriteError) {
+    // A tag error's message may quote a value, so only its kind goes in.
+    let kind = match error {
+        RemoteWriteError::Tags(_) => "Tags".to_string(),
+        other => format!("{other:?}"),
+    };
+    log::warn!(
+        target: NET,
+        "{step} of {} stopped after {} ms: {kind}",
+        LogPrivate::file_path(path),
+        started.elapsed().as_millis()
+    );
 }
 
 /// Downloads `size` bytes of `path` into `to`, one window at a time, each within the window budget.
@@ -259,6 +291,9 @@ fn download(
         }
         out.write_all(&chunk).map_err(|_| RemoteWriteError::ScratchIo)?;
         offset += chunk.len() as u64;
+        if let Some(tracker) = &ctl.tracker {
+            tracker.add_bytes(chunk.len() as u64);
+        }
     }
     out.sync_all().map_err(|_| RemoteWriteError::ScratchIo)
 }
@@ -289,6 +324,7 @@ fn upload_over(
         let cancel_flag = ctl.cancel;
         let cancelled = Arc::new(AtomicBool::new(cancel_flag.load(Ordering::Relaxed)));
         let watch = Arc::clone(&cancelled);
+        let tracker = ctl.tracker.clone();
         handle.block_on(timeout_detached_within(
             &Deadline::new(ctl.limits.upload_budget(len)),
             || RemoteWriteError::Unreachable,
@@ -301,11 +337,18 @@ fn upload_over(
                         WriteMode::CreateNew,
                         StreamLength::Known(len),
                         Box::new(stream),
-                        &|_| {
-                            if watch.load(Ordering::Relaxed) {
-                                std::ops::ControlFlow::Break(())
-                            } else {
-                                std::ops::ControlFlow::Continue(())
+                        &{
+                            let sent = AtomicU64::new(0);
+                            move |progress: StreamWriteProgress| {
+                                if let Some(tracker) = &tracker {
+                                    let before = sent.swap(progress.bytes_written, Ordering::Relaxed);
+                                    tracker.add_bytes(progress.bytes_written.saturating_sub(before));
+                                }
+                                if watch.load(Ordering::Relaxed) {
+                                    std::ops::ControlFlow::Break(())
+                                } else {
+                                    std::ops::ControlFlow::Continue(())
+                                }
                             }
                         },
                     )

@@ -456,6 +456,8 @@ export const notInDemo = {
   editAudioTags: TAGS,
   undoTagEdit: TAGS,
   redoTagEdit: TAGS,
+  restoreTagDrafts: TAGS,
+  discardTagDrafts: TAGS,
   closeTagEditor: TAGS,
   tagsWindowMayClose: TAGS,
   holdTagsSession: TAGS,

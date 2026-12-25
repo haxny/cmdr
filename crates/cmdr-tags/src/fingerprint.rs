@@ -34,6 +34,16 @@ impl Fingerprint {
         })
     }
 
+    /// The file's size in bytes.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
+    /// Whether `other` has the same size and modification time: what a move or a remount keeps (the inode may not).
+    pub fn same_size_and_time(&self, other: &Self) -> bool {
+        self.size == other.size && self.modified == other.modified
+    }
+
     /// The fingerprint of a file on a volume `std::fs` doesn't reach (a share over the app's own
     /// session): its size and modification time as the volume reports them. No inode or status
     /// change time exists there, so the pair is all that can tell a rewrite apart. It never equals

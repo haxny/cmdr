@@ -12,10 +12,11 @@
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::Deadline;
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_media_meta::{BlockReader, ByteSource, ReadError, VolumeByteSource};
 use cmdr_tags::{Fingerprint, TagError, read_duration_from, read_tags_from};
@@ -30,6 +31,9 @@ use crate::volume_registry::get_volume_manager;
 /// The most bytes one file's read fetches: a cover is the only big thing a tag read needs, and a
 /// cover is capped far below this; a file whose tags hide behind more is refused, not downloaded.
 pub(super) const FETCH_CAP_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The log target of every network step.
+pub(super) const NET: &str = "tag_editor::net";
 
 /// One file's time budget on a local-speed volume; a volume with a live session gets more.
 const READ_BUDGET: Duration = Duration::from_secs(10);
@@ -91,22 +95,40 @@ pub(super) fn stat_on(
     let handle = runtime_handle().ok_or_else(|| ReadError::Io("no runtime".to_string()))?;
     let deadline = Deadline::new(io_budget_for_volume(volume_id, READ_BUDGET));
     let volume = Arc::clone(volume);
+    let started = Instant::now();
+    let path_for_log = path.to_path_buf();
     // The tag editor keeps OS paths; a volume is asked in app paths.
     let path = AppPathBuf::from_native(path).map_err(|_| ReadError::Io("not a path the volume knows".to_string()))?;
-    let entry = handle.block_on(cmdr_fs::deadline::timeout_detached_within(
-        &deadline,
-        || ReadError::TimedOut,
-        ReadError::Io,
-        async move {
-            volume.get_metadata(&path).await.map_err(|error| match error {
-                VolumeError::NotSupported => ReadError::NotSupported,
-                _ => ReadError::Io("the volume refused a stat".to_string()),
-            })
-        },
-    ))?;
+    let entry = handle
+        .block_on(cmdr_fs::deadline::timeout_detached_within(
+            &deadline,
+            || ReadError::TimedOut,
+            ReadError::Io,
+            async move {
+                volume.get_metadata(&path).await.map_err(|error| match error {
+                    VolumeError::NotSupported => ReadError::NotSupported,
+                    _ => ReadError::Io("the volume refused a stat".to_string()),
+                })
+            },
+        ))
+        .inspect_err(|error| {
+            log::warn!(
+                target: NET,
+                "stat {} on {volume_id}: {error:?} after {} ms",
+                LogPrivate::file_path(path_for_log.as_path()),
+                started.elapsed().as_millis()
+            );
+        })?;
     if entry.is_directory {
         return Err(ReadError::Io("not a file".to_string()));
     }
+    log::debug!(
+        target: NET,
+        "stat {} on {volume_id}: {:?} bytes in {} ms",
+        LogPrivate::file_path(path_for_log.as_path()),
+        entry.size,
+        started.elapsed().as_millis()
+    );
     let modified = entry.modified_at.map(|secs| UNIX_EPOCH + Duration::from_secs(secs));
     Ok((entry.size.unwrap_or(0), modified))
 }
@@ -134,6 +156,23 @@ impl<S: ByteSource> ByteSource for Noting<S> {
 /// A failure is a row with a code, never a panic: the parse is contained, and a volume that went away or
 /// stopped answering is `Unreachable`, one that can't read ranges is `VolumeCantRead`.
 pub(super) fn read_entry_on(volume: &Arc<dyn Volume>, volume_id: &str, path: &Path) -> Entry {
+    let started = Instant::now();
+    let entry = read_entry_over(volume, volume_id, path);
+    let outcome = match &entry {
+        Entry::Loaded(_) => None,
+        Entry::Unreadable(code) => Some(*code),
+    };
+    log::debug!(
+        target: NET,
+        "read tags of {} on {volume_id}: {} in {} ms",
+        LogPrivate::file_path(path),
+        outcome.map_or_else(|| "ok".to_string(), |code| format!("{code:?}")),
+        started.elapsed().as_millis()
+    );
+    entry
+}
+
+fn read_entry_over(volume: &Arc<dyn Volume>, volume_id: &str, path: &Path) -> Entry {
     let Some(handle) = runtime_handle() else {
         return Entry::Unreadable(ReadErrorCode::Io);
     };

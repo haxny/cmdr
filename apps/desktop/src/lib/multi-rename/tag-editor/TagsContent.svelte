@@ -62,6 +62,7 @@
     import { createTagPlayer } from './tag-player.svelte'
     import type { TagEditorState, TagStateError } from './tag-editor-state.svelte'
     import { createEditsComing } from './edits-coming'
+    import { createTagProgress } from './tag-progress.svelte'
 
     interface Props {
         state: TagEditorState
@@ -179,6 +180,8 @@
      * released.
      */
     const player = createTrackPlayer(tags.sessionId)
+    const progress = createTagProgress(tags.sessionId)
+    onMount(() => progress.listen())
     onDestroy(() => {
         player.stop()
     })
@@ -587,7 +590,7 @@
                 {tString(tags.error.kind === 'readTimedOut' ? 'multiRename.tags.readTimedOut' : 'multiRename.tags.error')}
             </p>
         {:else}
-            <p class="opening" role="status">{tString('multiRename.tags.reading')}</p>
+            <p class="opening" role="status">{progress.text ?? tString('multiRename.tags.reading')}</p>
         {/if}
     {:else}
         {@const view = tags.view}
@@ -684,7 +687,16 @@
             {#if notice !== null}
                 {@render line(notice, 'status')}
             {/if}
-            {#if writeNow.writingNow}
+            {#if view.drafts > 0}
+                <div class="drafts">
+                    {@render textLine(tString('multiRename.tags.drafts.offer', { count: formatInteger(view.drafts) }), 'alert')}
+                    <Button size="mini" onclick={() => void tags.restoreDrafts()}>{tString('multiRename.tags.drafts.restore')}</Button>
+                    <Button size="mini" onclick={() => void tags.discardDrafts()}>{tString('multiRename.tags.drafts.discard')}</Button>
+                </div>
+            {/if}
+            {#if progress.text !== null}
+                {@render textLine(progress.text, 'status')}
+            {:else if writeNow.writingNow}
                 {@render line('multiRename.tags.write.writing', 'status')}
             {:else if writeNow.shownSummary !== null}
                 {@const shown = writeNow.shownSummary}
@@ -857,6 +869,12 @@
     }
 
     /* A fixed line: its notices sit side by side and cut with a tooltip rather than wrap. */
+    .drafts {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-sm);
+    }
+
     .status {
         display: flex;
         gap: var(--spacing-md);

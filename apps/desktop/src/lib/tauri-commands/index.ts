@@ -1559,6 +1559,9 @@ export {
   onTagsMenuKey,
   onTagsClipboard,
   tagsNativeEdit,
+  restoreTagDrafts,
+  discardTagDrafts,
+  onTagProgress,
 } from './tag-editor'
 export type {
   ApplyRequest,
@@ -1580,6 +1583,7 @@ export type {
   TagEditorError,
   TagEditorResult,
   TagEditorView,
+  TagProgress,
   TagsOpened,
   TagTextTool,
   ReplacePreset,

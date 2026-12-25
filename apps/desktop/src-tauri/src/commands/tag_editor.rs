@@ -21,6 +21,7 @@ use crate::tag_editor::cover_choices::{
     CoverChoice, DROP_READS, image_of, list as list_covers, set_for_all, set_from_bytes_within, set_from_path_within,
     thumbnail, use_for_all,
 };
+use crate::tag_editor::drafts;
 use crate::tag_editor::field_values::{PathValues, field_values};
 use crate::tag_editor::history::{redo_edit, undo_edit};
 use crate::tag_editor::last_apply::{LastTagApply, last_of};
@@ -42,6 +43,7 @@ use crate::tag_editor::text_tools::{TagTextTool, run as run_text_tool};
 use crate::tag_editor::view::TagEditorView;
 use crate::tag_editor::window::TagsSessionInfo;
 use crate::window_events::TagsClipboardAction;
+use tauri_specta::Event as _;
 
 /// How long a dropped picture's read may stand still before it's given up: a whole-file read off a
 /// NAS has no honest ceiling, only a silence one (`SESSION_IO_TIMEOUT`'s scale), so it may take as
@@ -76,7 +78,15 @@ async fn blocking<T: Send + 'static>(
 /// stalled share) it's given up as `ReadTimedOut`.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_tag_editor(session_id: String, restart: bool) -> Result<TagEditorView, TagEditorError> {
+pub async fn open_tag_editor(
+    app: tauri::AppHandle,
+    session_id: String,
+    restart: bool,
+) -> Result<TagEditorView, TagEditorError> {
+    if let Ok(data_dir) = crate::config::resolved_app_data_dir(&app) {
+        drafts::set_dir(data_dir.join("tag-drafts"));
+    }
+    report_progress_to(app);
     let started = Instant::now();
     let read = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&read);
@@ -89,6 +99,15 @@ pub async fn open_tag_editor(session_id: String, restart: bool) -> Result<TagEdi
     .await;
     activity::opened(&result, started);
     result
+}
+
+/// Sends the tag reads' and writes' progress to the windows.
+fn report_progress_to(app: tauri::AppHandle) {
+    crate::tag_editor::progress::set_sink(move |progress| {
+        if let Err(error) = progress.emit(&app) {
+            log::debug!(target: "tag_editor::progress", "Couldn't send tag progress: {error}");
+        }
+    });
 }
 
 /// Watches an open's reads: it stands still while no file finishes.
@@ -680,3 +699,17 @@ pub async fn open_tags_session(
 const TAGS_OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 /// A folder walk over a share reads one directory at a time; the window says it's reading meanwhile.
 const TAGS_FOLDER_OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Applies the edits kept from earlier to the session's files, as one undoable step.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_tag_drafts(session_id: String) -> Result<TagEditorView, TagEditorError> {
+    blocking(move || drafts::restore(&session_id)).await
+}
+
+/// Drops the edits kept from earlier.
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_tag_drafts(session_id: String) -> Result<TagEditorView, TagEditorError> {
+    blocking(move || drafts::discard(&session_id)).await
+}

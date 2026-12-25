@@ -143,6 +143,8 @@ pub struct TagEditorView {
     /// When the session built this view, under its lock: a later view has a higher number, so the UI keeps the
     /// newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
     pub view_seq: u64,
+    /// How many files have edits kept from earlier that can be restored (`drafts`). Set by the session.
+    pub drafts: u32,
     /// Why `tracks` is empty; `None` when it isn't. Set by the session.
     pub empty_reason: Option<EmptyReason>,
 }
@@ -261,6 +263,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
         can_redo_edit: false,
         scope_count: scope.map(|scoped| u32::try_from(scoped.len()).unwrap_or(u32::MAX)),
         view_seq: 0,
+        drafts: 0,
         empty_reason: None,
     }
 }

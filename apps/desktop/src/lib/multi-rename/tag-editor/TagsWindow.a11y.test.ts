@@ -79,6 +79,7 @@ describe('TagsWindow a11y', () => {
         canRedoEdit: false,
         scopeCount: null,
         viewSeq: 0,
+        drafts: 0,
       },
     })
     await expectNoA11yViolations(await mountWindow())

@@ -2179,6 +2179,42 @@
   "@multiRename.tags.write.writing": {
     "description": "Shown in the tag editor window: while tags are written into the files."
   },
+  "multiRename.tags.progress.reading": "Reading {current} of {total}",
+  "@multiRename.tags.progress.reading": {
+    "description": "Tags window status line while files are read: which file of how many."
+  },
+  "multiRename.tags.progress.writing": "Writing {current} of {total}",
+  "@multiRename.tags.progress.writing": {
+    "description": "Tags window status line while tags are written: which file of how many."
+  },
+  "multiRename.tags.progress.percent": "{percent} %",
+  "@multiRename.tags.progress.percent": {
+    "description": "Tags window status line: share of the read or write that is done."
+  },
+  "multiRename.tags.progress.secondsLeft": "about {seconds} s left",
+  "@multiRename.tags.progress.secondsLeft": {
+    "description": "Tags window status line: estimated remaining time in seconds."
+  },
+  "multiRename.tags.progress.minutesLeft": "about {minutes} min left",
+  "@multiRename.tags.progress.minutesLeft": {
+    "description": "Tags window status line: estimated remaining time in minutes."
+  },
+  "multiRename.tags.progress.failed": "{failed} not done",
+  "@multiRename.tags.progress.failed": {
+    "description": "Tags window status line: files that could not be read or written so far."
+  },
+  "multiRename.tags.drafts.offer": "Unwritten edits from earlier are saved for {count} of these files.",
+  "@multiRename.tags.drafts.offer": {
+    "description": "Tags window notice: edits that were never written are kept on disk and can be restored. {count} is a number of files."
+  },
+  "multiRename.tags.drafts.restore": "Restore edits",
+  "@multiRename.tags.drafts.restore": {
+    "description": "Button: apply the edits kept from earlier."
+  },
+  "multiRename.tags.drafts.discard": "Discard them",
+  "@multiRename.tags.drafts.discard": {
+    "description": "Button: delete the edits kept from earlier."
+  },
   "multiRename.tags.write.changeLabel": "Files that will change",
   "@multiRename.tags.write.changeLabel": {
     "description": "Shown in the tag editor window: the accessible name of the list of files a write will change."
@@ -2860,15 +2896,21 @@
     "description": "Button in the Tags window that opens Multi-rename over the same files."
   },
   "multiRename.tags.toRename.writeFirst": "Write or discard your tag changes first, then switch to Multi-rename.",
-  "@multiRename.tags.toRename.writeFirst": { "description": "Status line when switching with unwritten tag changes." },
+  "@multiRename.tags.toRename.writeFirst": {
+    "description": "Status line when switching with unwritten tag changes."
+  },
   "multiRename.tags.toRename.failed": "Couldn’t hand these files to Multi-rename. Open it from the file list.",
-  "@multiRename.tags.toRename.failed": { "description": "Status line when the switch did not work." },
+  "@multiRename.tags.toRename.failed": {
+    "description": "Status line when the switch did not work."
+  },
   "multiRename.tags.compare.open": "Compare with the other pane",
   "@multiRename.tags.compare.open": {
     "description": "Button in the Tags window that shows its files beside the other pane’s."
   },
   "multiRename.tags.compare.back": "Back",
-  "@multiRename.tags.compare.back": { "description": "Button leaving the compare view." },
+  "@multiRename.tags.compare.back": {
+    "description": "Button leaving the compare view."
+  },
   "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}Space play · {option}A / {option}B listen · {option}→ / {option}← copy · Esc back",
   "@multiRename.tags.compare.keys": {
     "description": "Key hint in the compare view.",
@@ -2879,25 +2921,43 @@
     }
   },
   "multiRename.tags.compare.copyField": "Copy field",
-  "@multiRename.tags.compare.copyField": { "description": "Column header over the field checkboxes." },
+  "@multiRename.tags.compare.copyField": {
+    "description": "Column header over the field checkboxes."
+  },
   "multiRename.tags.compare.play": "Play both",
-  "@multiRename.tags.compare.play": { "description": "Button playing both paired tracks at once." },
+  "@multiRename.tags.compare.play": {
+    "description": "Button playing both paired tracks at once."
+  },
   "multiRename.tags.compare.listen": "Listen to {side}",
   "@multiRename.tags.compare.listen": {
     "description": "Button choosing which side is audible. {side} is A or B.",
-    "placeholders": { "side": { "example": "A" } }
+    "placeholders": {
+      "side": {
+        "example": "A"
+      }
+    }
   },
   "multiRename.tags.compare.write": "Write {side}…",
   "@multiRename.tags.compare.write": {
     "description": "Button writing one side’s tag changes. {side} is A or B.",
-    "placeholders": { "side": { "example": "A" } }
+    "placeholders": {
+      "side": {
+        "example": "A"
+      }
+    }
   },
   "multiRename.tags.compare.noFiles": "No other audio files to compare with. Open another folder or select files in the other pane.",
-  "@multiRename.tags.compare.noFiles": { "description": "Toast when the other pane has nothing to compare with." },
+  "@multiRename.tags.compare.noFiles": {
+    "description": "Toast when the other pane has nothing to compare with."
+  },
   "multiRename.tags.compare.failed": "Couldn’t open the other side. Try again.",
-  "@multiRename.tags.compare.failed": { "description": "Toast when opening the second side didn’t work." },
+  "@multiRename.tags.compare.failed": {
+    "description": "Toast when opening the second side didn’t work."
+  },
   "multiRename.tags.play.stop": "Stop",
-  "@multiRename.tags.play.stop": { "description": "Button that stops the track playing in the Tags window." },
+  "@multiRename.tags.play.stop": {
+    "description": "Button that stops the track playing in the Tags window."
+  },
   "multiRename.tags.play.position": "Playback position",
   "@multiRename.tags.play.position": {
     "description": "Accessible name of the slider that jumps within the playing track."
@@ -3001,7 +3061,9 @@
     "description": "Notification when the user asks to edit tags on folders and the audio files in them (subfolders included) are more than the tag editor takes at once. {limit} is that most, a plain number such as 2000. No window opens."
   },
   "multiRename.tags.window.reading": "Reading the files. A folder on a server can take a while.",
-  "@multiRename.tags.window.reading": { "description": "Toast while opening the Tags window takes a while." },
+  "@multiRename.tags.window.reading": {
+    "description": "Toast while opening the Tags window takes a while."
+  },
   "multiRename.tags.window.foldersNeedLocalDisk": "Couldn’t reach that folder. Reconnect to the server and try again.",
   "@multiRename.tags.window.foldersNeedLocalDisk": {
     "description": "Notification when the user asks to edit tags on a folder that lives on a network share, a phone or another drive Cmdr can't list the files of folder by folder; single files there still work. No window opens."

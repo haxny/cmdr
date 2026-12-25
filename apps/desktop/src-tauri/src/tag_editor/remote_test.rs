@@ -107,6 +107,7 @@ fn ctl() -> Control<'static> {
     Control {
         cancel: &NEVER,
         limits: Limits::standard(),
+        tracker: None,
     }
 }
 
@@ -355,7 +356,11 @@ async fn write_new(
         blocking(move || fingerprint_on(&dynamic, ID, Path::new(FILE))).await
     };
     blocking(move || {
-        let control = Control { cancel, limits };
+        let control = Control {
+            cancel,
+            limits,
+            tracker: None,
+        };
         write_remote(
             &dynamic,
             ID,

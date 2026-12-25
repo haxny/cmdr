@@ -360,3 +360,16 @@ read over the app's own session (`SmbVolume` answers `false`) opened with 0 trac
   and in the upload's progress callback), and `apply` passes one that is never set.
 - `web content process terminated` in the log is `tauri-runtime-wry` logging at every webview creation, not a crash
   (`tauri-runtime-wry-2.12.3/src/lib.rs:5054`; a real termination logs `webview reloaded`, zero in the logs).
+
+## Kept edits (`drafts.rs`)
+
+A write that fails, a closed window, or a crash must not lose typed tags. After every change, each file with unwritten
+edits has a JSON draft under `<app data>/tag-drafts`; a write or an undo of the edits removes it. Opening files that
+have one offers Restore or Discard, and nothing is applied unasked. A draft follows a moved folder by name, size,
+modification time, and the tags the file had.
+
+## Progress and the network log
+
+`progress.rs` reports which file of how many (and, on a write, bytes) as the `tag-progress` event, shown in the Tags
+window's status line. Every network step (list, stat, tag read, download, upload and replace) is logged under
+`tag_editor::net` with its size and duration, paths marked with `LogPrivate`.

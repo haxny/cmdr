@@ -101,6 +101,7 @@ const VIEW: TagEditorView = {
   canRedoEdit: false,
   scopeCount: null,
   viewSeq: 0,
+  drafts: 0,
   sort: null,
 }
 

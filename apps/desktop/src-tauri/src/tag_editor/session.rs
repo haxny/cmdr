@@ -30,8 +30,10 @@ use cmdr_tags::{
     normalize_for, read_duration, read_tags,
 };
 
+use super::drafts::{self, DraftState};
 use super::follow::follow_disk;
 use super::history::{EditHistory, capture, clear, record};
+use super::progress::{TagPhase, Tracker};
 use super::remote::{Source, read_entry_on};
 pub(crate) use super::session_layout::volume_gives_local_paths;
 pub(super) use super::session_layout::{Layout, layout_of};
@@ -148,6 +150,7 @@ pub(super) struct TagSession {
     /// The tracks the Album pane's shared rows cover (the Tracks pane's selection); `None` for every track.
     /// Not an edit: no history step.
     pub(super) view_scope: Option<HashSet<PathBuf>>,
+    pub(super) drafts: DraftState,
 }
 
 pub(super) static SESSIONS: LazyLock<Mutex<HashMap<String, TagSession>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -249,21 +252,29 @@ pub(crate) fn open_counting(
             return Ok(view_of(&layout, session));
         }
     }
+    let tracker = Tracker::new(session_id, TagPhase::Reading, layout.tracks.len(), 0);
     let by_path: HashMap<PathBuf, Entry> = layout
         .tracks
         .iter()
         .map(|path| {
+            tracker.start_file(file_name_of(&layout.dir, path));
             let entry = read_entry_from(&layout.source, &layout.volume_id, path);
+            tracker.end_file(entry.loaded().is_some(), 0);
             read.fetch_add(1, Ordering::Relaxed);
             (path.clone(), entry)
         })
         .collect();
+    tracker.finish();
     let opened = {
         let mut sessions = SESSIONS.lock_ignore_poison();
         let session = sessions.entry(session_id.to_string()).or_default();
         session.by_path = by_path;
         clear(session);
         session.drop_stale_sort(&layout);
+        drop(sessions);
+        drafts::offer(session_id, &layout);
+        let mut sessions = SESSIONS.lock_ignore_poison();
+        let session = sessions.entry(session_id.to_string()).or_default();
         let ordered = session.ordered.then(|| view_of(&layout, session));
         ordered.ok_or_else(|| TrackSort::default_for(session))
     };
@@ -321,6 +332,7 @@ pub(super) fn view_of(layout: &Layout, session: &TagSession) -> TagEditorView {
         can_undo_edit: session.history.can_undo(),
         can_redo_edit: session.history.can_redo(),
         view_seq: VIEW_SEQ.fetch_add(1, Ordering::Relaxed) + 1,
+        drafts: u32::try_from(session.drafts.offered.len()).unwrap_or(u32::MAX),
         ..view
     }
 }
@@ -349,10 +361,15 @@ pub(super) fn with_session<R>(
     f: impl FnOnce(&Layout, &mut TagSession) -> Result<R, TagEditorError>,
 ) -> Result<R, TagEditorError> {
     let layout = layout(session_id)?;
-    let mut sessions = SESSIONS.lock_ignore_poison();
-    let session = sessions.get_mut(session_id).ok_or(TagEditorError::NotOpen)?;
-    prune(session, &layout);
-    f(&layout, session)
+    let result = {
+        let mut sessions = SESSIONS.lock_ignore_poison();
+        let session = sessions.get_mut(session_id).ok_or(TagEditorError::NotOpen)?;
+        prune(session, &layout);
+        f(&layout, session)
+    };
+    // Every road that changes the edits goes through here; an unchanged session writes nothing.
+    drafts::sync(session_id);
+    result
 }
 
 /// The readable tracks in current order: their paths and edited tags.
@@ -683,6 +700,8 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
             }
         }
     }
+    drop(sessions);
+    drafts::sync(session_id);
 }
 
 /// Reads `paths` again (after an undo rewrote them) into every open tag session that holds them:
