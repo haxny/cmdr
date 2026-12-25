@@ -44,6 +44,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.lzh',
   '.lha',
   '.cab',
+  '.iso',
   '.rar',
   // Comic book archives: a renamed RAR, 7z, tar, or zip.
   '.cbr',

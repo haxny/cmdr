@@ -144,6 +144,7 @@ pub(super) enum EntryStore {
     Compressed(super::compressed::CompressedStore),
     Lha(super::lha::LhaStore),
     Cab(super::cab::CabStore),
+    Iso(super::iso::IsoStore),
     Rar(super::rar::RarStore),
 }
 
@@ -159,9 +160,11 @@ impl EntryStore {
             // The tree holds `None` only for an entry of unknown size, and for a
             // tar's member without contents to give.
             EntryStore::Rar(_) | EntryStore::Tar(_) => size,
-            EntryStore::Zip(_) | EntryStore::SevenZ(_) | EntryStore::Lha(_) | EntryStore::Cab(_) => {
-                Some(size.unwrap_or(0))
-            }
+            EntryStore::Zip(_)
+            | EntryStore::SevenZ(_)
+            | EntryStore::Lha(_)
+            | EntryStore::Cab(_)
+            | EntryStore::Iso(_) => Some(size.unwrap_or(0)),
         }
     }
 
@@ -191,7 +194,9 @@ impl EntryStore {
             EntryStore::Rar(store) => {
                 each(&|inner| store.stream_position(inner).map(|at| StreamPosition(0, widen(at))))
             }
-            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) => vec![None; files.len()],
+            EntryStore::Zip(_) | EntryStore::Compressed(_) | EntryStore::Lha(_) | EntryStore::Iso(_) => {
+                vec![None; files.len()]
+            }
         }
     }
 
@@ -235,6 +240,7 @@ impl EntryStore {
             EntryStore::Lha(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::Cab(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::Rar(store) => store.open_read(inner, length, source, password, runtime),
+            EntryStore::Iso(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
         }
     }
 
@@ -282,7 +288,7 @@ impl EntryStore {
             // Random-access, or a single compressed file (one member, whose
             // per-entry read is already the one pass): no one-pass producer.
             // Dropping `sink` closes the channel, so the reader yields no members.
-            EntryStore::Zip(_) | EntryStore::Lha(_) | EntryStore::Compressed(_) => drop(sink),
+            EntryStore::Zip(_) | EntryStore::Lha(_) | EntryStore::Compressed(_) | EntryStore::Iso(_) => drop(sink),
         }
         reader
     }
@@ -435,6 +441,12 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::Cab(super::cab::CabStore::new(layout, members))))
             }
+            ArchiveFormat::Iso => {
+                let (entries, ends_early) = super::iso::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|files| EntryStore::Iso(super::iso::IsoStore::new(files)))
+                    .ending_early(ends_early))
+            }
             ArchiveFormat::Compressed(compression) => {
                 let parsed = super::compressed::parse(source, compression, outer)?;
                 let exact = parsed.size_is_exact;
@@ -524,7 +536,8 @@ impl ArchiveIndex {
             | EntryStore::SevenZ(_)
             | EntryStore::Compressed(_)
             | EntryStore::Lha(_)
-            | EntryStore::Cab(_) => &[],
+            | EntryStore::Cab(_)
+            | EntryStore::Iso(_) => &[],
         }
     }
 

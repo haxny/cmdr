@@ -50,6 +50,9 @@ pub enum ArchiveFormat {
     /// hops header to header and a member reads on its own: random-access, like
     /// a zip.
     Lha,
+    /// A disc image (`.iso`; read-only): ISO 9660 with Joliet or Rock Ridge
+    /// names, or UDF. A file is a run of ranges on the disc, so it reads on its own.
+    Iso,
     /// A Windows cabinet file (`.cab`; read-only). Its files share their FOLDER's
     /// one compressed stream (MSZIP, LZX, or Quantum carry state across it), so
     /// reading a file decodes its folder from the start: sequential, like a solid
@@ -158,6 +161,7 @@ impl ArchiveFormat {
             ArchiveFormat::SevenZ => "7z",
             ArchiveFormat::Lha => "lzh",
             ArchiveFormat::Cab => "cab",
+            ArchiveFormat::Iso => "iso",
             ArchiveFormat::Compressed(Compression::Gzip) => "gz",
             ArchiveFormat::Compressed(Compression::Bzip2) => "bz2",
             ArchiveFormat::Compressed(Compression::Xz) => "xz",
@@ -187,6 +191,8 @@ impl ArchiveFormat {
             // Every member's header records where its data ends, so the index
             // seeks past what it doesn't need and a member decodes on its own.
             ArchiveFormat::Lha => false,
+            // Every file is its own ranges on the disc.
+            ArchiveFormat::Iso => false,
             // A cabinet's files share their folder's compressed stream, which
             // carries the decoder's state from its first block to its last.
             ArchiveFormat::Cab => true,
@@ -212,6 +218,7 @@ impl ArchiveFormat {
             | ArchiveFormat::Tar(_)
             | ArchiveFormat::Lha
             | ArchiveFormat::Cab
+            | ArchiveFormat::Iso
             | ArchiveFormat::Compressed(_)
             | ArchiveFormat::Rar => crate::app_path::Namer::Bytes,
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
@@ -368,6 +375,7 @@ pub(crate) const SUFFIXES: &[(&str, ArchiveFormat)] = &[
     (".lzh", ArchiveFormat::Lha),
     (".lha", ArchiveFormat::Lha),
     (".cab", ArchiveFormat::Cab),
+    (".iso", ArchiveFormat::Iso),
     (".rar", ArchiveFormat::Rar),
     // Comic book archives: a renamed RAR, 7z, tar, or zip. A `.cbz` is a zip
     // its owner assembled from images, so it's as writable as one.

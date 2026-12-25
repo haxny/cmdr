@@ -50,6 +50,14 @@ pub(crate) const RAR5_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0
 /// The RAR 4 (1.5–4.x) signature.
 pub(crate) const RAR4_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00];
 
+/// How many leading bytes `format`'s magic check reads.
+pub(crate) const fn magic_prefix_len(format: ArchiveFormat) -> usize {
+    match format {
+        ArchiveFormat::Iso => super::read::ISO_MAGIC_PREFIX_LEN,
+        _ => ARCHIVE_MAGIC_PREFIX_LEN,
+    }
+}
+
 /// Whether `header` (a file's first bytes, ideally [`ARCHIVE_MAGIC_PREFIX_LEN`]
 /// long) carries the magic signature for `format`. Short slices simply fail to
 /// match (never panic), so a truncated read declines the route rather than
@@ -77,6 +85,8 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // `MSCF`, the zero field after it, and major version 1. A
         // self-extracting `.exe` cabinet isn't routed.
         ArchiveFormat::Cab => super::read::starts_a_cab_header(header),
+        // The first volume descriptor's identifier, 32 KB in ([`magic_prefix_len`]).
+        ArchiveFormat::Iso => super::read::starts_a_disc_image(header),
         ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
         // RAR 5 (`Rar!\x1a\x07\x01\x00`) or RAR 4 (`Rar!\x1a\x07\x00`). RAR 1.4's
         // `RE~^` is deliberately absent: nothing here reads it.
@@ -232,7 +242,7 @@ pub(crate) fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> 
     sniff_verdict(
         format,
         online_only,
-        || read_prefix(path, ARCHIVE_MAGIC_PREFIX_LEN),
+        || read_prefix(path, magic_prefix_len(format)),
         path,
     )
 }

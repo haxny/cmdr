@@ -47,6 +47,7 @@ mod extract;
 mod fits;
 mod format;
 mod index;
+mod iso;
 mod lha;
 mod lha_codec;
 mod lha_header;
@@ -105,6 +106,7 @@ mod zip_large_deflate_test;
 
 pub(crate) use cab_header::starts_a_cab_header;
 pub(crate) use format::{DecodedHead, decode_head};
+pub(crate) use iso::{ISO_MAGIC_PREFIX_LEN, starts_a_disc_image};
 // The RAR header fuzzing body and the cheap KDF's switch, for the crate-root
 // `fuzzing` seam.
 #[cfg(feature = "fuzzing")]

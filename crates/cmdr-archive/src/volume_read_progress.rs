@@ -89,6 +89,7 @@ fn reads_whole_file(format: ArchiveFormat) -> bool {
         | ArchiveFormat::Ooxml
         | ArchiveFormat::SevenZ
         | ArchiveFormat::Lha
+        | ArchiveFormat::Iso
         | ArchiveFormat::Cab
         | ArchiveFormat::Compressed(_)
         | ArchiveFormat::Rar => false,
