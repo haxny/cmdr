@@ -5,8 +5,8 @@ example**: writing `cmdr-ftp`? Read `DETAILS.md` § "The pattern, for the next b
 
 Two layers: a `Volume`-free **reading core** (`src/read/CLAUDE.md`) that parses an archive into a synthetic tree, and
 **`ArchiveVolume`** (`src/volume.rs`), the only place its archive-native types map onto `FileEntry` / `VolumeError`. Zip
-browses, extracts, **writes**; every other format (tar, 7z, LZH, cab, RAR, OOXML, a single `.gz`, `.zfo`, Datovka `.db`)
-is **read-only**.
+browses, extracts, **writes**; every other format (tar, 7z, LZH, cab, RAR, `.iso`, OOXML, a single `.gz`, `.zfo`,
+Datovka `.db`) is **read-only**.
 
 ## Module map
 

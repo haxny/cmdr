@@ -39,6 +39,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.lzh',
   '.lha',
   '.cab',
+  '.iso',
   '.rar',
   // An ISDS data-box message: a CMS container shown as a small read-only folder.
   '.zfo',

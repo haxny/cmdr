@@ -120,6 +120,7 @@ pub(super) enum EntryStore {
     Compressed(super::compressed::CompressedStore),
     Lha(super::lha::LhaStore),
     Cab(super::cab::CabStore),
+    Iso(super::iso::IsoStore),
     Rar(super::rar::RarStore),
     Zfo(super::zfo::ZfoStore),
     /// A Datovka message database: the folders under each message are read on demand.
@@ -142,6 +143,7 @@ impl EntryStore {
             | EntryStore::SevenZ(_)
             | EntryStore::Lha(_)
             | EntryStore::Cab(_)
+            | EntryStore::Iso(_)
             | EntryStore::Zfo(_)
             | EntryStore::Datovka(_) => Some(size.unwrap_or(0)),
         }
@@ -163,6 +165,7 @@ impl EntryStore {
             EntryStore::Zip(_)
             | EntryStore::Compressed(_)
             | EntryStore::Lha(_)
+            | EntryStore::Iso(_)
             | EntryStore::Zfo(_)
             | EntryStore::Datovka(_) => None,
         }
@@ -196,6 +199,7 @@ impl EntryStore {
             EntryStore::Compressed(store) => store.open_read(inner, length, source, runtime),
             EntryStore::Lha(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::Cab(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
+            EntryStore::Iso(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             EntryStore::Rar(store) => store.open_read(inner, length, source, password, runtime),
             EntryStore::Zfo(store) => store.open_read(inner, length.unwrap_or(0), source, runtime),
             // The store holds the database itself; the byte source was only for the open.
@@ -233,6 +237,7 @@ impl EntryStore {
             // Dropping `sink` closes the channel, so the reader yields no members.
             EntryStore::Zip(_)
             | EntryStore::Lha(_)
+            | EntryStore::Iso(_)
             | EntryStore::Compressed(_)
             | EntryStore::Zfo(_)
             | EntryStore::Datovka(_) => drop(sink),
@@ -366,6 +371,11 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::Lha(super::lha::LhaStore::new(members))))
             }
+            ArchiveFormat::Iso => {
+                let (entries, _ends_early) = super::iso::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|files| EntryStore::Iso(super::iso::IsoStore::new(files))))
+            }
             ArchiveFormat::Cab => {
                 let (entries, layout) = super::cab::parse(source.as_ref())?;
                 Ok(build_index(entries, SidecarLayout::None)?
@@ -486,6 +496,7 @@ impl ArchiveIndex {
             | EntryStore::Compressed(_)
             | EntryStore::Lha(_)
             | EntryStore::Cab(_)
+            | EntryStore::Iso(_)
             | EntryStore::Rar(_)
             | EntryStore::Zfo(_)
             | EntryStore::Datovka(_) => None,
@@ -505,6 +516,7 @@ impl ArchiveIndex {
             | EntryStore::Compressed(_)
             | EntryStore::Lha(_)
             | EntryStore::Cab(_)
+            | EntryStore::Iso(_)
             | EntryStore::Zfo(_)
             | EntryStore::Datovka(_) => &[],
         }

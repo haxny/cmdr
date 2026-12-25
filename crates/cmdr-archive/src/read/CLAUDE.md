@@ -21,6 +21,7 @@ the `Volume` trait, capability flags, and any write path.
 - `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
   decode-once bulk extract for sequential formats.
 - `sidecars.rs`: each format's AppleDouble sidecars and the xattrs they carry.
+- `iso.rs` (+ `iso/{ecma119,udf}.rs`): disc images, DETAILS § "Disc images".
 - `rar/CLAUDE.md`: RAR. `zfo.rs`, `datovka.rs`: `.zfo` and Datovka database folders.
 - `name.rs`: `sanitize_entry_name`, the Zip Slip defense, Kani-proven (`name/proofs.rs`). `cache.rs`:
   `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).

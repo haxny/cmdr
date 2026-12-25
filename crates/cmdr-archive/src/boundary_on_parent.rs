@@ -13,7 +13,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPathBuf};
 use cmdr_fs::archive_format::archive_boundary_candidate_at;
 use cmdr_fs::volume::Volume;
 
-use super::boundary::{ARCHIVE_MAGIC_PREFIX_LEN, bytes_match_archive_magic, confirms_on_disk, format_at};
+use super::boundary::{bytes_match_archive_magic, confirms_on_disk, format_at, magic_prefix_len};
 
 /// The boundary confirm for a path on `parent`: the `(archive_path, inner_path)`
 /// split when `path` crosses into a CONFIRMED archive (the archive file itself
@@ -61,7 +61,7 @@ pub async fn confirm_remote_archive_boundary(parent: &dyn Volume, archive_path: 
     let Some(format) = format_at(archive_path) else {
         return false;
     };
-    match parent.read_range(archive_path, 0, ARCHIVE_MAGIC_PREFIX_LEN).await {
+    match parent.read_range(archive_path, 0, magic_prefix_len(format)).await {
         Ok(bytes) => bytes_match_archive_magic(format, &bytes),
         // Can't sniff: route, and let the archive layer refuse typed.
         Err(_) => true,

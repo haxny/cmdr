@@ -64,9 +64,11 @@ libfuzzer_sys::fuzz_target!(
     let Some((&selector, archive)) = data.split_first() else {
         return;
     };
-    let choice = usize::from(selector & !PASSWORD_BIT) % (FORMATS.len() + COMPRESSED_NAMES.len());
+    let choice = usize::from(selector & !PASSWORD_BIT) % (FORMATS.len() + COMPRESSED_NAMES.len() + 1);
     let (format, name) = match FORMATS.get(choice) {
         Some(format) => (*format, "fuzzed.archive"),
+        // Last, so the selectors the committed seeds use keep their formats.
+        None if choice == FORMATS.len() + COMPRESSED_NAMES.len() => (ArchiveFormat::Iso, "fuzzed.iso"),
         None => {
             let name = COMPRESSED_NAMES[choice - FORMATS.len()];
             (format_for_name(name).expect("a compressed suffix"), name)
