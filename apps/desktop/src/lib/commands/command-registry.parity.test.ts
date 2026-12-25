@@ -204,6 +204,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.rename': 'Rename',
   'file.multiRename': 'Multi-rename',
   'file.editTags': 'Edit tags',
+  'file.sendToPlayer': 'Send to player',
   'file.changeAttributes': 'Change attributes…',
   'file.synchronizeFolders': 'Synchronize folders…',
   'synchronizeFolders.copyToRight': 'Copy from left to right',
@@ -358,6 +359,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'file.multiRename':
     'Renames the selected files (or the file under the cursor) with a name mask, counter, and search & replace',
   'file.editTags': 'Opens the selected audio files’ tags in their own window',
+  'file.sendToPlayer': 'Open the selected files and folders in your audio player',
   'file.changeAttributes':
     'Changes the permissions or attributes of the selected items (or the item under the cursor), and optionally of everything inside the selected folders',
   'file.synchronizeFolders':

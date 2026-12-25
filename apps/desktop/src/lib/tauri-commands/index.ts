@@ -1552,6 +1552,7 @@ export {
   releaseTagsSession,
   reopenForTags,
   openTagsSession,
+  sendSelectionToPlayer,
   onTagsSelectAll,
   onTagsDeselectAll,
   onTagsMenuKey,

@@ -249,6 +249,7 @@ export const COMMAND_IDS = [
   'file.rename',
   'file.multiRename',
   'file.editTags',
+  'file.sendToPlayer',
   'file.changeAttributes',
   'file.synchronizeFolders',
   // Keys the Multi-rename sheet answers itself

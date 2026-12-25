@@ -281,6 +281,17 @@ export const fileListCommands: CommandSource[] = [
     paletteCondition: 'tagEditorOn',
   },
   {
+    // ⌥F3, next to F3 (view): hands the selection, files and folders, to the player the Tags window uses.
+    id: 'file.sendToPlayer',
+    nameKey: 'commands.fileSendToPlayer.label',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    shortcuts: macOnly('⌥F3'),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.fileSendToPlayer.description',
+    keywords: ['foobar2000', 'play', 'audio player', 'open with'],
+  },
+  {
     // Total Commander's Change attributes (Alt+A there, the menu's accelerator). ⌃A on macOS, like ⌃M;
     // off macOS Alt+Shift+A: Ctrl+Alt is AltGr on many layouts, and Ctrl+Shift+A is Deselect all.
     // ⌃A is Cocoa's line start in a text field, so it stays a file-list key, ❌ never a dialog one.

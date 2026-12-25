@@ -787,6 +787,28 @@
   "@commands.fileMultiRename.description": {
     "description": "Longer help text for \"Multi-rename\", shown as a secondary line in the command palette."
   },
+  "commands.fileSendToPlayer.label": "Send to player",
+  "@commands.fileSendToPlayer.label": {
+    "description": "Command name: hand the selected files and folders to the chosen audio player app."
+  },
+  "commands.fileSendToPlayer.description": "Open the selected files and folders in your audio player",
+  "@commands.fileSendToPlayer.description": { "description": "Command palette description of Send to player." },
+  "commands.fileSendToPlayer.sent": "Sent to your player: {countText}",
+  "@commands.fileSendToPlayer.sent": {
+    "description": "Toast after sending. {countText} is the formatted number of items."
+  },
+  "commands.fileSendToPlayer.fellBack": "Your player isn't installed, so each item opened in its default app",
+  "@commands.fileSendToPlayer.fellBack": { "description": "Toast when the chosen player app is missing." },
+  "commands.fileSendToPlayer.notOnDisk": "Only files on a disk or a mounted share can go to a player",
+  "@commands.fileSendToPlayer.notOnDisk": {
+    "description": "Toast in a pane showing a phone or an archive."
+  },
+  "commands.fileSendToPlayer.selectionChanged": "The selection changed. Press the key again.",
+  "@commands.fileSendToPlayer.selectionChanged": {
+    "description": "Toast when the file list changed between the key press and the send."
+  },
+  "commands.fileSendToPlayer.failed": "The player didn't start",
+  "@commands.fileSendToPlayer.failed": { "description": "Toast when the player app couldn't start." },
   "commands.fileEditTags.label": "Edit tags",
   "@commands.fileEditTags.label": {
     "description": "Command name in the command palette and Keyboard shortcuts list: opens the tag editor window (artist, album, title, track numbers, cover) for the selected audio files. Only works when the opt-in tag editor setting is on."

@@ -121,6 +121,7 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'pane.quickFilter',
   'file.multiRename',
   'file.editTags',
+  'file.sendToPlayer',
   'file.changeAttributes',
   'file.synchronizeFolders',
   'file.view',

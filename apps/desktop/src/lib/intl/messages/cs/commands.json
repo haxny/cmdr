@@ -636,6 +636,13 @@
   "@commands.fileMultiRename.description": {
     "sourceHash": "d3a52f1"
   },
+  "commands.fileSendToPlayer.label": "Poslat do přehrávače",
+  "commands.fileSendToPlayer.description": "Otevřít vybrané soubory a složky v přehrávači zvuku",
+  "commands.fileSendToPlayer.sent": "Posláno do přehrávače: {countText}",
+  "commands.fileSendToPlayer.fellBack": "Vybraný přehrávač není nainstalovaný, položky se otevřely ve výchozích aplikacích",
+  "commands.fileSendToPlayer.notOnDisk": "Do přehrávače lze poslat jen soubory z disku nebo připojeného sdílení",
+  "commands.fileSendToPlayer.selectionChanged": "Výběr se změnil. Stiskni klávesu znovu.",
+  "commands.fileSendToPlayer.failed": "Přehrávač se nespustil",
   "commands.fileEditTags.label": "Upravit tagy",
   "@commands.fileEditTags.label": {
     "sourceHash": "4687da8"

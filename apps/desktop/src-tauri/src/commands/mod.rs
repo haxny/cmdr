@@ -63,6 +63,7 @@ pub mod state_recovery;
 // `Cmdr > Services` has no counterpart off macOS, so there's no stub either: the
 // frontend's wrapper no-ops elsewhere (`tauri-commands/app-state.ts`).
 pub mod s3;
+pub mod send_to_player;
 #[cfg(target_os = "macos")]
 pub mod services_menu;
 pub mod settings;

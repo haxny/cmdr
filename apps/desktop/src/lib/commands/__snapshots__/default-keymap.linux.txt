@@ -107,6 +107,7 @@ pane.commandLine	Ctrl+L
 pane.quickFilter	Ctrl+S
 file.multiRename	Ctrl+M
 file.editTags	
+file.sendToPlayer	
 file.changeAttributes	Alt+Shift+A
 file.synchronizeFolders	Alt+Shift+F5
 file.view	F3

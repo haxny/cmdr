@@ -91,6 +91,13 @@ pub(crate) fn plan_for_tags(
     })
 }
 
+impl TagsPlan {
+    /// The volume and the selected rows, for a caller that hands the files on without reading them.
+    pub(crate) fn into_selection(self) -> (String, Vec<FileEntry>) {
+        (self.volume_id, self.entries)
+    }
+}
+
 /// The handshake between a walk and the caller waiting for it, so a timeout and a stored session never
 /// pass each other: the walk stores its session only while the state is still `Running`, and a caller
 /// that gives up after the walk stored it closes that session itself.

@@ -6,6 +6,7 @@ import {
   commands,
   events,
   type AppChoice,
+  type SendToPlayerOutcome,
   type ApplyRequest,
   type ContentKind,
   type CoverCandidate,
@@ -349,6 +350,17 @@ export async function tagPlayerChoices(sessionId: string, player: string): Promi
 /** Asks the user for a player app with the system's open panel; `null` when they cancel. */
 export async function chooseTagPlayer(): Promise<TagEditorResult<AppChoice | null>> {
   return result(await commands.chooseTagPlayer())
+}
+
+/** Opens the listing's selected rows in the app `player` names. */
+export async function sendSelectionToPlayer(
+  listingId: string,
+  includeHidden: boolean,
+  selectedIndices: number[] | null,
+  expectedSequence: number,
+  player: string,
+): Promise<SendToPlayerOutcome> {
+  return await commands.sendSelectionToPlayer(listingId, includeHidden, selectedIndices, expectedSequence, player)
 }
 
 /** A Multi-Rename answer for the Tags window's session calls. */

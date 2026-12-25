@@ -488,6 +488,7 @@ export const notInDemo = {
   tagPlayerChoices: TAGS,
   chooseTagPlayer: TAGS,
   openTagsInPlayer: TAGS,
+  sendSelectionToPlayer: TAGS,
   tagTrackAudioUrl: TAGS,
   releaseTagTrackAudio: TAGS,
   tagsNativeEdit: TAGS,

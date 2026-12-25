@@ -47,6 +47,7 @@ import { forgetResticPassword } from '#lib/file-explorer/restic/forget-password.
 import type { CommandArgs } from '#lib/commands/index.js'
 import { detached } from './detached'
 import { openTagsForSelection } from '#lib/multi-rename/tag-editor/open-tags.js'
+import { sendSelectionToPlayer } from '#lib/file-explorer/operations/send-to-player.js'
 import { forgetServerInView, openAddServer } from './servers-handlers'
 import { confirmDialogForMcp } from '../mcp-dialog-confirm'
 import type { CommandHandlerContext, CommandHandlerRecord } from './types'
@@ -218,6 +219,11 @@ export const fileHandlers = {
   // Fork: a no-op with the `multiRename.tagEditor` setting off or nothing selected (`open-tags.ts`).
   'file.editTags': ({ explorerRef }) => {
     detached(openTagsForSelection(explorerRef))
+  },
+
+  // Fork: the selection goes to the Tags window's player (`send-to-player.ts`).
+  'file.sendToPlayer': ({ explorerRef }) => {
+    detached(sendSelectionToPlayer(explorerRef))
   },
 
   'file.changeAttributes': ({ explorerRef, dispatchArgs }) => {

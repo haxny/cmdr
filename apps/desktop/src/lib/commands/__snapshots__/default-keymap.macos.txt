@@ -111,6 +111,7 @@ pane.quickFilter	⌃S
 pane.filterByTag	
 file.multiRename	⌃M
 file.editTags	⌘⇧E
+file.sendToPlayer	⌥F3
 file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5
 file.view	F3
