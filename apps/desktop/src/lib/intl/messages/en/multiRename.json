@@ -2907,6 +2907,10 @@
   "@multiRename.tags.compare.open": {
     "description": "Button in the Tags window that shows its files beside the other pane’s."
   },
+  "multiRename.tags.compare.opening": "Reading the other side…",
+  "@multiRename.tags.compare.opening": {
+    "description": "Tags window status line while the files of the other pane are read for the compare view."
+  },
   "multiRename.tags.compare.back": "Back",
   "@multiRename.tags.compare.back": {
     "description": "Button leaving the compare view."

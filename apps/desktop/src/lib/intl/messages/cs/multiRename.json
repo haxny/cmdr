@@ -2338,6 +2338,7 @@
   "multiRename.tags.toRename.writeFirst": "Nejdřív zapiš nebo zahoď změny tagů, pak přepni na hromadné přejmenování.",
   "multiRename.tags.toRename.failed": "Soubory se nepodařilo předat. Otevři hromadné přejmenování ze seznamu souborů.",
   "multiRename.tags.compare.open": "Porovnat s druhým panelem",
+  "multiRename.tags.compare.opening": "Načítám druhou stranu…",
   "multiRename.tags.compare.back": "Zpět",
   "multiRename.tags.compare.keys": "↑↓ pohyb · mezerník označí · {option}mezerník přehraje · {option}A / {option}B poslech · {option}→ / {option}← kopírování · Esc zpět",
   "multiRename.tags.compare.copyField": "Kopírovat pole",

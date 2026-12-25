@@ -70,9 +70,11 @@
         onHandedToRename?: () => void
         /** Show these files beside the other pane's (`CompareView`). */
         onCompare?: () => void
+        /** The other side is being read for the compare view: what to say meanwhile. */
+        compareStatus?: string | null
     }
 
-    const { state: tags, onHandedToRename, onCompare }: Props = $props()
+    const { state: tags, onHandedToRename, onCompare, compareStatus = null }: Props = $props()
 
     /** The selected tracks; the tools work on these alone. Created once per mount, synced on every view change. */
     const selection = createTrackSelection()
@@ -652,7 +654,7 @@
         {/if}
         <div class="to-rename">
             {#if onCompare}
-                <Button size="mini" onclick={onCompare}>{tString('multiRename.tags.compare.open')}</Button>
+                <Button size="mini" disabled={compareStatus !== null} onclick={onCompare}>{tString('multiRename.tags.compare.open')}</Button>
             {/if}
             <Button size="mini" onclick={() => { runCommand('tags.toRename') }}>{tString('multiRename.tags.toRename.button')}</Button>
         </div>
@@ -686,6 +688,9 @@
             {/if}
             {#if notice !== null}
                 {@render line(notice, 'status')}
+            {/if}
+            {#if compareStatus !== null}
+                {@render textLine(compareStatus, 'status')}
             {/if}
             {#if view.drafts > 0}
                 <div class="drafts">

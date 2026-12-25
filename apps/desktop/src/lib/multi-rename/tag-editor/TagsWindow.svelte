@@ -39,6 +39,7 @@
     import { createTagEditorState, type TagEditorState } from './tag-editor-state.svelte'
     import CompareView from './CompareView.svelte'
     import { askForCompareSide, giveBackCompareSide } from './compare-request'
+    import { createTagProgress } from './tag-progress.svelte'
     import { addToast } from '#lib/ui/toast/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import {
@@ -133,10 +134,17 @@
     /** The compare view's second side, a session this window holds until it leaves the view. */
     let other = $state.raw<TagEditorState | null>(null)
     let askingForOther = false
+    /** What the other side's read says while it runs (a folder on a share takes seconds); `null` when none runs. */
+    let otherProgress = $state.raw<{ readonly text: string | null } | null>(null)
+    const compareStatus = $derived(
+        otherProgress === null ? null : (otherProgress.text ?? tString('multiRename.tags.compare.opening')),
+    )
 
     async function startCompare(): Promise<void> {
         if (askingForOther || other !== null) return
         askingForOther = true
+        otherProgress = { text: null }
+        let stopListening = (): void => {}
         try {
             const reply = await askForCompareSide()
             if (!reply.ok) {
@@ -144,6 +152,9 @@
                 addToast(tString(key), { level: 'warn' })
                 return
             }
+            const progress = createTagProgress(reply.sessionId)
+            stopListening = progress.listen()
+            otherProgress = progress
             const state = createTagEditorState(reply.sessionId)
             await state.open()
             if (ended) {
@@ -153,6 +164,8 @@
             }
             other = state
         } finally {
+            stopListening()
+            otherProgress = null
             askingForOther = false
         }
     }
@@ -243,5 +256,5 @@
 {#if other}
     <CompareView a={tags} b={other} onBack={() => void leaveCompare()} />
 {:else}
-    <TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} onCompare={() => void startCompare()} />
+    <TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} onCompare={() => void startCompare()} {compareStatus} />
 {/if}
