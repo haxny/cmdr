@@ -30,6 +30,7 @@ mod bridge;
 mod byte_search;
 mod byte_seek;
 // Compare by content (#1135): a desktop window, so native only.
+mod book_document;
 #[cfg(not(target_family = "wasm"))]
 pub mod compare;
 pub mod content_kind;

@@ -2287,7 +2287,9 @@ version = "0.0.0"
 dependencies = [
  "ammonia",
  "arc-swap",
+ "base64 0.23.1",
  "cmdr-fs",
+ "cmdr-zfo",
  "encoding_rs",
  "getrandom 0.4.4",
  "image",
@@ -2296,6 +2298,7 @@ dependencies = [
  "notify-debouncer-full",
  "proptest",
  "pulldown-cmark",
+ "quick-xml 0.42.0",
  "rand 0.10.5",
  "regex",
  "serde",
@@ -2308,6 +2311,7 @@ dependencies = [
  "url",
  "urlencoding",
  "uuid",
+ "zip",
 ]
 
 [[package]]

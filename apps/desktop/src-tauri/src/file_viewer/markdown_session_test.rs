@@ -228,3 +228,32 @@ fn a_document_inside_a_zip_renders_with_the_pictures_beside_it() {
     assert_eq!(picture.mime, "image/png");
     viewer().close_session(&opened.session_id).unwrap();
 }
+
+#[test]
+fn an_epub_opens_in_the_rendered_view() {
+    let dir = TestDir::new("epub_open");
+    let path = dir.join("book.epub");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for (name, text) in [
+        (
+            "META-INF/container.xml",
+            r#"<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>"#,
+        ),
+        (
+            "b.opf",
+            r#"<package><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>"#,
+        ),
+        ("a.xhtml", "<body><p>Once upon a time</p></body>"),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    let path = app_path_of_native(&path);
+
+    let opened = viewer().open_session(&path, "root").expect("opens");
+    assert_eq!(opened.kind, ViewerContentKind::Markdown);
+    let rendered = viewer().render_markdown_session(&opened.session_id).expect("renders");
+    assert!(rendered.html.contains("Once upon a time"), "{}", rendered.html);
+    viewer().close_session(&opened.session_id).unwrap();
+}

@@ -17,6 +17,7 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 
 use super::Viewer;
+use super::book_document::{BookKind, book_kind, render_book};
 
 use super::content_kind::{
     CLASSIFY_HEAD_LEN, MARKDOWN_RENDER_CAP_BYTES, ViewerContentKind, is_markdown_extension, is_renderable_markdown,
@@ -49,11 +50,25 @@ pub struct MarkdownRender {
 pub(super) fn is_markdown(requested: &AppPath, opened: &OpenedFile) -> bool {
     let ext = requested.extension().map(AppName::wire);
     let ext = ext.as_deref();
+    if book_of(requested, opened).is_some() {
+        return true;
+    }
     if !is_markdown_extension(ext) {
         return false;
     }
     let head = read_head(opened.source.as_ref(), opened.total_bytes, CLASSIFY_HEAD_LEN).unwrap_or_default();
     is_renderable_markdown(&head, ext, opened.total_bytes)
+}
+
+/// The e-book or message `opened` is, which the same rendered view shows. Reads the head only
+/// for a file with such a name.
+fn book_of(requested: &AppPath, opened: &OpenedFile) -> Option<BookKind> {
+    let ext = requested.extension().map(AppName::wire)?;
+    if !ext.eq_ignore_ascii_case("epub") && !ext.eq_ignore_ascii_case("zfo") {
+        return None;
+    }
+    let head = read_head(opened.source.as_ref(), opened.total_bytes, CLASSIFY_HEAD_LEN).ok()?;
+    book_kind(Some(&ext), &head)
 }
 
 /// What a Markdown open hands over: the file as the text path would have opened it.
@@ -136,6 +151,12 @@ impl Viewer {
             let document = markdown_of(session, session_id)?;
             (document, session.open_file()?)
         };
+        if let Some(kind) = document.path().and_then(|path| book_of(path, &opened)) {
+            return Ok(MarkdownRender {
+                html: render_book(kind, &opened),
+                has_remote_images: false,
+            });
+        }
         let text = read_document(&opened)?;
         let volume_root = self.volume_root(document.volume_id(), document.path());
 

@@ -32,6 +32,11 @@ regex = "1"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 ammonia = "4.2.5"
 url = "2"
+# The rendered view of e-books (a zip of XHTML described by XML) and of data-box messages.
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+base64 = "0.23.0"
+cmdr-zfo = { path = "../cmdr-zfo" }
 urlencoding = "2"
 # Media tokens (128-bit, CSPRNG) and session ids.
 rand = "0.10"
@@ -67,6 +72,7 @@ similar = { version = "3.2.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+cmdr-zfo = { path = "../cmdr-zfo", features = ["testing"] }
 tempfile = "3"
 proptest = "1.12.0"
 # `preserve_order`: the wire pins read answers back through `serde_json::Value`, which must

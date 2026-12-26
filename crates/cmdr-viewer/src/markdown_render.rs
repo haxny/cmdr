@@ -33,6 +33,8 @@ pub(super) enum ImageMarker {
     Remote(String),
     /// An inline `data:image/…` source, kept as written.
     Inline,
+    /// An image the renderer read itself (one inside an e-book): the `data:` URI that replaces the source.
+    Embedded(String),
     /// Not loaded: an absolute path, `file:`, another scheme, or no source at all.
     Blocked,
 }
@@ -42,7 +44,7 @@ impl ImageMarker {
         match self {
             Self::Local(token) => Some(format!("local:{token}")),
             Self::Remote(token) => Some(format!("remote:{token}")),
-            Self::Inline => None,
+            Self::Inline | Self::Embedded(_) => None,
             Self::Blocked => Some("blocked".to_string()),
         }
     }
@@ -63,6 +65,11 @@ pub(super) fn render_markdown(source: &str, image: impl Fn(&str) -> ImageMarker 
         with_heading_ids(Parser::new_ext(source, markdown_options())),
     );
     sanitizer(image).clean(&unsafe_html).to_string()
+}
+
+/// Sanitizes HTML that didn't come from Markdown (an e-book chapter) with the same allowlist.
+pub(super) fn sanitize_html(unsafe_html: &str, image: impl Fn(&str) -> ImageMarker + Send + Sync + 'static) -> String {
+    sanitizer(image).clean(unsafe_html).to_string()
 }
 
 /// GitHub's flavor, minus anything that rewrites the author's text (smart punctuation)
@@ -184,12 +191,16 @@ fn sanitizer(image: impl Fn(&str) -> ImageMarker + Send + Sync + 'static) -> amm
     builder.attribute_filter(move |element, attribute, value| match (element, attribute) {
         ("img", "src") => {
             let marker = image(value);
-            let keep = matches!(marker, ImageMarker::Inline);
+            let kept = match &marker {
+                ImageMarker::Inline => Some(Cow::from(value.to_string())),
+                ImageMarker::Embedded(data) => Some(Cow::from(data.clone())),
+                _ => None,
+            };
             *pending.lock_ignore_poison() = match marker.attribute_value() {
                 Some(marker) => PendingImage::Marker(marker),
                 None => PendingImage::KeepSource,
             };
-            keep.then(|| value.into())
+            kept
         }
         ("img", IMAGE_MARKER_ATTRIBUTE) => {
             match std::mem::replace(&mut *pending.lock_ignore_poison(), PendingImage::NoSource) {
