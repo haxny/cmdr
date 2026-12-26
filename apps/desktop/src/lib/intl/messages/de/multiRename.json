@@ -2388,6 +2388,18 @@
   "@multiRename.tags.compare.back": {
     "sourceHash": "76900f1"
   },
+  "multiRename.tags.compare.mono": "mono",
+  "@multiRename.tags.compare.mono": {
+    "sourceHash": "d7de34b"
+  },
+  "multiRename.tags.compare.stereo": "stereo",
+  "@multiRename.tags.compare.stereo": {
+    "sourceHash": "b526aec"
+  },
+  "multiRename.tags.compare.channels": "{count} channels",
+  "@multiRename.tags.compare.channels": {
+    "sourceHash": "c183320"
+  },
   "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}→ / {option}← point the arrows · {option}{erase} no copy · {apply} copy by arrows · {option}Space play · {option}A / {option}B listen · Esc back",
   "@multiRename.tags.compare.keys": {
     "sourceHash": "a559e78"

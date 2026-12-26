@@ -22,7 +22,9 @@ export interface CompareRequest {
   from: string
 }
 
-export type CompareReply = { ok: true; sessionId: string } | { ok: false; reason: 'noFiles' | 'failed' }
+export type CompareReply =
+  | { ok: true; sessionId: string; pane?: 'left' | 'right' }
+  | { ok: false; reason: 'noFiles' | 'failed' }
 
 export async function askForCompareSide(): Promise<CompareReply> {
   const from = getCurrentWindow().label
@@ -69,7 +71,7 @@ async function openSide(target: TagsSelection): Promise<CompareReply | null> {
     await giveBackCompareSide(sessionId)
     return null
   }
-  return { ok: true, sessionId }
+  return target.pane === undefined ? { ok: true, sessionId } : { ok: true, sessionId, pane: target.pane }
 }
 
 /** The main window's half. `targets` in order of preference: the other pane, then the focused one. */

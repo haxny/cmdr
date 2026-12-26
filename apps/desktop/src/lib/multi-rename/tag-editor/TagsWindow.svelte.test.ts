@@ -66,6 +66,7 @@ const VIEW = {
       track: null,
       title: null,
       durationMs: null,
+      quality: null,
       changed: false,
       readError: null,
     },

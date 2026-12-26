@@ -36,6 +36,8 @@ export interface TagsSelection {
   selectedIndices: number[] | null
   expectedSequence: number
   nothingSelected: boolean
+  /** Which pane it was taken from, when a comparison needs to keep the panes' sides. */
+  pane?: 'left' | 'right'
 }
 
 /** Why `file.editTags` does nothing: the setting is off, or there is no selection and no cursor row (`..`, an empty pane, a pane with no listing). */

@@ -22,12 +22,14 @@ use serde::{Deserialize, Serialize};
 
 pub use super::error::TagEditorError;
 pub use super::file_changes::changes;
+use super::view::AudioQuality;
+use cmdr_tags::AudioInfo;
 pub(super) use cmdr_tags::Fingerprint;
 use cmdr_tags::shared::{CoverEdit, Edit, apply_edits};
 use cmdr_tags::tools::{TagTool, ToolContext, apply_tool_in};
 use cmdr_tags::{
     FileTags, KindRemoval, NamePattern, TagError, TagField, compile_pattern, format_of, has_damaged_cover_marker,
-    normalize_for, read_duration, read_tags,
+    normalize_for, read_audio_info, read_tags,
 };
 
 use super::drafts::{self, DraftState};
@@ -105,6 +107,7 @@ pub(super) struct Loaded {
     pub disk: FileTags,
     pub edited: FileTags,
     pub duration_ms: Option<u64>,
+    pub quality: Option<AudioQuality>,
     /// The key of `edited`'s cover ([`cover_key`]), so a view build never hashes a cover.
     pub cover_key: Option<u64>,
     /// Taken just BEFORE the read, so a change during the read shows as a change. `None` when
@@ -194,6 +197,18 @@ fn read_entry(path: &Path) -> Entry {
     read_entry_from(&Source::Local, "", path)
 }
 
+/// The playing time and quality of a file from what lofty read of it, and its size.
+pub(super) fn audio_facts(info: Option<AudioInfo>, size_bytes: Option<u64>) -> (Option<u64>, Option<AudioQuality>) {
+    let duration_ms = info.map(|info| u64::try_from(info.duration.as_millis()).unwrap_or(u64::MAX));
+    let quality = AudioQuality {
+        bitrate_kbps: info.and_then(|info| info.bitrate_kbps),
+        sample_rate_hz: info.and_then(|info| info.sample_rate_hz),
+        channels: info.and_then(|info| info.channels),
+        size_bytes,
+    };
+    (duration_ms, Some(quality))
+}
+
 /// [`read_entry`] from wherever the session's files are.
 fn read_entry_from(source: &Source, volume_id: &str, path: &Path) -> Entry {
     match source {
@@ -209,9 +224,8 @@ fn read_entry_local(path: &Path) -> Entry {
         None => Entry::Unreadable(ReadErrorCode::Unreadable),
         Some(Err(error)) => Entry::Unreadable(code_of(&error)),
         Some(Ok(tags)) => {
-            let duration_ms = contain_panics(|| read_duration(path))
-                .flatten()
-                .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX));
+            let info = contain_panics(|| read_audio_info(path)).flatten();
+            let (duration_ms, quality) = audio_facts(info, std::fs::metadata(path).ok().map(|meta| meta.len()));
             // Only a file that shows no cover can have a hidden one; a walk of the boxes' headers finds it.
             let damaged_cover =
                 tags.cover.is_none() && contain_panics(|| has_damaged_cover_marker(path)).unwrap_or(false);
@@ -221,6 +235,7 @@ fn read_entry_local(path: &Path) -> Entry {
                 disk: tags.clone(),
                 edited: tags,
                 duration_ms,
+                quality,
                 fingerprint,
             }))
         }
@@ -690,6 +705,7 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
                 loaded.fingerprint = now.fingerprint;
                 loaded.damaged_cover = now.damaged_cover;
                 loaded.duration_ms = now.duration_ms;
+                loaded.quality = now.quality;
             }
             (slot, entry) => {
                 if let Entry::Unreadable(code) = &entry {

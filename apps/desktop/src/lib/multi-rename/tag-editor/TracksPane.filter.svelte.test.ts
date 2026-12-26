@@ -37,6 +37,7 @@ function track(n: string, disc: string): TrackRow {
     disc,
     title: `Část ${n}`,
     durationMs: 61_000,
+    quality: null,
     changed: false,
     readError: null,
   }

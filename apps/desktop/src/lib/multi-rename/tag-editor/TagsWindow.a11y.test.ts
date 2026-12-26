@@ -63,6 +63,7 @@ describe('TagsWindow a11y', () => {
             track: '1',
             title: 'One',
             durationMs: 1000,
+            quality: null,
             changed: false,
             readError: null,
           },

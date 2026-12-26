@@ -67,6 +67,20 @@ pub struct SharedRow {
     pub choices_more: u32,
 }
 
+/// How one file's audio is encoded, and how big the file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioQuality {
+    /// The audio bitrate, in kilobits a second.
+    pub bitrate_kbps: Option<u32>,
+    /// Samples a second.
+    pub sample_rate_hz: Option<u32>,
+    /// One for mono, two for stereo.
+    pub channels: Option<u8>,
+    /// The file's size.
+    pub size_bytes: Option<u64>,
+}
+
 /// One audio file in the per-track list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +92,8 @@ pub struct TrackRow {
     pub disc: Option<String>,
     pub title: Option<String>,
     pub duration_ms: Option<u64>,
+    /// How the audio is encoded, to tell which of two copies is the better one.
+    pub quality: Option<AudioQuality>,
     /// Edited tags differ from the ones on disk.
     pub changed: bool,
     /// Set when the file couldn't be read: the row is shown greyed and never written.
@@ -361,6 +377,7 @@ fn track_row(path: &Path, entry: &Entry) -> TrackRow {
         disc: None,
         title: None,
         duration_ms: None,
+        quality: None,
         changed: false,
         read_error: None,
     };
@@ -374,6 +391,7 @@ fn track_row(path: &Path, entry: &Entry) -> TrackRow {
             disc: first_value(&loaded.edited, TagField::Disc),
             title: first_value(&loaded.edited, TagField::Title),
             duration_ms: loaded.duration_ms,
+            quality: loaded.quality,
             changed: loaded.is_changed(),
             ..base
         },

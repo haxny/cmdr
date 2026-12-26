@@ -39,6 +39,7 @@ const VIEW: TagEditorView = {
       disc: null,
       title: 'Prvni',
       durationMs: 1000,
+      quality: null,
       changed: true,
       readError: null,
     },

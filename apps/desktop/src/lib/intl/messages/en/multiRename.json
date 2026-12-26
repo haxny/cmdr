@@ -2931,6 +2931,18 @@
   "@multiRename.tags.compare.back": {
     "description": "Button leaving the compare view."
   },
+  "multiRename.tags.compare.mono": "mono",
+  "@multiRename.tags.compare.mono": {
+    "description": "Compare view: one audio channel, in a line of quality facts such as MP3, 320 kbps, mono."
+  },
+  "multiRename.tags.compare.stereo": "stereo",
+  "@multiRename.tags.compare.stereo": {
+    "description": "Compare view: two audio channels, in a line of quality facts."
+  },
+  "multiRename.tags.compare.channels": "{count} channels",
+  "@multiRename.tags.compare.channels": {
+    "description": "Compare view: more than two audio channels, in a line of quality facts. count is a formatted number."
+  },
   "multiRename.tags.compare.keys": "↑↓ move · Space mark · {option}→ / {option}← point the arrows · {option}{erase} no copy · {apply} copy by arrows · {option}Space play · {option}A / {option}B listen · Esc back",
   "@multiRename.tags.compare.keys": {
     "description": "Key hint in the compare view.",

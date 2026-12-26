@@ -94,6 +94,7 @@ const track = (n: string, title: string) => ({
   disc: null,
   title,
   durationMs: 1000,
+  quality: null,
   changed: false,
   readError: null,
 })

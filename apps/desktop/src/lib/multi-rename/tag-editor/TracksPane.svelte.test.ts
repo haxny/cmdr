@@ -37,6 +37,7 @@ function track(n: string, over: Partial<TrackRow> = {}): TrackRow {
     disc: null,
     title: `T${n}`,
     durationMs: 61_000,
+    quality: null,
     changed: false,
     readError: null,
     ...over,

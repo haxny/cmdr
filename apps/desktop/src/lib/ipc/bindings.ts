@@ -11438,6 +11438,18 @@ export type AttributesUnavailable =
   // This backend keeps nothing a person can change (WebDAV, S3, a phone, an archive).
   | 'notSupportedHere'
 
+// How one file's audio is encoded, and how big the file is.
+export type AudioQuality = {
+  // The audio bitrate, in kilobits a second.
+  bitrateKbps: number | null
+  // Samples a second.
+  sampleRateHz: number | null
+  // One for mono, two for stereo.
+  channels: number | null
+  // The file's size.
+  sizeBytes: number | null
+}
+
 // Authentication mode detected for a host.
 export type AuthMode =
   // The server let an anonymous session list its shares.
@@ -32109,6 +32121,8 @@ export type TrackRow = {
   disc: string | null
   title: string | null
   durationMs: number | null
+  // How the audio is encoded, to tell which of two copies is the better one.
+  quality: AudioQuality | null
   // Edited tags differ from the ones on disk.
   changed: boolean
   // Set when the file couldn't be read: the row is shown greyed and never written.

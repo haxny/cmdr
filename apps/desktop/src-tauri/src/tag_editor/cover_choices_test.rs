@@ -35,6 +35,7 @@ fn loaded(cover: Option<Cover>) -> Entry {
         disk: tags.clone(),
         edited: tags,
         duration_ms: None,
+        quality: None,
         fingerprint: None,
         damaged_cover: false,
     }))

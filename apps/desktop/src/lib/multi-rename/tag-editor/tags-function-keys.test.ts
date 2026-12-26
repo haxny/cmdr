@@ -14,6 +14,7 @@ const track = (path: string, readError: TagEditorView['tracks'][number]['readErr
   disc: null,
   title: null,
   durationMs: null,
+  quality: null,
   changed: false,
   readError,
 })

@@ -75,6 +75,7 @@ const track = (n: string, title: string, readError: TagEditorView['tracks'][numb
   disc: null,
   title,
   durationMs: 1000,
+  quality: null,
   changed: false,
   readError,
 })

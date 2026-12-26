@@ -90,3 +90,17 @@ export function nextChoice(current: Direction | null): Choice {
   if (current === null) return 'toB'
   return current === 'toB' ? 'toA' : 'skip'
 }
+
+/** The folder a side's files are in, read off its first track. */
+export function folderOf(tracks: readonly { path: string }[]): string {
+  const path = tracks[0]?.path ?? ''
+  return path.slice(0, Math.max(0, path.lastIndexOf('/'))) || '/'
+}
+
+/** A box's text as tag values: split where the view joins them, so a value holding a bare `;` stays one. */
+export function valuesFromText(text: string): string[] {
+  return text
+    .split('; ')
+    .map((value) => value.trim())
+    .filter((value) => value !== '')
+}

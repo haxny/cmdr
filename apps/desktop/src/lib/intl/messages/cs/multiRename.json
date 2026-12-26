@@ -2371,6 +2371,18 @@
   "multiRename.tags.compare.toA": "Kopírovat z B do A",
   "multiRename.tags.compare.noCopy": "Nekopírovat",
   "multiRename.tags.compare.back": "Zpět",
+  "multiRename.tags.compare.mono": "mono",
+  "@multiRename.tags.compare.mono": {
+    "sourceHash": "d7de34b"
+  },
+  "multiRename.tags.compare.stereo": "stereo",
+  "@multiRename.tags.compare.stereo": {
+    "sourceHash": "b526aec"
+  },
+  "multiRename.tags.compare.channels": "{count} kanálů",
+  "@multiRename.tags.compare.channels": {
+    "sourceHash": "c183320"
+  },
   "multiRename.tags.compare.keys": "↑↓ pohyb · mezerník označit · {option}→ / {option}← směr šipek · {option}{erase} nekopírovat · {apply} kopírovat podle šipek · {option}mezerník přehrát · {option}A / {option}B poslech · Esc zpět",
   "multiRename.tags.compare.copyField": "Kopírovat pole",
   "multiRename.tags.compare.play": "Přehrát obě",

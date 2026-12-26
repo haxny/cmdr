@@ -11,13 +11,16 @@
     import { formatInteger } from '#lib/intl/number-format.js'
     import Button from '#lib/ui/Button.svelte'
     import Slider from '#lib/ui/Slider.svelte'
-    import type { PathValues, TagField } from '#lib/ipc/bindings.js'
+    import type { PathValues, TagField, TrackRow } from '#lib/ipc/bindings.js'
+    import { formatByteSize } from '#lib/units/index.js'
     import WriteDialog from './WriteDialog.svelte'
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
     import {
         directionOf,
         durationsDiffer,
         fieldStanding,
+        folderOf,
+        valuesFromText,
         nextChoice,
         pairTracks,
         planCopy,
@@ -168,6 +171,40 @@
         document.querySelector(`[data-compare-row="${String(cursor)}"]`)?.scrollIntoView({ block: 'nearest' })
     }
 
+    /** "FLAC · 900 kbps · 44.1 kHz · stereo · 30 MB": what tells which of two copies is the better one. */
+    function quality(track: TrackRow | null | undefined): string {
+        if (!track) return ''
+        const q = track.quality
+        const channels =
+            q?.channels == null
+                ? null
+                : q.channels === 1
+                  ? tString('multiRename.tags.compare.mono')
+                  : q.channels === 2
+                    ? tString('multiRename.tags.compare.stereo')
+                    : tString('multiRename.tags.compare.channels', { count: formatInteger(q.channels) })
+        return [
+            track.fileName.slice(track.fileName.lastIndexOf('.') + 1).toUpperCase(),
+            q?.bitrateKbps == null ? null : `${String(q.bitrateKbps)} kbps`,
+            q?.sampleRateHz == null ? null : `${String(q.sampleRateHz / 1000)} kHz`,
+            channels,
+            q?.sizeBytes == null ? null : formatByteSize(q.sizeBytes),
+        ]
+            .filter((part) => part !== null)
+            .join(' · ')
+    }
+
+    function editable(side: CompareSide, index: number): boolean {
+        const track = pairs[index]?.[side]
+        return states[side].view?.editable === true && track?.readError === null
+    }
+
+    async function setValue(side: CompareSide, field: TagField, text: string): Promise<void> {
+        const path = pairs[cursor]?.[side]?.path
+        if (path === undefined) return
+        await states[side].edit([{ kind: 'setOne', path, field, values: valuesFromText(text) }])
+    }
+
     function time(seconds: number): string {
         const total = Math.max(0, Math.floor(seconds))
         return `${String(Math.floor(total / 60))}:${String(total % 60).padStart(2, '0')}`
@@ -175,6 +212,14 @@
 
     function onKeydown(e: KeyboardEvent): void {
         if (e.defaultPrevented || e.isComposing || writing !== null) return
+        // A box keeps its own keys; Escape or Return leaves it, which also commits what was typed.
+        if (e.target instanceof HTMLInputElement && e.target.type === 'text') {
+            if (e.code === 'Escape' || e.code === 'Enter') {
+                e.preventDefault()
+                e.target.blur()
+            }
+            return
+        }
         const plain = !e.metaKey && !e.ctrlKey && !e.altKey
         const option = e.altKey && !e.metaKey && !e.ctrlKey
         const onButton = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement
@@ -213,9 +258,9 @@
             <thead>
                 <tr>
                     <th></th>
-                    <th colspan="3">A</th>
+                    <th colspan="4" class="folder">A · {folderOf(a.view?.tracks ?? [])}</th>
                     <th></th>
-                    <th colspan="3">B</th>
+                    <th colspan="4" class="folder">B · {folderOf(b.view?.tracks ?? [])}</th>
                 </tr>
             </thead>
             <tbody>
@@ -259,6 +304,9 @@
                             <td class="number">
                                 {pair[side]?.durationMs != null ? time(pair[side].durationMs / 1000) : ''}
                             </td>
+                            <td class="number" title={quality(pair[side])}>
+                                {pair[side]?.quality?.bitrateKbps != null ? `${String(pair[side].quality.bitrateKbps)} kbps` : ''}
+                            </td>
                         {/each}
                     </tr>
                 {/each}
@@ -271,9 +319,9 @@
             <thead>
                 <tr>
                     <th>{tString('multiRename.tags.compare.copyField')}</th>
-                    <th>A</th>
+                    <th>A<div class="quiet">{quality(pairs[cursor]?.a)}</div></th>
                     <th></th>
-                    <th>B</th>
+                    <th>B<div class="quiet">{quality(pairs[cursor]?.b)}</div></th>
                 </tr>
             </thead>
             <tbody>
@@ -292,9 +340,9 @@
                                 {tString(FIELD_LABELS[field])}
                             </label>
                         </td>
-                        <td class:overwritten={arrow === 'toA'}>{left}</td>
+                        <td class:overwritten={arrow === 'toA'}>{@render value('a', field, left)}</td>
                         <td class="arrow">{@render glyph(arrow)}</td>
-                        <td class:overwritten={arrow === 'toB'}>{right}</td>
+                        <td class:overwritten={arrow === 'toB'}>{@render value('b', field, right)}</td>
                     </tr>
                 {/each}
             </tbody>
@@ -341,6 +389,22 @@
         {/each}
     </footer>
 </div>
+
+{#snippet value(side: CompareSide, field: TagField, text: string)}
+    {#if editable(side, cursor)}
+        <input
+            type="text"
+            class="value"
+            data-compare-value="{side}-{field}"
+            aria-label="{side.toUpperCase()}: {tString(FIELD_LABELS[field])}"
+            value={text}
+            spellcheck="false"
+            onchange={(e) => void setValue(side, field, e.currentTarget.value)}
+        />
+    {:else}
+        {text}
+    {/if}
+{/snippet}
 
 {#snippet glyph(kind: 'toB' | 'toA' | 'equal' | 'differ' | 'none')}
     {#if kind === 'toB'}
@@ -407,6 +471,25 @@
         position: sticky;
         top: 0;
         background: var(--color-bg-primary);
+    }
+
+    .folder {
+        overflow-wrap: anywhere;
+    }
+
+    th .quiet {
+        font-weight: normal;
+    }
+
+    .value {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-decoration: inherit;
     }
 
     .arrow {

@@ -23,6 +23,7 @@ const ipc = vi.hoisted(() => ({
         disc: null,
         title: side === 'a' ? 'First' : null,
         durationMs: side === 'a' ? 1000 : 9000,
+        quality: { bitrateKbps: side === 'a' ? 320 : 96, sampleRateHz: 44100, channels: 2, sizeBytes: 1000 },
         changed: false,
         readError: null,
       },
@@ -102,5 +103,30 @@ describe('CompareView', () => {
     ])
     press({ code: 'Escape', key: 'Escape' })
     expect(onBack).toHaveBeenCalledOnce()
+  })
+
+  it('says which folder each side is and how good its audio is', async () => {
+    await mountCompare()
+    const heads = [...document.querySelectorAll('.tracks thead th')].map((th) => th.textContent)
+    expect(heads.join('|')).toContain('A · /a')
+    expect(heads.join('|')).toContain('B · /b')
+    const text = document.body.textContent
+    expect(text).toContain('MP3 · 320 kbps · 44.1 kHz · stereo')
+    expect(text).toContain('MP3 · 96 kbps · 44.1 kHz · stereo')
+  })
+
+  it('edits a field on the side it was typed into, and leaves the keys to the text box', async () => {
+    const { onBack } = await mountCompare()
+    ipc.editAudioTags.mockClear()
+    const box = document.querySelector<HTMLInputElement>('input[data-compare-value="b-title"]')
+    if (!box) throw new Error('no box for B’s title')
+    box.value = 'Second; Third'
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+    await rest()
+    expect(ipc.editAudioTags).toHaveBeenCalledWith('b', [
+      { kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['Second', 'Third'] },
+    ])
+    box.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }))
+    expect(onBack).not.toHaveBeenCalled()
   })
 })

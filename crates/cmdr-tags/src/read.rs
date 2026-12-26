@@ -16,6 +16,7 @@ use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
 use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
 use lofty::picture::{Picture, PictureType};
+use lofty::properties::FileProperties;
 use serde::{Deserialize, Serialize};
 
 use crate::damaged_cover::WithoutDamaged;
@@ -41,30 +42,47 @@ pub fn read_tags(path: &Path) -> Result<FileTags, TagError> {
     read_from(&mut File::open(path)?, format, parse_options(format))
 }
 
-/// The playing time of the audio file at `path` from lofty's audio properties, or `None` when
-/// the file can't be opened or parsed (or isn't a supported format). Lofty errors become `None`;
-/// lofty panics are not caught here, so the app wraps the call in `contain_panics`.
-pub fn read_duration(path: &Path) -> Option<std::time::Duration> {
+/// What lofty's audio properties say about a file: how long it plays and how it was encoded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioInfo {
+    /// How long it plays.
+    pub duration: std::time::Duration,
+    /// The audio bitrate, in kilobits a second.
+    pub bitrate_kbps: Option<u32>,
+    /// Samples a second.
+    pub sample_rate_hz: Option<u32>,
+    /// One for mono, two for stereo.
+    pub channels: Option<u8>,
+}
+
+/// The [`AudioInfo`] of the audio file at `path`, or `None` when the file can't be opened or
+/// parsed (or isn't a supported format). Lofty errors become `None`; lofty panics are not
+/// caught here, so the app wraps the call in `contain_panics`.
+pub fn read_audio_info(path: &Path) -> Option<AudioInfo> {
     let format = format_of_path(path).ok()?;
-    let mut file = File::open(path).ok()?;
+    audio_info(&mut File::open(path).ok()?, format)
+}
+
+/// The playing time of the audio file at `path`, as [`read_audio_info`] reads it.
+pub fn read_duration(path: &Path) -> Option<std::time::Duration> {
+    read_audio_info(path).map(|info| info.duration)
+}
+
+fn audio_info<R: Read + Seek>(source: &mut R, format: AudioFormat) -> Option<AudioInfo> {
     let options = ParseOptions::new().read_properties(true).read_tags(false);
-    match format {
-        AudioFormat::Mp3 => MpegFile::read_from(&mut file, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Mp4 => Mp4File::read_from(&mut file, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Flac => FlacFile::read_from(&mut file, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::OggVorbis => VorbisFile::read_from(&mut file, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Opus => OpusFile::read_from(&mut file, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-    }
+    let properties: FileProperties = match format {
+        AudioFormat::Mp3 => (*MpegFile::read_from(source, options).ok()?.properties()).into(),
+        AudioFormat::Mp4 => Mp4File::read_from(source, options).ok()?.properties().clone().into(),
+        AudioFormat::Flac => (*FlacFile::read_from(source, options).ok()?.properties()).into(),
+        AudioFormat::OggVorbis => (*VorbisFile::read_from(source, options).ok()?.properties()).into(),
+        AudioFormat::Opus => (*OpusFile::read_from(source, options).ok()?.properties()).into(),
+    };
+    Some(AudioInfo {
+        duration: properties.duration(),
+        bitrate_kbps: properties.audio_bitrate().filter(|rate| *rate > 0),
+        sample_rate_hz: properties.sample_rate().filter(|rate| *rate > 0),
+        channels: properties.channels().filter(|count| *count > 0),
+    })
 }
 
 /// Reads the tags of the audio file called `name` from `source`, a reader over its bytes (a
@@ -76,28 +94,10 @@ pub fn read_tags_from<R: Read + Seek>(source: &mut R, name: &str) -> Result<File
     read_from(source, format, parse_options(format))
 }
 
-/// The playing time of the audio file called `name` from `source`, as [`read_duration`] reads
-/// it from a path; `None` when it can't be parsed. Like lofty, it may panic on hostile input.
-pub fn read_duration_from<R: Read + Seek>(source: &mut R, name: &str) -> Option<std::time::Duration> {
-    let format = format_of(name)?;
-    let options = ParseOptions::new().read_properties(true).read_tags(false);
-    match format {
-        AudioFormat::Mp3 => MpegFile::read_from(source, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Mp4 => Mp4File::read_from(source, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Flac => FlacFile::read_from(source, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::OggVorbis => VorbisFile::read_from(source, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-        AudioFormat::Opus => OpusFile::read_from(source, options)
-            .ok()
-            .map(|f| f.properties().duration()),
-    }
+/// The [`AudioInfo`] of the audio file called `name` from `source`, as [`read_audio_info`]
+/// reads it from a path. Like lofty, it may panic on hostile input.
+pub fn read_audio_info_from<R: Read + Seek>(source: &mut R, name: &str) -> Option<AudioInfo> {
+    audio_info(source, format_of(name)?)
 }
 
 /// Reads the tags of `format` from `source` with `options`.

@@ -47,6 +47,7 @@ fn loaded(pairs: &[(TagField, &str)], duration_ms: Option<u64>) -> Loaded {
         disk: tags.clone(),
         edited: tags,
         duration_ms,
+        quality: None,
         cover_key: None,
         fingerprint: None,
         damaged_cover: false,

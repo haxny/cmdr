@@ -17,6 +17,7 @@ export const PANEL_VIEW: TagEditorView = {
     disc: null,
     title: null,
     durationMs: null,
+    quality: null,
     changed: true,
     readError: null,
   })),

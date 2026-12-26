@@ -41,6 +41,7 @@ const TEN = Array.from({ length: 10 }, (_, index) => {
     disc: index < 5 ? '1' : '2',
     title: `Kapitola ${n}`,
     durationMs: 1000,
+    quality: null,
     changed: false,
     readError: null,
   }

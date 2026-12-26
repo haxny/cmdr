@@ -133,6 +133,7 @@
 
     /** The compare view's second side, a session this window holds until it leaves the view. */
     let other = $state.raw<TagEditorState | null>(null)
+    let otherOnLeft = $state(false)
     let askingForOther = false
     /** What the other side's read says while it runs (a folder on a share takes seconds); `null` when none runs. */
     let otherProgress = $state.raw<{ readonly text: string | null } | null>(null)
@@ -162,6 +163,7 @@
                 await giveBackCompareSide(reply.sessionId)
                 return
             }
+            otherOnLeft = reply.pane === 'left'
             other = state
         } finally {
             stopListening()
@@ -254,7 +256,8 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if other}
-    <CompareView a={tags} b={other} onBack={() => void leaveCompare()} />
+    <!-- A is the left pane's files and B the right pane's, whichever of them this window was opened from. -->
+    <CompareView a={otherOnLeft ? other : tags} b={otherOnLeft ? tags : other} onBack={() => void leaveCompare()} />
 {:else}
     <TagsContent bind:this={content} state={tags} onHandedToRename={requestClose} onCompare={() => void startCompare()} {compareStatus} />
 {/if}

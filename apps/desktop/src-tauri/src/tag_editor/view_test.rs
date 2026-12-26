@@ -27,6 +27,7 @@ fn loaded(pairs: &[(TagField, &str)], cover: Option<&[u8]>, extras: &[&str]) -> 
         disk: tags.clone(),
         edited: tags,
         duration_ms: Some(1500),
+        quality: None,
         fingerprint: None,
         damaged_cover: false,
     }))

@@ -484,7 +484,7 @@ fn reading_from_a_reader_matches_reading_the_path() {
     let bytes = std::fs::read(&path).unwrap();
     let from_reader = crate::read::read_tags_from(&mut std::io::Cursor::new(bytes.clone()), "a.mp3").unwrap();
     assert_eq!(from_reader, from_path);
-    assert!(crate::read::read_duration_from(&mut std::io::Cursor::new(bytes.clone()), "a.mp3").is_some());
+    assert!(crate::read::read_audio_info_from(&mut std::io::Cursor::new(bytes.clone()), "a.mp3").is_some());
     assert!(matches!(
         crate::read::read_tags_from(&mut std::io::Cursor::new(bytes), "a.txt"),
         Err(TagError::NotSupported)

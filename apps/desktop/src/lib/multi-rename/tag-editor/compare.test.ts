@@ -9,6 +9,7 @@ const row = (path: string, durationMs: number | null = null): TrackRow => ({
   disc: null,
   title: null,
   durationMs,
+  quality: null,
   changed: false,
   readError: null,
 })

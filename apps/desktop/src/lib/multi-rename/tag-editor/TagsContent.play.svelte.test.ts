@@ -78,6 +78,7 @@ function track(n: string, over: Partial<TagEditorView['tracks'][number]> = {}): 
     disc: null,
     title: `T${n}`,
     durationMs: 1000,
+    quality: null,
     changed: false,
     readError: null,
     ...over,

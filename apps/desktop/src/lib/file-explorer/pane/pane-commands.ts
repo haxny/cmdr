@@ -478,14 +478,15 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   }
 
   /** Fork: what a Tags window can compare with, in order of preference: the other pane, then the focused one. */
-  function getCompareTargets(): TagsTarget[] {
+  function getCompareTargets(): (TagsTarget & { pane: 'left' | 'right' })[] {
     const focused = access.getFocusedPane()
     return [access.otherPane(focused), focused].flatMap((side) => {
       const target = tagsTargetOf(side)
       if (!target) return []
       // The cursor row stands in for a selection elsewhere; a comparison takes the whole folder instead.
       const picked = (access.getPaneRef(side)?.getSelectedIndices().length ?? 0) > 0
-      return [picked ? target : { ...target, selectedIndices: null, nothingSelected: false }]
+      const whole = picked ? target : { ...target, selectedIndices: null, nothingSelected: false }
+      return [{ ...whole, pane: side }]
     })
   }
 

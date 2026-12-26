@@ -19,7 +19,7 @@ use cmdr_fs::deadline::Deadline;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_media_meta::{BlockReader, ByteSource, ReadError, VolumeByteSource};
-use cmdr_tags::{Fingerprint, TagError, read_duration_from, read_tags_from};
+use cmdr_tags::{Fingerprint, TagError, read_audio_info_from, read_tags_from};
 
 use super::session::{Entry, Loaded};
 use super::view::ReadErrorCode;
@@ -214,15 +214,16 @@ fn read_entry_over(volume: &Arc<dyn Volume>, volume_id: &str, path: &Path) -> En
         }
     };
     // The same reader again from the start: the blocks it kept make the second pass cheap.
-    let duration_ms = std::io::Seek::rewind(&mut reader)
+    let info = std::io::Seek::rewind(&mut reader)
         .ok()
-        .and_then(|()| contain_panics(|| read_duration_from(&mut reader, &name)).flatten())
-        .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX));
+        .and_then(|()| contain_panics(|| read_audio_info_from(&mut reader, &name)).flatten());
+    let (duration_ms, quality) = super::session::audio_facts(info, Some(size));
     Entry::Loaded(Box::new(Loaded {
         cover_key: tags.cover.as_ref().map(super::view::cover_key),
         disk: tags.clone(),
         edited: tags,
         duration_ms,
+        quality,
         fingerprint: Some(Fingerprint::remote(size, modified)),
         // A walk of the boxes over the network would cost round trips per file: a write still repairs it.
         damaged_cover: false,
