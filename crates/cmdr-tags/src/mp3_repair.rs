@@ -1,10 +1,12 @@
-//! The two harmless kinds of damage the lenient parse of a read skips over and the strict parse of a write refuses, so
+//! The three harmless kinds of damage the lenient parse of a read skips over and the strict parse of a write refuses, so
 //! none of the file's tags could be written:
 //!
 //! - an ID3v2 URL frame (`WOAS`, `WCOM`, ...) with a stray text-encoding byte, which a URL frame never has. The byte is
 //!   dropped: the URL stays, and the write puts back a well-formed frame;
 //! - an ID3v1 tag at the end with no year (four NUL bytes, as many rippers leave it). The parse goes without the tag,
-//!   which stays in the file as it was.
+//!   which stays in the file as it was;
+//! - a Lyrics3 block after the audio with a field the strict parse refuses (some rippers wrote a two-character `IND`).
+//!   The parse goes without the block, which stays in the file as it was.
 
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -29,9 +31,48 @@ fn end_before_bad_id3v1<R: Read + Seek>(file: &mut R, len: u64) -> io::Result<Op
     Ok((&tag[..3] == b"TAG" && !tag[93..97].iter().all(u8::is_ascii_digit)).then_some(at))
 }
 
+/// Where a trailing Lyrics3v2 block starts, whether or not an ID3v1 tag follows it, in the file's first `len` bytes.
+/// `None` unless the block's own size leads exactly to its start marker.
+fn start_of_lyrics3<R: Read + Seek>(file: &mut R, len: u64) -> io::Result<Option<u64>> {
+    const START: &[u8; 11] = b"LYRICSBEGIN";
+    const END: &[u8; 9] = b"LYRICS200";
+    let mut end = len;
+    if let Some(at) = len.checked_sub(128) {
+        let mut magic = [0u8; 3];
+        file.seek(SeekFrom::Start(at))?;
+        file.read_exact(&mut magic)?;
+        if &magic == b"TAG" {
+            end = at;
+        }
+    }
+    // Six digits of size, then the end marker.
+    let Some(footer_at) = end.checked_sub(15) else {
+        return Ok(None);
+    };
+    let mut footer = [0u8; 15];
+    file.seek(SeekFrom::Start(footer_at))?;
+    file.read_exact(&mut footer)?;
+    if &footer[6..] != END {
+        return Ok(None);
+    }
+    let size = std::str::from_utf8(&footer[..6])
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok());
+    let Some(at) = size.and_then(|size| footer_at.checked_sub(size)) else {
+        return Ok(None);
+    };
+    let mut start = [0u8; 11];
+    file.seek(SeekFrom::Start(at))?;
+    file.read_exact(&mut start)?;
+    Ok((&start == START).then_some(at))
+}
+
 fn repair<R: Read + Seek>(file: &mut R) -> io::Result<Option<Vec<u8>>> {
     let len = file.seek(SeekFrom::End(0))?;
-    let cut = end_before_bad_id3v1(file, len)?;
+    let cut = match start_of_lyrics3(file, len)? {
+        Some(at) => Some(at),
+        None => end_before_bad_id3v1(file, len)?,
+    };
     let end = cut.unwrap_or(len);
     file.seek(SeekFrom::Start(0))?;
     let mut header = [0u8; 10];

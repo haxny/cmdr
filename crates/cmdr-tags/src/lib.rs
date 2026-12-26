@@ -46,6 +46,8 @@ mod id3v1_year_test;
 mod mojibake_test;
 mod mp3_repair;
 #[cfg(test)]
+mod mp3_repair_lyrics_test;
+#[cfg(test)]
 mod mp3_repair_url_test;
 #[cfg(test)]
 mod name_pattern_test;
