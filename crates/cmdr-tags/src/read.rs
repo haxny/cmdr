@@ -18,6 +18,7 @@ use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
 use lofty::picture::{Picture, PictureType};
 use serde::{Deserialize, Serialize};
 
+use crate::damaged_cover::WithoutDamaged;
 use crate::format::{AudioFormat, format_of};
 use crate::model::{ContentKind, Cover, FileTags, KindRemoval, TagError, TagField};
 use crate::totals::{add_totals, id3_total_items, ilst_total_items, vorbis_total_items};
@@ -105,6 +106,10 @@ pub(crate) fn read_from<R: Read + Seek>(
     format: AudioFormat,
     options: ParseOptions,
 ) -> Result<FileTags, TagError> {
+    if format == AudioFormat::Mp4 {
+        let mut source = WithoutDamaged::new(source)?;
+        return read_both_from(&mut source, format, options).map(|(tags, _)| tags);
+    }
     read_both_from(source, format, options).map(|(tags, _)| tags)
 }
 
@@ -146,7 +151,12 @@ pub(crate) fn read_raw(path: &Path) -> Result<RawTags, TagError> {
 /// describe the same state of the file (the undo store's snapshot).
 pub(crate) fn read_snapshot(path: &Path) -> Result<(FileTags, RawTags), TagError> {
     let format = format_of_path(path)?;
-    let (mut tags, raw) = read_both_from(&mut File::open(path)?, format, parse_options(format))?;
+    let file = File::open(path)?;
+    let (mut tags, raw) = if format == AudioFormat::Mp4 {
+        read_both_from(&mut WithoutDamaged::new(file)?, format, parse_options(format))?
+    } else {
+        read_both_from(&mut { file }, format, parse_options(format))?
+    };
     // An MP4 whose only cover has a damaged type marker reads without one; the snapshot keeps the
     // picture so an undo never removes it.
     if format == AudioFormat::Mp4 && tags.cover.is_none() {

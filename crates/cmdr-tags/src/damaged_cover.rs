@@ -40,6 +40,9 @@ enum Key {
 /// One `covr` picture whose type indicator is broken.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DamagedPicture {
+    /// Where the holding `covr` item's four name bytes start, when the item holds no readable
+    /// picture, so a parse may step over all of it.
+    item_name_at: Option<u64>,
     /// Where the four indicator bytes start in the file.
     indicator_at: u64,
     /// Where the picture's `data` box ends: the picture runs from `indicator_at + 8` to here.
@@ -238,16 +241,20 @@ pub(crate) fn find(path: &Path) -> Option<CoverDamage> {
     if format_of_path(path).ok()? != AudioFormat::Mp4 {
         return None;
     }
-    let mut file = File::open(path).ok()?;
-    let (from, to) = ilst_range(&mut file)?;
+    find_in(&mut File::open(path).ok()?)
+}
+
+/// [`find`] over an MP4's bytes; leaves `file` wherever the walk ended.
+fn find_in(file: &mut (impl Read + Seek)) -> Option<CoverDamage> {
+    let (from, to) = ilst_range(file)?;
     let mut damage = CoverDamage {
         pictures: Vec::new(),
         other_trouble: false,
         readable: BTreeMap::new(),
     };
     file.seek(SeekFrom::Start(from)).ok()?;
-    while let Some(item) = header(&mut file, to) {
-        scan_item(&mut file, &item, &mut damage)?;
+    while let Some(item) = header(file, to) {
+        scan_item(file, &item, &mut damage)?;
         file.seek(SeekFrom::Start(item.end)).ok()?;
     }
     (!damage.pictures.is_empty()).then_some(damage)
@@ -271,11 +278,15 @@ fn scan_item(file: &mut (impl Read + Seek), item: &Header, damage: &mut CoverDam
     } else {
         Key::Fourcc(item.kind)
     };
+    let hideable = !datas.iter().any(|d| matches!(d, Data::Readable));
     for data in datas {
         match data {
             Data::Readable => *damage.readable.entry(key.clone()).or_default() += 1,
             Data::Skipped => damage.other_trouble = true,
-            Data::Damaged(picture) if item.kind == COVR => damage.pictures.push(picture),
+            Data::Damaged(mut picture) if item.kind == COVR => {
+                picture.item_name_at = hideable.then_some(item.body - 4);
+                damage.pictures.push(picture);
+            }
             Data::Damaged(_) => damage.other_trouble = true,
         }
     }
@@ -307,6 +318,7 @@ fn read_data(file: &mut (impl Read + Seek), h: &Header) -> Option<Data> {
     let mut picture = vec![0u8; usize::try_from((h.end - h.body - 8).min(8)).ok()?];
     file.read_exact(&mut picture).ok()?;
     Some(Data::Damaged(DamagedPicture {
+        item_name_at: None,
         indicator_at: h.body,
         end: h.end,
         fix: sniff(&picture),
@@ -314,11 +326,65 @@ fn read_data(file: &mut (impl Read + Seek), h: &Header) -> Option<Data> {
     }))
 }
 
-/// Why a write may go past `damage`: the lenient parse lost exactly the damaged pictures. The
-/// writer then parses leniently, and the picture is replaced by the edit's own cover.
+/// An MP4's bytes with each damaged picture's item renamed to `free` as it is read, so a parse
+/// steps over the whole item. Nothing is written.
+///
+/// lofty's lenient mode can't be left to skip such a picture: it then loses the item that follows
+/// (a comment, say), which a later write would drop from the file.
+pub(crate) struct WithoutDamaged<R> {
+    inner: R,
+    names_at: Vec<u64>,
+}
+
+impl<R: Read + Seek> WithoutDamaged<R> {
+    /// `inner` from its start, hiding what [`find`] would report. An MP4 with no such damage
+    /// (or boxes that can't be walked) reads unchanged.
+    pub(crate) fn new(mut inner: R) -> std::io::Result<Self> {
+        let damage = find_in(&mut inner);
+        inner.seek(SeekFrom::Start(0))?;
+        Ok(Self {
+            inner,
+            names_at: damage.map_or_else(Vec::new, |d| hidden_names(&d)),
+        })
+    }
+}
+
+fn hidden_names(damage: &CoverDamage) -> Vec<u64> {
+    damage.pictures.iter().filter_map(|p| p.item_name_at).collect()
+}
+
+impl<R: Read + Seek> Read for WithoutDamaged<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let at = self.inner.stream_position()?;
+        let read = self.inner.read(buf)?;
+        for name_at in &self.names_at {
+            for (target, byte) in (*name_at..).zip(b"free") {
+                let offset = target.checked_sub(at).and_then(|o| usize::try_from(o).ok());
+                if let Some(slot) = offset.filter(|o| *o < read).and_then(|o| buf.get_mut(o)) {
+                    *slot = *byte;
+                }
+            }
+        }
+        Ok(read)
+    }
+}
+
+impl<R: Seek> Seek for WithoutDamaged<R> {
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+/// Why a write may go past `damage`: a parse without the damaged pictures holds every other item.
+/// The writer then works from that parse, and the picture is replaced by the edit's own cover.
+///
 pub(crate) fn lenient_parse(path: &Path, damage: &CoverDamage) -> Option<lofty::mp4::Mp4File> {
     use lofty::file::AudioFile;
-    let file = lofty::mp4::Mp4File::read_from(&mut File::open(path).ok()?, parse_options(AudioFormat::Mp4)).ok()?;
+    let mut source = WithoutDamaged {
+        inner: File::open(path).ok()?,
+        names_at: hidden_names(damage),
+    };
+    let file = lofty::mp4::Mp4File::read_from(&mut source, parse_options(AudioFormat::Mp4)).ok()?;
     let empty = Ilst::default();
     damage
         .lenient_lost_only_pictures(file.ilst().unwrap_or(&empty))

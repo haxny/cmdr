@@ -479,3 +479,29 @@ fn a_hidden_picture_over_the_cap_is_not_read() {
     );
     assert!(crate::damaged_cover::hidden_cover_within(&path, 68).is_some());
 }
+
+#[test]
+fn an_item_right_after_the_damaged_cover_survives_the_repairing_write() {
+    // lofty's lenient parse loses the item that follows a skipped picture, so a comment there used
+    // to make the file unwritable.
+    let dir = tempfile::tempdir().unwrap();
+    let mut ilst = Ilst::new();
+    fourcc_text(&mut ilst, *b"\xA9nam", "Kapitola 1");
+    let picture = Picture::unchecked([JPEG_HEAD.as_slice(), &[0xAB; 60]].concat())
+        .pic_type(PictureType::Other)
+        .mime_type(MimeType::Jpeg)
+        .build();
+    ilst.insert(Atom::new(AtomIdent::Fourcc(*b"covr"), AtomData::Picture(picture)));
+    fourcc_text(&mut ilst, *b"\xA9cmt", "Anotace knihy");
+    let followed = write_m4a(dir.path(), "anotace.m4a", &ilst);
+    patch(&followed, b"covr", BROKEN);
+    let mut tags = read(&followed);
+    tags.fields.insert(TagField::Title, strings(&["Nový název"]));
+
+    write_tags_repairing(&followed, &tags, &MUSIC).expect("the only damage is the cover marker");
+
+    let after = read(&followed);
+    assert_eq!(after.fields[&TagField::Title], strings(&["Nový název"]));
+    assert_eq!(after.fields[&TagField::Comment], strings(&["Anotace knihy"]));
+    assert!(after.cover.is_some(), "the picture is back");
+}
