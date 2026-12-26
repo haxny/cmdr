@@ -51,6 +51,7 @@ export interface QuickFilterSessionDeps {
     | 'backspace'
     | 'clear'
     | 'replace'
+    | 'pick'
     | 'split'
   >
   jump: Pick<
@@ -71,6 +72,10 @@ export interface QuickFilterSession {
   /** ⌃S: opens the session, or switches its kind. */
   cycle: () => void
   append: (char: string) => void
+  /** What the badge's field now holds. Never refused: a half-typed `*` pattern may match nothing on its way. */
+  edit: (pattern: string) => void
+  /** Leaves the field: the pattern stays as the list's filter, and an empty one closes the badge. */
+  done: () => void
   /** Drops the pattern's last character; on an empty badge, closes it. */
   backspace: () => void
   /** True while the pattern is kept after the first Esc (a Filter pattern only; never a Jump one). */
@@ -106,6 +111,7 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
       jump.clearJumpState()
       const { tags, name } = filter.split()
       if (typed !== '' && name === '') filter.replace(tags + typed)
+      filter.uncommit()
       kind = 'filter'
     } else if (jump.canMatch()) {
       jump.hold(typed)
@@ -145,6 +151,7 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
     },
     cycle: () => {
       if (kind === null) open()
+      else if (kind === 'filter' && filter.committed) filter.uncommit()
       else if (kind === 'filter') toJump()
       else toFilter()
     },
@@ -157,6 +164,14 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
       const starting = !filter.isActive()
       filter.append(char)
       if (kind === null && starting && filter.isActive()) deps.onPlainFilterStarted()
+    },
+    edit: (pattern) => {
+      deps.typing.touch()
+      filter.pick(pattern)
+    },
+    done: () => {
+      if (filter.isActive()) filter.commit()
+      else end()
     },
     backspace: () => {
       deps.typing.touch()

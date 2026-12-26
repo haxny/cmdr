@@ -13,13 +13,15 @@
     interface Props {
         jump: Pick<TypeToJumpController, 'buffer' | 'indicatorVisible' | 'indicatorStale'>
         filter: Pick<QuickFilterController, 'pattern' | 'isActive' | 'committed'>
-        session: Pick<QuickFilterSession, 'kind' | 'clear' | 'clearFilter'>
+        session: Pick<QuickFilterSession, 'kind' | 'clear' | 'clearFilter' | 'edit' | 'done'>
         tagFilter: PaneTagFilter
         /** Opens or closes the popover on this pane. */
         onTogglePopover: () => void
+        /** Gives the keyboard back to the file list once the filter field is left. */
+        onLeaveField: () => void
     }
 
-    const { jump, filter, session, tagFilter, onTogglePopover }: Props = $props()
+    const { jump, filter, session, tagFilter, onTogglePopover, onLeaveField }: Props = $props()
 
     let corner: HTMLElement | undefined = $state()
 
@@ -50,6 +52,11 @@
         badge={tagFilter.badge}
         caret={session.kind === 'filter' && !filter.committed}
         committed={filter.committed}
+        onEdit={session.kind === 'filter' && !filter.committed ? session.edit : undefined}
+        onDone={() => {
+            session.done()
+            onLeaveField()
+        }}
         onTogglePopover={tagFilter.canFilterByTag() ? onTogglePopover : undefined}
         isPopoverOpen={tagFilter.isPopoverOpen}
         onClear={() => {

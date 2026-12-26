@@ -2492,6 +2492,7 @@
             session={quickFilterSession}
             {tagFilter}
             onTogglePopover={() => onToggleTagFilter?.()}
+            onLeaveField={() => { focusList() }}
         />
         {#if unreachable}
             <VolumeUnreachableBanner

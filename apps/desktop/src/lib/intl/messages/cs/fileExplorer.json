@@ -480,6 +480,10 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
+  "fileExplorer.quickFilter.fieldLabel": "Vzor filtru",
+  "@fileExplorer.quickFilter.fieldLabel": {
+    "sourceHash": "69cc6d2"
+  },
   "fileExplorer.quickFilter.prefix": "Filtr: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"

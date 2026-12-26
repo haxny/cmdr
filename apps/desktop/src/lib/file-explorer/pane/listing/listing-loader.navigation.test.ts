@@ -447,7 +447,7 @@ describe('createListingLoader — an archive whose extension the person added', 
   })
 
   it('keeps a read-only answer, a document one, and the last answer over a failed ask; a built-in name asks nothing', async () => {
-    setArchiveExtensionOverrides({ addedArchives: ['ktmod'], addedDocuments: ['odt'], removed: [] })
+    setArchiveExtensionOverrides({ addedArchives: ['ktmod'], addedDocuments: ['ott'], removed: [] })
     h.archiveWritability.mockResolvedValue('readOnly')
     const { loader } = makeHarness({ volumeId: 'root' })
     await loader.loadDirectory({ path: '/x/packed.ktmod' })
@@ -457,9 +457,9 @@ describe('createListingLoader — an archive whose extension the person added', 
     expect(isConfirmedWritableArchive('root', '/x/packed.ktmod')).toBe(false)
 
     h.archiveWritability.mockResolvedValue('writableDocument')
-    await loader.loadDirectory({ path: '/x/letter.odt' })
+    await loader.loadDirectory({ path: '/x/letter.ott' })
     await vi.waitFor(() => {
-      expect(isConfirmedWritableArchive('root', '/x/letter.odt')).toBe(true)
+      expect(isConfirmedWritableArchive('root', '/x/letter.ott')).toBe(true)
     })
 
     h.archiveWritability.mockRejectedValue(new Error('no answer'))

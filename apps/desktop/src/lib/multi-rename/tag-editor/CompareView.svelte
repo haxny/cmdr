@@ -13,6 +13,8 @@
     import Slider from '#lib/ui/Slider.svelte'
     import type { PathValues, TagField, TrackRow } from '#lib/ipc/bindings.js'
     import { formatByteSize } from '#lib/units/index.js'
+    import TextInput from '#lib/ui/TextInput.svelte'
+    import { tooltip } from '#lib/tooltip/tooltip.js'
     import WriteDialog from './WriteDialog.svelte'
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
     import {
@@ -304,7 +306,7 @@
                             <td class="number">
                                 {pair[side]?.durationMs != null ? time(pair[side].durationMs / 1000) : ''}
                             </td>
-                            <td class="number" title={quality(pair[side])}>
+                            <td class="number" use:tooltip={quality(pair[side])}>
                                 {pair[side]?.quality?.bitrateKbps != null ? `${String(pair[side].quality.bitrateKbps)} kbps` : ''}
                             </td>
                         {/each}
@@ -392,14 +394,14 @@
 
 {#snippet value(side: CompareSide, field: TagField, text: string)}
     {#if editable(side, cursor)}
-        <input
-            type="text"
-            class="value"
+        <TextInput
+            size="compact"
+            radius="sm"
             data-compare-value="{side}-{field}"
-            aria-label="{side.toUpperCase()}: {tString(FIELD_LABELS[field])}"
+            ariaLabel="{side.toUpperCase()}: {tString(FIELD_LABELS[field])}"
             value={text}
             spellcheck="false"
-            onchange={(e) => void setValue(side, field, e.currentTarget.value)}
+            onchange={(e: Event & { currentTarget: HTMLInputElement }) => void setValue(side, field, e.currentTarget.value)}
         />
     {:else}
         {text}
@@ -479,17 +481,6 @@
 
     th .quiet {
         font-weight: normal;
-    }
-
-    .value {
-        width: 100%;
-        box-sizing: border-box;
-        border: 1px solid var(--color-border-subtle);
-        border-radius: var(--radius-sm);
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-decoration: inherit;
     }
 
     .arrow {

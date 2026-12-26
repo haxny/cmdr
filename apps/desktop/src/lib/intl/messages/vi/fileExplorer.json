@@ -482,6 +482,10 @@
   "@fileExplorer.typeToJump.prefix": {
     "sourceHash": "e9e3412"
   },
+  "fileExplorer.quickFilter.fieldLabel": "Filter pattern",
+  "@fileExplorer.quickFilter.fieldLabel": {
+    "sourceHash": "69cc6d2"
+  },
   "fileExplorer.quickFilter.prefix": "Lọc: ",
   "@fileExplorer.quickFilter.prefix": {
     "sourceHash": "b549365"

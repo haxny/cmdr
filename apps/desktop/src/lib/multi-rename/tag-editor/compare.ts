@@ -2,6 +2,7 @@
  * The compare view's pure part: two track lists (the same audio from two sources) paired by order, and the edits that
  * copy tags from one side of the pairs to the other.
  */
+import { parentOrRoot } from '#lib/path/grammar.js'
 import type { PathValues, TagEdit, TagField, TrackRow } from '#lib/ipc/bindings.js'
 
 export type CompareSide = 'a' | 'b'
@@ -93,8 +94,7 @@ export function nextChoice(current: Direction | null): Choice {
 
 /** The folder a side's files are in, read off its first track. */
 export function folderOf(tracks: readonly { path: string }[]): string {
-  const path = tracks[0]?.path ?? ''
-  return path.slice(0, Math.max(0, path.lastIndexOf('/'))) || '/'
+  return parentOrRoot(tracks[0]?.path ?? '/')
 }
 
 /** A box's text as tag values: split where the view joins them, so a value holding a bare `;` stays one. */

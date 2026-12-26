@@ -1,6 +1,8 @@
 <script lang="ts">
+    import { tick } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import TextInput from '#lib/ui/TextInput.svelte'
     import Trans from '#lib/intl/Trans.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
     import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
@@ -34,10 +36,13 @@
      * the pattern into a search of this folder and every folder under it. It hides when the
      * command has no key, since a chip renders nothing then.
      *
-     * `caret` marks a badge ⌃S opened, where typing edits the pattern. It's drawn, ❌ not a
-     * text field: DOM focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep
-     * moving the cursor while the pattern stays editable at its end. It holds still on
-     * purpose: a blink would keep the compositor awake for as long as the badge is up.
+     * `caret` marks a badge where typing edits the pattern. It's drawn, ❌ not a text field: DOM
+     * focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep moving the cursor. It
+     * holds still on purpose: a blink would keep the compositor awake for as long as the badge is up.
+     *
+     * `onEdit` turns the pattern into a real text field with focus (the Filter badge ⌃S opened):
+     * typing a pattern that starts with `-` or `*`, or changing its middle, needs one. Enter,
+     * Escape, Tab, ↑ and ↓ leave it (`onDone`); the pattern stays on.
      *
      * ❌ Not a live region: it mounts together with its text, and a region inserted with its
      * message may say nothing. A jump speaks through the cursor row it lands on; the filter's
@@ -62,9 +67,40 @@
         isPopoverOpen?: boolean
         /** Clears the pattern; shows the × when set. */
         onClear?: () => void
+        /** Draws the pattern as a text field and reports every change of it. */
+        onEdit?: (pattern: string) => void
+        /** The person left the field. */
+        onDone?: () => void
     }
 
-    const { buffer, visible, stale, kind = 'jump', caret = false, committed = false, badge, hidesQuickFind = false, onTogglePopover, isPopoverOpen = false, onClear }: Props = $props()
+    const { buffer, visible, stale, kind = 'jump', caret = false, committed = false, badge, hidesQuickFind = false, onTogglePopover, isPopoverOpen = false, onClear, onEdit, onDone }: Props = $props()
+
+    let fieldElement: HTMLInputElement | undefined = $state()
+
+    // A field that just appeared takes the keyboard, caret after what's already there.
+    $effect(() => {
+        const node = fieldElement
+        if (!node) return
+        void tick().then(() => {
+            node.focus()
+            node.setSelectionRange(node.value.length, node.value.length)
+        })
+    })
+
+    /** Editing keys stay in the field; ⌃S, the F-keys and ⌘ commands that edit nothing go on. */
+    function fieldKey(e: KeyboardEvent): void {
+        if (e.isComposing) return
+        if (['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+            e.preventDefault()
+            e.stopPropagation()
+            onDone?.()
+            return
+        }
+        const isFunctionKey = /^F\d{1,2}$/.test(e.key)
+        const isOtherCommand = e.metaKey && e.key.length === 1 && !'acvxz'.includes(e.key.toLowerCase())
+        // ⌃ combos pass too: ⌃S switches the session's kind.
+        if (!isFunctionKey && !e.ctrlKey && !isOtherCommand) e.stopPropagation()
+    }
 
     const spans = $derived<BadgeSpan[]>(badge?.spans ?? [{ text: buffer, isQuiet: false }])
     const hint = $derived<BadgeHint | null>(badge ? badge.hint : buffer === '' || hidesQuickFind ? null : { kind: 'quickFind' })
@@ -104,6 +140,27 @@
     {/if}
 {/snippet}
 
+{#snippet field(edited: (pattern: string) => void)}
+    <span class="text">{tString('fileExplorer.quickFilter.prefix')}</span>
+    <TextInput
+        value={buffer}
+        size="compact"
+        mono
+        radius="sm"
+        ariaLabel={tString('fileExplorer.quickFilter.fieldLabel')}
+        containerStyle="pointer-events: auto; min-width: 16ch"
+        spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
+        bind:inputElement={fieldElement}
+        oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
+            edited(e.currentTarget.value)
+        }}
+        onkeydown={fieldKey}
+    />
+    {#if hint}{@render hintText(hint)}{/if}
+{/snippet}
+
 {#snippet content()}
     <span class="text"
         >{kind === 'filter' ? tString('fileExplorer.quickFilter.prefix') : tString('fileExplorer.typeToJump.prefix')}<span
@@ -116,7 +173,9 @@
 
 {#if visible}
     <div class="type-to-jump-indicator type-small" class:is-stale={stale} class:is-committed={committed} class:is-button={onTogglePopover !== undefined} use:tooltip={committed ? tString('fileExplorer.quickFilter.committedHint') : ''}>
-        {#if onTogglePopover}
+        {#if onEdit}
+            {@render field(onEdit)}
+        {:else if onTogglePopover}
             <button
                 type="button"
                 class="toggle"
@@ -265,7 +324,7 @@
         vertical-align: text-bottom;
     }
 
-    /* The overlay lets clicks through to the list; only the × takes them. */
+    /* The overlay lets clicks through to the list; only the field and the × take them. */
     .clear {
         flex: none;
         pointer-events: auto;

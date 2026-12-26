@@ -37,6 +37,9 @@ function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } 
     replace: vi.fn((next: string) => {
       filter.pattern = next
     }),
+    pick: vi.fn((next: string) => {
+      filter.pattern = next
+    }),
     split: () => splitTagsAndName(filter.pattern),
   }
   const jump = {
@@ -334,5 +337,39 @@ describe('leaving the session', () => {
     session.end()
     session.cycle()
     expect(session.kind).toBe('filter')
+  })
+})
+
+describe('editing the pattern in the badge’s field', () => {
+  it('sends what the field holds as it is, even when nothing matches it', () => {
+    const { session, filter, typing } = setup()
+    session.cycle()
+    session.edit('-*ab?')
+    expect(filter.pick).toHaveBeenCalledWith('-*ab?')
+    expect(typing.touch).toHaveBeenCalled()
+  })
+
+  it('keeps the pattern when the field is left, and closes when it is left empty', () => {
+    const { session, filter } = setup({ pattern: 'ab' })
+    session.cycle()
+    session.done()
+    expect(filter.committed).toBe(true)
+    expect(session.kind).toBe('filter')
+
+    const empty = setup()
+    empty.session.cycle()
+    empty.session.done()
+    expect(empty.session.kind).toBeNull()
+  })
+
+  it('⌃S on a kept pattern goes back to editing it, and only the next press switches to Jump', () => {
+    const { session, filter } = setup({ pattern: 'ab' })
+    session.cycle()
+    session.done()
+    session.cycle()
+    expect(filter.committed).toBe(false)
+    expect(session.kind).toBe('filter')
+    session.cycle()
+    expect(session.kind).toBe('jump')
   })
 })

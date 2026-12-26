@@ -22,7 +22,7 @@ interface Setup {
 
 function show({ pattern = '', jump = '', canFilterByTag = true, isPopoverOpen = false, hasNoTagsHere = false }: Setup) {
   const target = document.body.appendChild(document.createElement('div'))
-  const session = { kind: null, clear: vi.fn(), clearFilter: vi.fn() }
+  const session = { kind: null, clear: vi.fn(), clearFilter: vi.fn(), edit: vi.fn(), done: vi.fn() }
   const onTogglePopover = vi.fn()
   const badge = filterBadge({
     pattern,
@@ -49,6 +49,7 @@ function show({ pattern = '', jump = '', canFilterByTag = true, isPopoverOpen = 
         session,
         tagFilter,
         onTogglePopover,
+        onLeaveField: vi.fn(),
       },
     }),
   )

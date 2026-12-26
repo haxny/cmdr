@@ -832,11 +832,11 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
       // The answer is per volume: the same path on another volume is another file.
       expect(archiveReadOnlyReason('usb', '/x/pack.ktmod/d')).toBe('format')
       // A document added to the Documents row is writable too, with a document's guards (backend).
-      setArchiveExtensionOverrides({ addedArchives: [], addedDocuments: ['odt'], removed: [] })
-      rememberArchiveWritability('root', '/x/letter.odt', 'writableDocument')
-      expect(archiveReadOnlyReason('root', '/x/letter.odt/d')).toBeNull()
-      rememberArchiveWritability('root', '/x/scan.odt', 'readOnly')
-      expect(archiveReadOnlyReason('root', '/x/scan.odt/d')).toBe('format')
+      setArchiveExtensionOverrides({ addedArchives: [], addedDocuments: ['ott'], removed: [] })
+      rememberArchiveWritability('root', '/x/letter.ott', 'writableDocument')
+      expect(archiveReadOnlyReason('root', '/x/letter.ott/d')).toBeNull()
+      rememberArchiveWritability('root', '/x/scan.ott', 'readOnly')
+      expect(archiveReadOnlyReason('root', '/x/scan.ott/d')).toBe('format')
     } finally {
       resetArchiveExtensionOverridesForTests()
       resetWritableArchivesForTests()

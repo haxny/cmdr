@@ -3328,6 +3328,7 @@ export type MessageKey =
   | 'fileExplorer.paneBoundary.title'
   | 'fileExplorer.quickFilter.clear'
   | 'fileExplorer.quickFilter.committedHint'
+  | 'fileExplorer.quickFilter.fieldLabel'
   | 'fileExplorer.quickFilter.intro.body'
   | 'fileExplorer.quickFilter.intro.escape'
   | 'fileExplorer.quickFilter.intro.gotIt'
