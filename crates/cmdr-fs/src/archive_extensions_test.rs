@@ -128,14 +128,14 @@ fn a_built_in_extension_is_known_in_any_spelling_and_an_added_one_is_not() {
 #[test]
 fn an_extension_added_to_the_docs_row_is_a_document_and_a_zip_with_it_registers_as_one() {
     let table = ArchiveExtensions::from_overrides(&ArchiveExtensionOverrides {
-        added_archives: strings(&["ktmod", "odt"]),
-        added_documents: strings(&["odt", "pages"]),
+        added_archives: strings(&["ktmod", "ott"]),
+        added_documents: strings(&["ott", "sxw"]),
         removed: Vec::new(),
     });
     assert_eq!(table.verdict("mod.ktmod"), Some(ARCHIVE));
-    assert_eq!(table.verdict("notes.pages"), Some(DOCUMENT));
+    assert_eq!(table.verdict("notes.sxw"), Some(DOCUMENT));
     assert_eq!(
-        table.verdict("letter.odt"),
+        table.verdict("letter.ott"),
         Some(DOCUMENT),
         "in both rows: the kind with the guards"
     );

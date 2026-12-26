@@ -326,23 +326,23 @@ async fn a_zip_added_to_the_docs_row_is_a_document_and_another_format_is_itself(
     let confirm = edited(
         Edits {
             archives: &[],
-            documents: &["odt"],
+            documents: &["ott"],
             removed: &[],
         },
         &Arc::default(),
     );
-    let (_dir, odt) = on_disk("letter.odt", ZIP_BYTES);
+    let (_dir, ott) = on_disk("letter.ott", ZIP_BYTES);
     assert_eq!(
-        confirm.confirm_on_disk(&odt).map(|split| split.2),
+        confirm.confirm_on_disk(&ott).map(|split| split.2),
         Some(ArchiveFormat::Ooxml)
     );
-    let remote = app_path!("/device/letter.odt");
+    let remote = app_path!("/device/letter.ott");
     let parent = remote_parent_with(remote, ZIP_BYTES).await;
     assert_eq!(
         confirm.confirm_remote(&parent, remote, &runtime()).await,
         Some(ArchiveFormat::Ooxml)
     );
-    let rar = app_path!("/device/scan.odt");
+    let rar = app_path!("/device/scan.ott");
     parent
         .create_file(rar, &crate::test_fixtures::build_stored_rar(&[("a.txt", b"fake")]))
         .await

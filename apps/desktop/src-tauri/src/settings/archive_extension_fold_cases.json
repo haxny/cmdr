@@ -13,6 +13,6 @@
     {"name": "an added .exe or one ending in it is ignored", "zip": ["+exe", "+foo.exe", "+.EXE"], "ooxml": [], "bundle": [], "addedArchives": [], "addedDocuments": [], "removed": []},
     {"name": "broken entries are skipped", "zip": ["war", "+", "-", "+a b", "+a/b", "+x..y", "+y.", "*zip"], "ooxml": [], "bundle": [], "addedArchives": [], "addedDocuments": [], "removed": []},
     {"name": "repeats count once", "zip": ["+war", "+war", "-rar", "-rar"], "ooxml": ["+war"], "bundle": [], "addedArchives": [], "addedDocuments": ["war"], "removed": ["rar"]},
-    {"name": "an extension in both rows is a document", "zip": ["+odt", "+ktmod"], "ooxml": ["+odt"], "bundle": [], "addedArchives": ["ktmod"], "addedDocuments": ["odt"], "removed": []}
+    {"name": "an extension in both rows is a document", "zip": ["+ott", "+ktmod"], "ooxml": ["+ott"], "bundle": [], "addedArchives": ["ktmod"], "addedDocuments": ["ott"], "removed": []}
   ]
 }

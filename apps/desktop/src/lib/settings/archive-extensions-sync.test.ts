@@ -97,7 +97,7 @@ describe('pushArchiveExtensionsToBackend', () => {
     // While the first is in flight, the blur saves both rows: two calls, one push.
     store.values.set('behavior.archiveExtensions.zip', ['+war', '+ktmod'])
     const second = pushArchiveExtensionsToBackend()
-    store.values.set('behavior.archiveExtensions.ooxml', ['+odt'])
+    store.values.set('behavior.archiveExtensions.ooxml', ['+ott'])
     const third = pushArchiveExtensionsToBackend()
     expect(third).toBe(second)
     expect(setArchiveExtensionsMock).toHaveBeenCalledTimes(1)
@@ -106,7 +106,7 @@ describe('pushArchiveExtensionsToBackend', () => {
     expect(setArchiveExtensionsMock).toHaveBeenCalledTimes(2)
     expect(setArchiveExtensionsMock).toHaveBeenLastCalledWith({
       addedArchives: ['ktmod', 'war'],
-      addedDocuments: ['odt'],
+      addedDocuments: ['ott'],
       removed: [],
     })
   })

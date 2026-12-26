@@ -184,9 +184,9 @@ describe('toOverrides', () => {
   })
 
   it('makes an extension in both rows a document, the kind with the guards', () => {
-    expect(toOverrides({ zip: ['+odt', '+war'], ooxml: ['+odt'], bundle: [] })).toEqual({
+    expect(toOverrides({ zip: ['+ott', '+war'], ooxml: ['+ott'], bundle: [] })).toEqual({
       addedArchives: ['war'],
-      addedDocuments: ['odt'],
+      addedDocuments: ['ott'],
       removed: [],
     })
   })

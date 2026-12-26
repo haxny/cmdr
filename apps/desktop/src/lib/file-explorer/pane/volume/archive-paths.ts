@@ -65,6 +65,12 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.xpi',
   '.vsix',
   '.whl',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.pages',
+  '.numbers',
+  '.kmz',
   // A single compressed file: a read-only folder holding the one decompressed
   // file. After every tar alias, so `.tar.gz` stays a tar. `.z` is `.Z`, since
   // the match is case-insensitive.
@@ -100,6 +106,12 @@ export const WRITABLE_ARCHIVE_SUFFIXES: readonly string[] = [
   '.xpi',
   '.vsix',
   '.whl',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.pages',
+  '.numbers',
+  '.kmz',
 ]
 
 /**

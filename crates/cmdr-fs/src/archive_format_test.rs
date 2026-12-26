@@ -234,6 +234,12 @@ fn ooxml_documents_and_app_packages_are_browsable_containers() {
         "addon.xpi",
         "ext.vsix",
         "pkg-1.0-py3-none-any.whl",
+        "letter.odt",
+        "budget.ods",
+        "talk.odp",
+        "letter.pages",
+        "budget.numbers",
+        "places.kmz",
     ] {
         assert_eq!(format_for_name(name), Some(ArchiveFormat::Ooxml), "{name}");
         assert!(has_supported_archive_extension(name), "{name} should be browsable");

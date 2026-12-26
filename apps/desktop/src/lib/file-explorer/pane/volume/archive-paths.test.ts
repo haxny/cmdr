@@ -135,7 +135,24 @@ describe('archive suffix table ↔ the backend`s `format_for_name`', () => {
 
   it('treats every document container as browsable AND writable, like the zip it is', () => {
     // #1736: Cmdr edits what it can technically edit, documents included.
-    const documents = ['.docx', '.xlsx', '.pptx', '.jar', '.apk', '.epub', '.ipa', '.xpi', '.vsix', '.whl']
+    const documents = [
+      '.docx',
+      '.xlsx',
+      '.pptx',
+      '.jar',
+      '.apk',
+      '.epub',
+      '.ipa',
+      '.xpi',
+      '.vsix',
+      '.whl',
+      '.odt',
+      '.ods',
+      '.odp',
+      '.pages',
+      '.numbers',
+      '.kmz',
+    ]
     for (const suffix of documents) {
       expect(SUPPORTED_ARCHIVE_SUFFIXES, suffix).toContain(suffix)
       expect(isWritableArchiveName(`report${suffix.toUpperCase()}`), suffix).toBe(true)

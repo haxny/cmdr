@@ -424,6 +424,13 @@ pub(crate) const SUFFIXES: &[(&str, ArchiveFormat)] = &[
     (".xpi", ArchiveFormat::Ooxml),
     (".vsix", ArchiveFormat::Ooxml),
     (".whl", ArchiveFormat::Ooxml),
+    // OpenDocument, Apple's Pages and Numbers in their single-file form, and Google Earth.
+    (".odt", ArchiveFormat::Ooxml),
+    (".ods", ArchiveFormat::Ooxml),
+    (".odp", ArchiveFormat::Ooxml),
+    (".pages", ArchiveFormat::Ooxml),
+    (".numbers", ArchiveFormat::Ooxml),
+    (".kmz", ArchiveFormat::Ooxml),
     // A single compressed file: a one-file folder. After every tar alias, so
     // `.tar.gz` stays a tar. `.z` is `.Z` lowercased (Unix `compress`).
     (".bz2", ArchiveFormat::Compressed(Compression::Bzip2)),
